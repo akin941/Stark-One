@@ -61,9 +61,12 @@ LAYERS = {
     # The esp_wifi promiscuous port (STARK-1005, ADR-0027/0028): the only esp_wifi
     # caller, receive-only. A plain L1 hardware port (no stark_module lease).
     "stark_wifi_transport": 1,
-    # L2 pure BLE advertising-PDU dissector (STARK-1002, ADR-0027). The
-    # BLE-controller observer transport and service arrive at STARK-1006.
-    "stark_ble": 2,
+    # L2 pure cores (ble_adv dissector, ble_svc, STARK-1002/1006) + the L3 service
+    # task stark_ble.c (STARK-1006, ADR-0028/0029), which binds them to the transport.
+    "stark_ble": 3,
+    # The NimBLE observer port (STARK-1006, ADR-0029): the only NimBLE caller,
+    # receive-only. A plain L1 hardware port.
+    "stark_ble_transport": 1,
     "stark_ui": 4,
     "stark_app": 4,
 }
@@ -81,6 +84,7 @@ SIDEWAYS = {
     ("stark_nfc", "stark_event"),  # tag / module events (STARK-0403)
     ("stark_module", "stark_event"),  # table and capability changes (STARK-0502)
     ("stark_wifi", "stark_event"),  # radio up/down events (STARK-1005)
+    ("stark_ble", "stark_event"),  # controller up/down events (STARK-1006)
     ("stark_subghz", "stark_event"),  # module events (STARK-0601)
     ("stark_subghz", "stark_module"),  # claims the slot that declares a radio (STARK-0601)
     ("stark_subghz", "stark_subghz_transport"),  # the chip's wires (STARK-0601)

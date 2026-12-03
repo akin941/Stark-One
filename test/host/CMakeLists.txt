@@ -609,11 +609,12 @@ endforeach()
 
 # stark_ble's pure advertising-PDU dissector (STARK-1002, ADR-0027) against
 # spec-derived vectors. Only the pure core; stark_err.c is not needed (enum only).
-set(BLE_CORE_SOURCES ${STARK_COMPONENTS}/stark_ble/ble_adv.c)
 set(BLE_INCLUDES ${STARK_COMPONENTS}/stark_ble/include)
-foreach(ble_test ble_adv)
+set(BLE_SRC_ble_adv ${STARK_COMPONENTS}/stark_ble/ble_adv.c)
+set(BLE_SRC_ble_svc ${STARK_COMPONENTS}/stark_ble/ble_svc.c ${STARK_COMPONENTS}/stark_ble/ble_adv.c)
+foreach(ble_test ble_adv ble_svc)
     add_executable(run_${ble_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${ble_test}.c
-        ${BLE_CORE_SOURCES})
+        ${BLE_SRC_${ble_test}})
     target_include_directories(run_${ble_test}_tests PRIVATE ${BLE_INCLUDES})
     target_compile_options(run_${ble_test}_tests PRIVATE ${OUR_C_FLAGS})
     target_link_options(run_${ble_test}_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVERAGE_FLAGS})

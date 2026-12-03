@@ -14,6 +14,7 @@
 #include "stark_lab.h"
 #include "stark_nfc.h"
 #include "stark_subghz.h"
+#include "stark_ble.h"
 #include "stark_wifi.h"
 #include "stark_settings.h"
 #include "stark_storage.h"
@@ -215,5 +216,12 @@ void app_main(void)
     err = stark_wifi_init();
     if (err != STARK_OK) {
         STARK_LOGE("boot", "wifi init failed: %s", stark_err_str(err));
+    }
+
+    /* Not boot-critical: the task is dormant until the analysis app brings the
+     * controller up (STARK-1006, ADR-0028/0029); it never touches BLE at boot. */
+    err = stark_ble_init();
+    if (err != STARK_OK) {
+        STARK_LOGE("boot", "ble init failed: %s", stark_err_str(err));
     }
 }

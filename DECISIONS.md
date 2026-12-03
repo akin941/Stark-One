@@ -2338,3 +2338,47 @@ capability gate and the emulator scan scene. On-air receive is HIL-deferred (ADR
 scene churn); an esp-emu release that models Wi-Fi (the RF path could then run in the emulator); or
 the BLE radio (STARK-1006) raising the same bring-up question — it follows this ADR unless NimBLE vs
 Bluedroid forces a sub-decision of its own.
+
+## ADR-0029 — NimBLE (not Bluedroid) for the BLE observer; the controller comes up lazily like Wi-Fi
+
+**Status:** accepted (2026-12-03). The BLE radio of the analysis family (STARK-1006) needs a
+Bluetooth stack; ADR-0027 deferred the NimBLE-vs-Bluedroid choice to here. A product/architecture
+decision delegated to the implementer. Extends ADR-0028 (lazy bring-up) to BLE; reverses nothing.
+
+**Context.** The feature is **receive-only observer scanning** — listen for advertising packets and
+dissect them (`ble_adv`, STARK-1002). It never connects, never advertises, never pairs. Two stacks
+ship with ESP-IDF: **Bluedroid** (full dual-mode Classic+BLE, large RAM/flash) and **NimBLE**
+(BLE-only, far smaller). The ESP32-S3 here runs with **PSRAM disabled** (ADR-0001/V0 decision), so
+every byte of controller/host RAM comes from internal SRAM, and the emulator holds a 200 000-byte
+free-heap floor.
+
+**Decision.**
+1. **NimBLE, observer role only.** `sdkconfig.defaults` enables `CONFIG_BT_ENABLED`,
+   `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_BT_NIMBLE_ROLE_OBSERVER`, with central / peripheral /
+   broadcaster roles off. Bluedroid is rejected: its Classic+BLE footprint is unjustified for a
+   passive listener, and NimBLE is the lighter, modern default for BLE-only work.
+2. **The controller comes up lazily, exactly as Wi-Fi (ADR-0028).** `nimble_port_init` and the scan
+   start run only on `stark_ble_start()` (the analysis app), never at boot. So the controller's RAM
+   is not reserved at boot: measured free heap is **223 108 B with NimBLE enabled but not started**
+   (vs 224 076 B before), ~1 KB for the host's static data — the 200 000 floor holds and every
+   production emulator scene boots unchanged. The controller's larger reservation is an app-active,
+   HIL-validated cost, released on `stark_ble_stop()`.
+3. **PSRAM stays disabled.** The lazy model keeps BLE within the internal-RAM budget, so enabling
+   PSRAM (a larger, separate decision, ADR-0001) is not forced by this family.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Bluedroid | Dual-mode Classic+BLE footprint in internal SRAM for a receive-only listener; NimBLE does the job far smaller |
+| Bring the controller up at boot | Reserves the controller RAM at boot (risks the 200 000 floor) and runs the unmodelled BT path in every production emu scene (ADR-0028) |
+| Enable PSRAM to fund the BT stack | Unnecessary — the lazy model fits internal RAM; PSRAM is its own decision (ADR-0001) and would hide the real on-device budget |
+| A full GATT/central build "for later" | Out of SECURITY_SCOPE for the analysis family (observe only); roles are enabled when a real need and ADR arrive |
+
+**Consequences.** `sdkconfig.defaults` gains the NimBLE observer options; `components/stark_ble_transport`
+(the only NimBLE caller, receive-only) and the lazy `stark_ble` service land in STARK-1006, mirroring
+the Wi-Fi radio. `STARK_CAP_BLE`, the gate and the emulator scan scene arrive with the app (STARK-1007,
+ADR-0028 §2). On-air BLE receive is HIL-deferred.
+
+**Revisit trigger:** a feature that needs connections or GATT (its own ADR and role flags); an esp-emu
+release modelling the BT controller; or an internal-RAM budget squeeze that reopens the PSRAM question.
