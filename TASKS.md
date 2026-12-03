@@ -6864,33 +6864,56 @@ bit, no gate and no emulator scan scene here — those land with the app that tr
 Deferred — on-air receive is a later HIL step; this task is compile- and production-emulator-verified
 (ADR-0028 §3).
 
-## STARK-1006 — BLE observer transport seam, STARK_CAP_BLE, fake + emulator
+## STARK-1006 — BLE radio: NimBLE observer transport + the lazy service (ADR-0029)
 
-**Goal.** `components/stark_ble_transport` is the only BLE-controller caller: passive **observer**
-scan, advertising reports into the STARK-1002 core, stop. No advertising/transmit API. `STARK_CAP_BLE`
-(bit 7) declared onboard, confirmed when the controller comes up. Fake + emulator scene.
+**Goal.** `components/stark_ble_transport` is the only NimBLE caller: a passive **observer** scan that
+delivers advertising reports, no advertising/connect/transmit. `components/stark_ble/stark_ble.c` is
+the service that, on `stark_ble_start()`, opens the transport and folds reports into a bounded device
+list (`ble_svc`, new pure core, using the STARK-1002 AD walker). The controller comes up **lazily,
+never at boot** (ADR-0028): `stark_ble_init()` starts a dormant task. NimBLE is chosen over Bluedroid
+and built observer-role only (ADR-0029). No capability bit, no gate and no emulator scan scene here —
+those land with the app (STARK-1007).
 
-**Layers.** L1 `components/stark_ble_transport` (observer-role scan only); L3
-`components/stark_ble/stark_ble.c` (task, events); root `main/module_bridge.c`. The BLE stack choice
-(NimBLE vs Bluedroid) is decided in its own ADR if it forces a structural choice (ADR-0027 revisit).
+**Layers.** L1 `components/stark_ble_transport` (production: NimBLE observer); the service
+`stark_ble.c` makes `stark_ble` an L3 component (its pure cores unchanged). No `module_bridge` or
+`stark_caps.h` change (ADR-0028 §2).
 
-**Files.** `components/stark_module/include/stark_caps.h` (bit 7), `components/stark_ble_transport/*`,
-`components/stark_ble/stark_ble.c` + header, `main/{module_bridge.c,...}`, `test/fake/{fake_ble.*}`,
-`test/emu/storage_image/components/stark_ble_transport/*`, `test/emu/*.toml`, the check scripts,
-`test/host/*`, `docs/PLATFORM.md`, `DECISIONS.md` (only if a stack sub-decision is forced),
+**Files.** `sdkconfig.defaults` (the NimBLE observer options, ADR-0029),
+`components/stark_ble_transport/{include/stark_ble_transport.h,ble_transport.c,CMakeLists.txt}`,
+`components/stark_ble/{ble_svc.c,include/{ble_svc.h,stark_ble.h},stark_ble.c,CMakeLists.txt,Kconfig.stark}`,
+`main/{stark_main.c,CMakeLists.txt,Kconfig.projbuild}`, `test/host/{test_ble_svc.c,CMakeLists.txt}`,
+`scripts/check_layers.py`, `docs/PLATFORM.md`, `ARCHITECTURE.md` (§10), `DECISIONS.md` (ADR-0029),
 `TASKS.md` (this entry).
 
-**Deps.** STARK-1002.
+**Deps.** STARK-1002, ADR-0028, ADR-0029.
 
 **AC.**
-1. Observer/passive scan only; `grep -rn` finds no BLE advertise/transmit symbol. `check_caps.py`
-   passes with bit 7 used by the app.
-2. `STARK_CAP_BLE` confirmed only when the controller initialises; the emulator fake injects adverts
-   into the dissector.
-3. Reports/log to the card, never the console; only advertised public fields stored.
-4. `test_host.sh`, `test_emu.sh`, `idf.py build` (zero warnings), the layer/caps checks green.
+1. The transport API is open/rx/close only; `grep -rn` finds no BLE advertise, connect or transmit
+   symbol anywhere in the tree. `ble_svc` folds a report (addr + AD payload) into a bounded device
+   list with the local name, host-tested.
+2. The controller is never opened at boot; `stark_ble_init()` leaves it down. Every production
+   emulator scene boots unchanged (no new BT activity, no hang, the 200 000 heap floor holds — NimBLE
+   enabled-but-not-started costs ~1 KB, ADR-0029).
+3. Only public advertised fields are stored (SECURITY_SCOPE §2).
+4. `test_host.sh`, `test_emu.sh`, `idf.py build` (zero warnings), `check_layers.py`, `check_caps.py`
+   all green.
 
-**Security.** Receive-only observer; no advertise/transmit path. **Physical HIL.** Deferred.
+**Security.** Receive-only observer; no advertise/transmit path exists (ADR-0027 §3). **Physical HIL.**
+Deferred — on-air receive is a later HIL step; this task is compile- and production-emulator-verified.
+
+**As built.** `sdkconfig.defaults` enables NimBLE observer-role (ADR-0029).
+`components/stark_ble_transport/{ble_transport.c,include/stark_ble_transport.h}` (new, L1): the only
+NimBLE caller — `open` inits the controller/host and starts a passive `ble_gap_disc`, a GAP callback
+enqueues reports, `rx` (returns a bool: a report, vs false on timeout) drains the queue, `close`
+cancels and tears down. No advertise/connect/transmit symbol exists (the one GAP call is passive
+discovery). NimBLE's `os_mbuf.h` trips our `-Wconversion`; suppressed only across the vendor includes
+with a documented `#pragma`, as `stark_flags.cmake` drops `-Wundef` for ESP-IDF headers. `ble_svc.c`
+(new, pure) folds a report into a bounded 32-device list, names read via the STARK-1002 AD walker.
+`stark_ble.c` (new, L3) is the dormant lazy service (`init`/`start`/`stop`/`ready`/`devices_copy`),
+mirroring `stark_wifi`. `stark_ble` becomes L3; `main` inits it dormant at boot. Verified local:
+`test_host.sh` 101/101, `check_layers.py` 47, `check_caps.py` consistent, `fmt --check` clean,
+`build.sh --docker` 0 warnings, `test_emu.sh` **27/27 production scenes, min heap 217 572** (the
+200 000 floor holds). No capability bit or scan scene (STARK-1007).
 
 ## STARK-1007 — the Wi-Fi/BLE analysis app
 

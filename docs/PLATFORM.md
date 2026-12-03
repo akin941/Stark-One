@@ -55,6 +55,7 @@ grep -rlE '#include[ ]+[<"](driver/|esp_|freertos/|hal/|soc/|nvs|sdmmc|esp_priva
 | Sub-GHz service + hardware transport | `stark_subghz/stark_subghz.c`, `stark_subghz_transport/subghz_transport_hw.c` |
 | Lab tools: service + I²C/UART transports | `stark_lab/stark_lab.c`, `stark_lab_transport/lab_transport_i2c.c`, `stark_lab_transport/lab_transport_uart.c` |
 | Wi-Fi analysis service + esp_wifi promiscuous port (receive-only, lazy) | `stark_wifi/stark_wifi.c`, `stark_wifi_transport/wifi_transport.c` |
+| BLE analysis service + NimBLE observer port (receive-only, lazy) | `stark_ble/stark_ble.c`, `stark_ble_transport/ble_transport.c` |
 | Composition root, settings appliers, target self-test | `main/stark_main.c`, `main/settings_apply.c`, `main/selftest_target.c` |
 | About / Hello apps (firmware description) | `apps/app_about/app_about.c`, `apps/app_hello/app_hello.c` |
 
@@ -62,7 +63,8 @@ grep -rlE '#include[ ]+[<"](driver/|esp_|freertos/|hal/|soc/|nvs|sdmmc|esp_priva
 
 Everything the host build compiles: the protocol codecs (IR NEC/RC5/RC6/SIRC, NDEF, PN532
 framing, CC1101 register logic, Manchester/OOK decoders, the `stark_wifi` 802.11 frame
-dissector, its survey/analysis step and the `stark_ble` advertising-PDU dissector —
+dissector, its survey/analysis step and the `stark_ble` advertising-PDU dissector with its
+device-list step —
 STARK-1001…1004, ADR-0027), the UI model, `stark_gfx`,
 `stark_input_core`, the event model, `stark_err`, and each service's pure logic that receives
 its hardware by **injected transport** (`test/fake/*` in tests, the real port on the device).
