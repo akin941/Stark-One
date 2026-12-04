@@ -151,6 +151,7 @@ void app_main(void)
     if (err != STARK_OK) {
         STARK_LOGE("boot", "diag init failed: %s", stark_err_str(err));
     } else {
+        stark_diag_log_memory("boot");
         /* Not boot-critical: without it the Self-Test app has no checks (STARK-0707). The checks
          * read the other services only when they run, so the order of their init is free. */
         err = selftest_target_init();

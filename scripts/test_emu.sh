@@ -4,13 +4,15 @@
 # on the built firmware, locally or in CI, with no account and no quota
 # (docs/VALIDATION.md, ADR-0017).
 #
-# Usage:  scripts/test_emu.sh [--image storage] [scenario.toml ...]
+# Usage:  scripts/test_emu.sh [--image storage|radio] [scenario.toml ...]
 #
 # Needs build/merged-binary.bin and build/stark-one.elf:
 #   scripts/build.sh --docker   (also writes the merged image)
 # or, with --image storage, the emulator storage test image (ADR-0018):
 #   scripts/build.sh --docker --emu-storage   (build/emu-storage/;
-#   default scenarios test/emu/storage/*.toml)
+#   default scenarios test/emu/storage/*.toml); with --image radio, the radio
+#   test image (ADR-0032): scripts/build.sh --docker --emu-radio
+#   (build/emu-radio/; default scenarios test/emu/radio/*.toml)
 # Runs scripts/test_emu.py inside the pinned espressif/idf image (it provides
 # the Xtensa GDB) with the pinned, SHA-256-verified Linux esp-emu build for
 # this machine's architecture (scripts/install_esp_emu.sh). Logs:
@@ -41,7 +43,13 @@ if [[ "${1:-}" == "--image" ]]; then
             ELF=build/emu-storage/stark-one-emu-storage.elf
             BUILD_HINT="scripts/build.sh --docker --emu-storage"
             ;;
-        *) echo "ERROR: --image production|storage" >&2; exit 2 ;;
+        radio)
+            IMAGE=radio
+            FIRMWARE=build/emu-radio/merged-binary.bin
+            ELF=build/emu-radio/stark-one-emu-radio.elf
+            BUILD_HINT="scripts/build.sh --docker --emu-radio"
+            ;;
+        *) echo "ERROR: --image production|storage|radio" >&2; exit 2 ;;
     esac
     shift 2
 fi

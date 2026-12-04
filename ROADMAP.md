@@ -522,6 +522,15 @@ reference is ESP32-Marauder.
 5. On-air validation (real APs/beacons) is a V1-style HIL step, deferred; everything above is
    software + emulator.
 
+**As decided while building it (2026-12-04).** Exit 4's capability gate is replaced by ADR-0030
+(the radios are onboard and unconditional here; a radio that does not come up is in-app state, and
+the bits arrive with the first board that lacks the radios). Linking both radio stacks needs the
+octal PSRAM, narrowly, to keep the 200 000-byte internal floor (ADR-0031), and a separate radio test
+image carries the in-app emulator scenes (ADR-0032). Exit 3's capture-to-card and the detail view
+are STARK-1008. Added to exit 5's HIL step: the radios' internal heap at start and under
+simultaneous scanning, PSRAM task stacks under flash writes, coexistence, timing and power
+(ADR-0031 §7, docs/VALIDATION.md §3.11).
+
 **Guardrails (acceptance criteria in the tasks):** receive-first by construction (no send path);
 logging to the card only; no storage of others' credential material; capability-gated, dimmed and
 unlaunchable on a build whose radio did not come up. SECURITY_SCOPE §3 exclusions are non-features,

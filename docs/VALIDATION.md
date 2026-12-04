@@ -554,6 +554,27 @@ measurements, the restated budget and the V1 checklist). **V0.7 is complete as s
   attested check really observed. The plan's "PWM on `LAB_UART_TX` wired into `LAB_UART_RX`" needs two live pins, which the one-pin
   GPIO app cannot hold, so it is restated there as independent references on each side (ADR-0023, 0708 addendum).
 
+### 3.11 V2 — Wi-Fi/BLE analysis (ADR-0027 … ADR-0032)
+
+The onboard radios run in neither emulator nor host: esp-emu 0.44.0 models the N16R8's **octal PSRAM**
+(8 MB found, memory test passes) but **not the BLE controller** (`btdm_controller_task` spins in
+`r_rwip_time_get` until the task watchdog fires) and no 802.11 RF (ADR-0031 §7). So the evidence is
+split three ways, and each figure is labelled by where it came from — a fake-transport figure is
+never offered as the production radio stack's.
+
+| Stage (STARK-1007) | Production image, real radio libraries linked | Radio test image, fake transports (ADR-0032) | Physical HIL (V1) |
+| --- | --- | --- | --- |
+| Boot, internal RAM ≥ 200 000 (int and all-time int_min; PSRAM not counted) | ✅ every production scene (`heap_min`, `mem_min` on `diag: mem boot`): 211 592 B, min 209 776 | ✅ (that image) | re-measure on silicon |
+| App open / radio start / active scan / scan stop / app close, internal RAM ≥ 200 000 | — the scan cannot run (controller not modelled); not claimed | ✅ `radio/v10-*`, `soak/v10-soak`: `mem_min` on every `diag: mem` point | **UNVERIFIED** — the real esp_wifi / controller allocations at start and during simultaneous scanning |
+| Lifecycle, cancellation mid-scan, repeated entry/exit, open/close balance, no per-cycle leak | — | ✅ `v10-radio-lifecycle` (4 cycles, spread 0 B), `soak/v10-soak` (12 cycles) | **UNVERIFIED** with the real stacks |
+| A radio that does not come up (open fails), the other still scanning; module state on `STARK_SYS_WIFI`/`STARK_SYS_BLE` events | — | ✅ `v10-radio-errors` | real failure modes |
+| Counters and UI refresh from frames/adverts through the services and the event path | — | ✅ `v10-radio-scan` (4 APs on 3 channels, 3 advertisers) | real air |
+| PSRAM task stacks (stark_wifi / stark_ble) safe under flash erase/write | source audit only (ADR-0031 §4) | boots and runs; says nothing about cache-disabled windows | **UNVERIFIED** — settings/NVS writes while both radios scan |
+| RF performance, coexistence, timing, power | — | — | **UNVERIFIED** |
+
+The physical rows are the V1 HIL gates for this family (TASKS.md STARK-1007, `docs/bringup/` when
+the board exists). No watchdog is disabled to make a scene pass, and no scan is faked as real.
+
 ---
 
 ## 4. Hardware-in-the-loop (future tier, V1 prototype)
@@ -570,6 +591,9 @@ Not a V0.x prerequisite. When the breadboard exists (ROADMAP "V1 prototype"):
 * every performance gate from ROADMAP V1, measured, into `docs/measurements.md`.
 * the V0.2 storage gates deferred by ADR-0018 (ROADMAP V1 exit 8, TESTING.md §5): real
   microSD write/read-back, pull-mid-write, card detection, panel + SD bus sharing.
+* the V2 Wi-Fi/BLE gates deferred by ADR-0031 §7 (section 3.11): real scanning, the
+  radios' internal heap at start and under simultaneous scanning (≥ 200 000 B), PSRAM
+  task stacks under flash writes, RF, coexistence, timing and power.
 
 ---
 
@@ -582,10 +606,13 @@ scripts/test_emu.sh             # Tier 3 — every test/emu/*.toml, logs in buil
 scripts/test_emu.sh test/emu/v0-boot.toml
 scripts/test_emu.sh test/emu/soak/v01-soak.toml   # the 60 s soak (~8 min wall)
 scripts/build.sh --docker --emu-storage            # the storage test image (ADR-0018)
-python3 scripts/check_emu_image.py                 # ... differs only in stark_storage_medium
+python3 scripts/check_emu_image.py                 # ... differs only in its five substitutions
 scripts/test_emu.sh --image storage                # every test/emu/storage/*.toml
 scripts/test_emu.sh --image storage $(python3 scripts/emu_shards.py --image storage --shards 4 --index 0)   # one CI shard
 python3 scripts/emu_shards.py --image storage --shards 4 --check   # every scenario in exactly one shard
+scripts/build.sh --docker --emu-radio              # the radio test image (ADR-0032)
+python3 scripts/check_emu_image.py --image radio   # ... differs only in the two radio transports
+scripts/test_emu.sh --image radio                  # every test/emu/radio/*.toml
 ```
 
 Optional, only with free Wokwi quota: `WOKWI_CLI_TOKEN=… scripts/test_wokwi.sh`, or

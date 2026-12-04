@@ -121,8 +121,8 @@ class Scenarios(unittest.TestCase):
             # storage-image scenarios live in test/emu/storage/ (or soak/),
             # and nothing in storage/ runs on the production image
             image = s.get("image", "production")
-            if f.parent.name == "storage":
-                self.assertEqual(image, "storage", f)
+            if f.parent.name in ("storage", "radio"):
+                self.assertEqual(image, f.parent.name, f)
             elif f.parent.name != "soak":
                 self.assertEqual(image, "production", f)
 
@@ -141,6 +141,17 @@ class Pokes(unittest.TestCase):
         with self.assertRaises(SystemExit):
             emu.gdb_script({"name": "t", "end_ms": 900,
                             "pokes": [{"at_ms": 1, "var": "emu_medium_present", "value": 0}]}, 1)
+
+    def test_radio_pokes_only_on_the_radio_image(self):
+        ok = emu.gdb_script({"name": "t", "end_ms": 900, "image": "radio",
+                             "pokes": [{"at_ms": 1, "var": "emu_wifi_scene", "value": 2}]}, 1)
+        self.assertIn("set var emu_wifi_scene = 2", ok)
+        with self.assertRaises(SystemExit):  # a storage fake's switch is not in the radio image
+            emu.gdb_script({"name": "t", "end_ms": 900, "image": "radio",
+                            "pokes": [{"at_ms": 1, "var": "emu_nfc_tag", "value": 1}]}, 1)
+        with self.assertRaises(SystemExit):  # nor a radio fake's in the storage image
+            emu.gdb_script({"name": "t", "end_ms": 900, "image": "storage",
+                            "pokes": [{"at_ms": 1, "var": "emu_ble_scene", "value": 1}]}, 1)
 
     def test_unknown_variable(self):
         with self.assertRaises(SystemExit):
@@ -319,6 +330,35 @@ class Images(unittest.TestCase):
     def test_default_sets_are_disjoint(self):
         self.assertEqual(emu.IMAGES["production"][2], "test/emu/*.toml")
         self.assertEqual(emu.IMAGES["storage"][2], "test/emu/storage/*.toml")
+
+
+class Memory(unittest.TestCase):
+    """mem_min / mem_points / stable_re (ADR-0031)."""
+    LOG = ("diag: mem boot int=211000 int_min=210900 int_big=1 dma=1 dma_big=1 psram=0\n"
+           "diag: mem wifi-stop int=205000 int_min=204000 int_big=1 dma=1 dma_big=1 psram=9\n"
+           "diag: mem wifi-stop int=205100 int_min=204000 int_big=1 dma=1 dma_big=1 psram=9\n")
+
+    def test_floor_passes(self):
+        self.assertEqual(emu.check_memory({"mem_min": 200000}, self.LOG), [])
+
+    def test_floor_counts_int_min_not_psram(self):
+        f = emu.check_memory({"mem_min": 204500}, self.LOG)
+        self.assertTrue(f and "int_min=204000" in f[0])
+
+    def test_floor_needs_lines(self):
+        self.assertTrue(emu.check_memory({"mem_min": 1}, "boot\n"))
+
+    def test_points(self):
+        self.assertEqual(emu.check_memory({"mem_points": ["boot", "wifi-stop"]}, self.LOG), [])
+        self.assertIn("wifi-open", emu.check_memory({"mem_points": ["wifi-open"]}, self.LOG)[0])
+
+    def test_stable(self):
+        rule = {"re": r"diag: mem wifi-stop int=(\d+)", "min_count": 2, "max_spread": 100}
+        self.assertEqual(emu.check_memory({"stable_re": [rule]}, self.LOG), [])
+        tight = dict(rule, max_spread=50)
+        self.assertIn("spread 100", emu.check_memory({"stable_re": [tight]}, self.LOG)[0])
+        many = dict(rule, min_count=3)
+        self.assertIn("matched 2 times", emu.check_memory({"stable_re": [many]}, self.LOG)[0])
 
 
 if __name__ == "__main__":

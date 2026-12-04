@@ -4,7 +4,7 @@
 # UI keeps responding. Integration evidence, not connector evidence.
 name = "emu-v05-discovery"
 image = "storage"
-end_ms = 16000
+end_ms = 17000
 heap_min = 200000
 pokes = [
     { at_ms = 1000, var = "emu_mod_slot0", value = 1 },   # NFC carrier
@@ -15,7 +15,7 @@ pokes = [
     { at_ms = 14000, var = "emu_mod_slot0", value = 0 },  # removed
 ]
 presses = [
-    { key = "DOWN", at_ms = 15200, hold_ms = 60 },
+    { key = "DOWN", at_ms = 16200, hold_ms = 60 },  # one poll after the removal (the PSRAM boot, ADR-0031, moved the 1 s poll phase)
 ]
 expect = [
     "module: slot 0 no id",

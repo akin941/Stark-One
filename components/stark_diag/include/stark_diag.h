@@ -59,6 +59,16 @@ stark_err_t stark_diag_init(stark_diag_ui_fn ui_source);
  * STARK_ERR_STATE before init. */
 stark_err_t stark_diag_snapshot(stark_diag_snapshot_t *out);
 
+/*
+ * Log one memory picture at a named point (ADR-0031):
+ *     diag: mem <when> int=<n> int_min=<n> int_big=<n> dma=<n> dma_big=<n> psram=<n>
+ * int* are internal 8-bit-capable RAM (free, all-time minimum, largest block) — the
+ * figures the 200 kB floor is about; dma* are DMA-capable RAM; psram is free
+ * external RAM (0 on a build without it). PSRAM never counts toward the floor.
+ * Safe from any task; `when` is a short token such as "boot" or "wifi-scan".
+ */
+void stark_diag_log_memory(const char *when);
+
 /* Name and stack high-water mark of up to max tasks; returns how many
  * were written. */
 size_t stark_diag_tasks(stark_diag_task_t *out, size_t max);

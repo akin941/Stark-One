@@ -77,11 +77,12 @@ ESP32-S3-WROOM-1-**N16R8** — 16 MB flash, 8 MB octal PSRAM:
 }
 ```
 
-The firmware still builds with **PSRAM disabled** (`CONFIG_SPIRAM` off, ADR-0014). That
-combination is the point: the simulated silicon is the production SKU, and V0 is
-continuously proven to run on it *without* needing PSRAM. When PSRAM is eventually
-enabled it is a one-symbol `sdkconfig` change, with no diagram churn and no "it worked
-on the 4 MB fiction" surprise.
+V0–V0.7 built with **PSRAM disabled** (`CONFIG_SPIRAM` off, ADR-0014): the simulated
+silicon was the production SKU, and V0 was continuously proven to run on it *without*
+needing PSRAM. Since STARK-1007 the firmware enables the octal PSRAM, narrowly, for the
+Wi-Fi/BLE family (ADR-0031) — and, as ADR-0014 intended, that was an `sdkconfig` change
+with no diagram churn. Wokwi stays optional (ADR-0017); the mandatory emulator models the
+same 8 MB octal part.
 
 > **Verify while authoring (STARK-0003):** `flashSize` and `psramSize` are documented
 > Wokwi attributes (`"2"|"4"|"8"|"16"|"32"` and `"2"|"4"|"8"` respectively).

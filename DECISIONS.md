@@ -2382,3 +2382,222 @@ ADR-0028 §2). On-air BLE receive is HIL-deferred.
 
 **Revisit trigger:** a feature that needs connections or GATT (its own ADR and role flags); an esp-emu
 release modelling the BT controller; or an internal-RAM budget squeeze that reopens the PSRAM question.
+
+**Addendum (2026-12-04, STARK-1007).** Two points of this ADR met reality when the app made the
+controller reachable. (1) *"Enable PSRAM … unnecessary — the lazy model fits internal RAM"* was
+measured on a build where no code called `stark_ble_start`, so the linker had stripped NimBLE and the
+controller; the 223 108-byte figure did not include them. With the stacks linked, the PSRAM question
+reopened exactly as the revisit trigger foresaw, and ADR-0031 answers it. Lazy bring-up still
+stands: it decides *when* the controller runs, not what it costs to link. (2) **The controller
+inits once and is never torn down** (`ble_hs_deinit` references the security manager an
+observer-only build does not compile); open/close start and cancel the scan. Audited for STARK-1007:
+the scan state is written only in the NimBLE host task (`on_sync`, `on_reset`, the GAP callback,
+and a reconcile event that `open`/`close` post), so a sync, a controller reset or a
+`DISC_COMPLETE` cannot race an open or close; a failed `ble_gap_disc` is not recorded as scanning;
+the report queue and the event live for the session, so a late callback after close never touches
+freed memory; `open` drops reports left from a previous session. On-air behaviour stays a HIL gate.
+
+## ADR-0030 — The Wi-Fi/BLE analysis app is always available on the ESP32-S3; no capability gate yet
+
+**Status:** accepted (2026-12-03). Taken as the analysis app is built (STARK-1007). Refines ADR-0027
+decision 1 and ADR-0028 §2 for the present single-board reality; a product/architecture decision
+delegated to the implementer. Reverses nothing in the receive-first or lazy-bring-up decisions.
+
+**Context.** ADR-0027/0028 planned `STARK_CAP_WIFI`/`STARK_CAP_BLE` bits and an app `caps_required`
+gate. Building the app exposes three facts the plan did not weigh. (1) **Chicken-and-egg:** ADR-0028
+confirms a radio capability only when its controller comes up, which happens when the app opens it on
+entry — but a `caps_required` gate is checked *before* launch, so the gate could never pass. (2) **It
+would assert a falsehood:** a launch gate means "this may be absent," yet on the ESP32-S3 the Wi-Fi
+and BLE radios are onboard and unconditional — never absent. (3) **Cost without benefit:** the only
+way to make the gate pass is to confirm the bits at boot through `stark_module`, which rewrites the
+`module: caps` mask that eleven emulator scenes assert, for a gate that never dims anything on the one
+board that exists.
+
+**Decision.**
+1. **No capability gate for the app on the ESP32-S3.** `apps/app_wifi` has `caps_required = 0`; it is
+   always in the launcher. The radios are brought up lazily on entry (ADR-0028); the app shows their
+   live state from `stark_wifi_ready()` / `stark_ble_ready()`, and a radio that fails to come up is an
+   in-app status, not a dimmed launcher row.
+2. **No `STARK_CAP_WIFI` / `STARK_CAP_BLE` bit is introduced now.** They would gate nothing on this
+   board and only perturb the caps mask and its scenes. `stark_caps.h` is unchanged.
+3. **Gating is deferred to the first board that lacks these radios** — a multi-architecture milestone
+   (ADR-0025). That milestone introduces the bits, confirms them from `stark_board` as a board fact,
+   and gives the app its `caps_required`, updating the affected scenes then, when the gate earns its
+   cost. The capability matrix (docs/PLATFORM.md) records Wi-Fi/BLE as present-on-this-board until then.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| `caps_required = STARK_CAP_WIFI`, confirm at boot | Rewrites the `module: caps` mask in eleven scenes (fragile ordered assertions) for a gate that never dims on the only board — cost without benefit |
+| `caps_required = STARK_CAP_WIFI`, confirm on start | Chicken-and-egg: the gate is checked before entry, the cap is confirmed on entry, so the app never launches |
+| Introduce the bits now but leave the app ungated | A capability bit that gates nothing is dead until a second board; adds a `module_core` frontier-bit churn for no present effect |
+
+**Consequences.** STARK-1007 ships `apps/app_wifi` ungated, driving the lazy Wi-Fi/BLE services and
+rendering the survey and device list; no `stark_caps.h`, `module_bridge` or existing-scene caps change.
+A launcher row is added (menu-order-sensitive scenes are updated in that change). When multi-architecture
+work begins, the capability bits and the gate arrive with the board that needs them.
+
+**Revisit trigger:** the first board without onboard Wi-Fi or BLE (introduces the bits, the board-fact
+confirm and the app's `caps_required`); or a feature that must be dimmed at the launcher rather than
+handled as in-app state.
+
+---
+
+## ADR-0031 — Octal PSRAM enabled, narrowly, to keep the 200 kB internal-RAM floor with both radios linked; real-radio memory is a physical HIL gate
+
+**Status:** accepted (2026-12-04), owner-directed (option A: PSRAM, subject to measured validation; the
+200 000-byte internal floor is not lowered). **Revises ADR-0014** ("No PSRAM dependency before V1"),
+whose history stands: V0–V0.7 shipped without PSRAM exactly as ADR-0014 decided, and its simulator
+choice — `diagram.json` and the emulator model the real N16R8 with 8 MB octal PSRAM — is what makes
+this a one-symbol change rather than a hardware change. ADR-0004 (band buffers in internal DMA RAM,
+no PSRAM framebuffer) is unchanged.
+
+**Context.** STARK-1007's app is the first code that calls `stark_wifi_start` / `stark_ble_start`, so
+it is the first build in which the linker keeps esp_wifi and the BLE controller; STARK-1005/1006
+measured a healthy boot heap only because both stacks were dead-stripped. Measured on the pinned
+ESP-IDF v6.1 and esp-emu 0.44.0, boot internal free heap (`heap_caps_get_free_size(MALLOC_CAP_INTERNAL
+| MALLOC_CAP_8BIT)`; PSRAM never counted):
+
+| Build | Boot internal free | Floor 200 000 |
+| --- | --- | --- |
+| main before STARK-1007 (radios stripped) | 217 572 | pass |
+| Wi-Fi only linked, no PSRAM | 169 240 | −30 760 |
+| BLE only linked, no PSRAM | 182 280 | −17 720 |
+| both linked, no PSRAM | 145 816 | −54 184 |
+| both + octal PSRAM, library .bss / NimBLE / Wi-Fi allocations to PSRAM | 152 712 | −47 288 |
+| … + radio code from IRAM to flash | 190 568 | −9 432 |
+| … + radio service stacks/state in PSRAM (`extram_bss`) | 202 600 (min 200 656) | +656 at the low |
+| **… + SPI/I2C master ISRs from flash (this ADR's configuration)** | **211 592 (min 209 776)** | **+9 776 at the low** |
+| same configuration, Wi-Fi only / BLE only | 206 280 / 209 880 | pass / pass |
+
+The linker maps say why PSRAM alone recovers so little: of the ≈ 71.5 kB both radios add to internal
+RAM, ≈ 58 kB is IRAM-resident **code** (`libbtdm_app` 20.1 kB, `libpp` 15.4 kB, `libphy` 5.1 kB,
+`libnet80211` 3.9 kB …), and only 11 092 B is library `.bss` that ESP-IDF can move to PSRAM.
+
+**Decision.**
+1. **PSRAM on, narrowly** (`sdkconfig.defaults`): `CONFIG_SPIRAM`, octal, `SPIRAM_USE_CAPS_ALLOC` —
+   PSRAM joins the capability allocator only; plain `malloc()` stays internal, so every existing
+   allocation and every DMA buffer is where it was. `SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` (net80211,
+   pp, bt library `.bss` → PSRAM), `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` and
+   `BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL` (host pools) move the radios' data out.
+2. **Radio code out of IRAM**, each a speed-for-RAM trade a receive-only survey affords and none a
+   product function: `BT_CTRL_RUN_IN_FLASH_ONLY` (the BLE controller from flash; a scan pauses while
+   flash is written), Wi-Fi/PHY IRAM optimisations off, and the controller features an observer never
+   uses off (DTM, connection, security, advertising; `BLE_MAX_ACT=2`), consistent with ADR-0029's
+   observer-only build.
+3. **SPI and I2C master ISRs from flash** (`SPI_MASTER_ISR_IN_IRAM`, `I2C_MASTER_ISR_HANDLER_IN_IRAM`,
+   `ESP_EVENT_POST_FROM_IRAM_ISR` off): a transfer on the display, card, module or lab bus simply
+   waits out a flash write. RMT (IR timing) and GDMA keep their IRAM handlers; the GPIO ISR service
+   stays `ESP_INTR_FLAG_IRAM`.
+4. **The radio family's own large state in PSRAM** through linker fragments
+   (`components/stark_{wifi,ble}/linker.lf`, `apps/app_wifi/linker.lf`, `extram_bss`, conditional on
+   `SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` like ESP-IDF's own): the two service task stacks and
+   survey/device state, and the app's copies. **Safety audit** against the v6.1 rules (external-RAM
+   guide, "Restrictions"; `FREERTOS_TASK_CREATE_ALLOW_EXT_MEM`, the IDF default, set explicitly):
+   PSRAM is unreachable only while the cache is disabled, i.e. during a flash erase/write, and the only
+   code that runs then is the task that started the operation (other tasks are suspended, the other
+   core parks in an internal-RAM IPC task, and only IRAM ISRs run, on the interrupt stack). The
+   `stark_wifi` / `stark_ble` task loops call only their transport's `rx` (a FreeRTOS queue receive),
+   the pure analysis step, a mutex and `vTaskDelay` — **no flash, NVS, partition or ROM-flash call, no
+   DMA buffer on the stack, no ISR touching the state**; `esp_wifi_init` / `nimble_port_init` (which
+   may read NVS) run in the caller of `stark_*_start` (the app, on an internal stack). TCBs, mutex
+   buffers and queues stay internal (FreeRTOS requires internal TCBs). The invariant — *these tasks
+   never start a flash operation* — is written next to each fragment; a change that breaks it must
+   move the stack back. Not moved: any stack of a task that writes flash or the card (storage, app
+   worker, settings), RMT/IR buffers, the log ring.
+5. **Run-time Wi-Fi buffers sized for a listener**: 4 static (DMA, internal) RX buffers, 16 dynamic,
+   4 static TX buffers tried in PSRAM first (ESP-IDF forces static TX with PSRAM), AMPDU off, 8
+   management buffers. Boot is unaffected; this lowers what `esp_wifi_init` takes from internal RAM.
+6. **Measured at every stage the emulator can run** with a new diagnostic,
+   `stark_diag_log_memory(when)` → `diag: mem <when> int= int_min= int_big= dma= dma_big= psram=`
+   (internal, all-time internal minimum, largest internal block, DMA-capable, PSRAM — separately):
+   at boot and, in the app, on open, after the radios start, during the scan (just before stop) and
+   after stop. The scenario gate `mem_min` fails if **int or int_min** at any point is below 200 000.
+   PSRAM bytes never count toward it.
+7. **What the emulator cannot show is not claimed.** esp-emu 0.44.0 models the octal PSRAM (8 MB found,
+   memory test passes) but **not the BLE controller** — `btdm_controller_task` spins in
+   `r_rwip_time_get` and the task watchdog fires — and no 802.11 RF. So the production image is
+   gated at boot only, and the in-app stages run on the radio test image with fake transports
+   (ADR-0032), whose memory figures are **evidence for that image only**. For the real radios these
+   stages are **UNVERIFIED** and become physical HIL gates for V1 (with the board): real Wi-Fi/BLE
+   scanning; the controller's and esp_wifi's actual internal allocations at radio start; internal
+   free and minimum heap ≥ 200 000 during simultaneous scanning; PSRAM task-stack safety under flash
+   erase/write while scanning (settings saves, NVS); antenna/RF performance; coexistence and timing;
+   radio power. Watchdogs are not disabled anywhere to make a scene pass.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Lower the floor | Owner decision: the 200 000-byte floor is mandatory and unchanged |
+| PSRAM only (no IRAM→flash moves) | Measured 152 712 at boot: 47 288 B short — the cost is code, not data |
+| `SPIRAM_USE_MALLOC` (malloc may return PSRAM) | Would silently move existing allocations, DMA buffers among them, out of internal RAM; caps-only keeps every current allocation where it is |
+| Task stacks of storage / app worker / settings in PSRAM | Those tasks write flash or the card; a PSRAM stack there faults when the cache is disabled — unsafe, rejected |
+| Drop one radio | Changes the product's dual-radio requirement — another owner decision; both single-radio builds are measured above for that conversation |
+| Bluedroid | Already rejected by ADR-0029; larger still |
+
+**Consequences.** Production firmware with both radios linked boots at 211 592 B internal free
+(min 209 776), ≈ 9.8 kB above the floor; PSRAM ≈ 8.36 MB free. The radios cost flash (image
+≈ 1.30 MB, of the 4 MB app partition) and some peak radio throughput. `diag: mem` lines are a
+standing diagnostic. The on-air memory, flash-write interaction and RF stages are explicitly
+UNVERIFIED until the V1 HIL bring-up (TASKS.md STARK-1007, docs/VALIDATION.md).
+
+**Revisit trigger:** the HIL measurement of internal heap during simultaneous scanning falls below the
+floor (then: fewer static RX buffers, Wi-Fi/BLE time-sharing, or an owner decision on one radio at a
+time); an ESP-IDF bump changes any default named here; a later feature needs internal RAM the radios
+now hold.
+
+---
+
+## ADR-0032 — A separate radio test image with its own two-substitution contract; the storage image's five stay closed
+
+**Status:** accepted (2026-12-04), owner-directed. **Amends ADR-0023's test-image rule by addition,
+not by widening:** ADR-0023 capped the *storage* test image at five substitutions ("no sixth,
+whatever a later task would like"); that cap, its list and its check are unchanged. This ADR adds a
+second, independent image with its own closed list. ADR-0018 (why test images exist) applies to both.
+
+**Context.** STARK-1007 must exercise the Wi-Fi/BLE services and the app in the emulator, but
+esp-emu 0.44.0 runs neither radio (ADR-0031 §7). Putting fake radio transports into the storage
+image would make it a sixth and seventh substitution — exactly what ADR-0023 forbids — and would mix
+two unrelated fakes' failure modes in one image.
+
+**Decision.**
+1. **`test/emu/radio_image/`** builds the repository's own main, every app and every component with
+   exactly **two** substitutions: `stark_wifi_transport` and `stark_ble_transport`, from
+   `test/emu/radio_image/components/`. Nothing else differs: same `sdkconfig.defaults` (PSRAM and all),
+   and a `partitions.csv` that must equal production's row for row. No other already-approved
+   substitute is needed by its scenarios (the I2C transports work in the emulator as they do for
+   production scenes), so none is included.
+2. **One allowlist per image** in `scripts/check_emu_image.py --image storage|radio`: the storage
+   contract (five names, extra partitions allowed, ADR-0023) and the radio contract (two names,
+   partitions equal, ADR-0032). A substitute outside an image's list, a listed component not
+   substituted, a substitute from the other image's directory, a third radio name, any sdkconfig
+   difference or an extra partition row fails; the CI job running it fails the build. Unit-tested in
+   `scripts/test_check_emu_image.py`.
+3. **The fakes** inject spec-derived frames/adverts and are steered by GDB pokes allowed **only** on
+   the radio image (`emu_wifi_scene`, `emu_ble_scene`: silence, one per open, a steady stream, open
+   fails); each close logs its open/close counts. Scenarios live in `test/emu/radio/`.
+4. **Evidence is labelled by image.** Radio-image scenes validate lifecycle, scan start/stop,
+   counters and UI refresh, module availability on the service events, open failures, cancellation
+   mid-stream, repeated entry/exit, leak and close balance, and the internal-RAM floor *of that
+   image*. They never stand in for the production radio stack's runtime memory or behaviour
+   (ADR-0031 §7). The production image is separately gated at boot with both real radio libraries
+   linked.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Raise the storage image's cap to seven | Breaks ADR-0023's explicit "no sixth", and couples two unrelated fakes in one image |
+| No emulator coverage for the app (HIL only) | Leaves lifecycle, error and leak behaviour unverified until hardware, though all of it is software |
+| Run the production image and stub the controller with an emulator conditional | ADR-0010: no simulator conditionals in firmware |
+| Disable the task watchdog so the real controller "runs" | Hides a real fault; the scan it would show is not real |
+
+**Consequences.** CI builds a third image (`emu-radio-image` job: build, contract check, artifact) and
+runs `test/emu/radio/` (`esp-emulator-radio`). Each future fake joins exactly one image's list, by an
+ADR that names it.
+
+**Revisit trigger:** a later family needs fakes of its own (it gets its own image and contract, or an
+ADR that amends one list explicitly); esp-emu gains a BLE controller or 802.11 model (then the
+production image can carry the scan scenes and this image shrinks or goes).

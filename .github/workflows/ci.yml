@@ -20,11 +20,19 @@
 #               the whole set that used to run serially in about an hour.
 #   esp-emulator-storage — the required check: succeeds only when every shard did, so the
 #               name branch protection knows is unchanged.
+#   emu-radio-image — builds the emulator radio test image (ADR-0032): the same firmware with
+#               only the Wi-Fi and BLE transports replaced by test-only fakes (esp-emu models
+#               neither radio, ADR-0031); check_emu_image.py --image radio proves that against
+#               its own two-name contract (the storage image's five are separate and unchanged).
+#   esp-emulator-radio — test/emu/radio/*.toml on that image: lifecycle, errors, cancellation,
+#               repeated entry/exit and the internal-RAM floor of that image (integration
+#               evidence only; real-radio memory is a physical HIL gate, ADR-0031 §7).
 #   esp-emulator-soak-run — the soaks (test/emu/soak/), one matrix entry each: V0.1 on the
 #               production image, V0.2 to V0.7 (STARK-0207, 0307, 0405, 0505, 0606, 0708;
 #               V0.3/V0.4 with the RMT loopback, V0.4 with the fake PN532 transport, V0.5
 #               with the fake 24C02, V0.6 with the fake CC1101, V0.7 with the fake lab
-#               transport) on the storage test image; pull requests and manual dispatch.
+#               transport) on the storage test image, V2 Wi-Fi/BLE (STARK-1007) on the radio
+#               test image; pull requests and manual dispatch.
 #   esp-emulator-soak — the required check for the soaks (pull requests): succeeds only
 #               when every soak entry did.
 #
@@ -298,10 +306,73 @@ jobs:
           test "${{ needs.emu-storage-image.result }}" = success
           test "${{ needs.esp-emulator-storage-shard.result }}" = success
 
+  emu-radio-image:
+    name: emu-radio-image
+    needs: firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the production build (for the comparison)
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-firmware
+          path: build
+
+      - name: Build the emulator radio test image (pinned espressif/idf Docker image)
+        run: scripts/build.sh --docker --emu-radio
+
+      - name: Verify the test image's dependencies.lock unchanged
+        run: |
+          if git status --porcelain -- test/emu/radio_image/dependencies.lock | grep -q .; then
+            echo "::error::test/emu/radio_image/dependencies.lock changed during the build."
+            git diff -- test/emu/radio_image/dependencies.lock
+            exit 1
+          fi
+
+      - name: check_emu_image.py --image radio (only the two radio transports differ)
+        run: python3 scripts/check_emu_image.py --image radio
+
+      - name: Upload the radio test image for the emulator job
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-radio-image
+          path: |
+            build/emu-radio/merged-binary.bin
+            build/emu-radio/stark-one-emu-radio.elf
+          retention-days: 3
+          if-no-files-found: error
+
+  esp-emulator-radio:
+    name: esp-emulator-radio
+    needs: emu-radio-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the radio test image
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-emu-radio-image
+          path: build/emu-radio
+
+      - name: scripts/test_emu.sh --image radio
+        run: scripts/test_emu.sh --image radio
+
+      - name: Upload radio emulator logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-radio-logs
+          path: build/emu/
+          if-no-files-found: ignore
+
   esp-emulator-soak-run:
     name: esp-emulator-soak-run (${{ matrix.soak }})
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    needs: [firmware, emu-storage-image]
+    needs: [firmware, emu-storage-image, emu-radio-image]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -321,6 +392,8 @@ jobs:
             image: storage
           - soak: v07
             image: storage
+          - soak: v10
+            image: radio
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -339,13 +412,20 @@ jobs:
           name: stark-one-emu-storage-image
           path: build/emu-storage
 
-      # ROADMAP V0.1 exit 3 (v01), STARK-0207, 0307, 0405, 0505, 0606, 0708.
+      - name: Download the radio test image
+        if: matrix.image == 'radio'
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-emu-radio-image
+          path: build/emu-radio
+
+      # ROADMAP V0.1 exit 3 (v01), STARK-0207, 0307, 0405, 0505, 0606, 0708, 1007 (v10).
       - name: scripts/test_emu.sh (soak ${{ matrix.soak }})
         run: |
           if [ "${{ matrix.image }}" = production ]; then
             scripts/test_emu.sh test/emu/soak/${{ matrix.soak }}-soak.toml
           else
-            scripts/test_emu.sh --image storage test/emu/soak/${{ matrix.soak }}-soak.toml
+            scripts/test_emu.sh --image ${{ matrix.image }} test/emu/soak/${{ matrix.soak }}-soak.toml
           fi
 
       - name: Upload soak logs

@@ -102,7 +102,7 @@ row whose bits are missing and `stark_app_launch()` refuses it.
 
 ## 3. The capability matrix — one board today
 
-The 18 registered apps, and what each needs. Only three are capability-gated; the rest require
+The 19 registered apps, and what each needs. Only three are capability-gated; the rest require
 nothing and are present on any board with a panel and keys. For the one board that exists
 (ESP32-S3-DevKitC-1), the right column is the bare breadboard ("bench E", no card, no modules);
 fitting the part named in `caps_required` turns the row on.
@@ -119,10 +119,13 @@ fitting the part named in `caps_required` turns the row on.
 | `ir` | Lab | `STARK_CAP_IR_TX \| STARK_CAP_IR_RX` | **absent** until the IR driver + receiver are fitted and confirmed |
 | `nfc` | Lab | `STARK_CAP_NFC` | **absent** until a PN532 answers on I²C |
 | `subghz` | Lab | `STARK_CAP_SUBGHZ` | **absent** until a CC1101 module is in a claimed slot |
+| `wifi` | Lab | 0 | present — the radios are onboard on the ESP32-S3 (ADR-0030); a radio that does not come up is an in-app state |
 
 This is the shape ADR-0025's new feature families (Wi-Fi/BLE analysis, 125 kHz RFID + 1-Wire,
-USB-HID) will join: each adds a capability bit (or a board flag, for onboard radio such as
-Wi-Fi/BLE), a pure core behind a transport seam, and one gated app — present on a build whose
+USB-HID) join: each adds a pure core behind a transport seam and an app, gated by a capability
+bit where the part can be absent. Wi-Fi/BLE is onboard and unconditional on this board, so its
+app is ungated and its bits wait for the first board without the radios (ADR-0030); the others
+add a capability bit and one gated app — present on a build whose
 board declares the capability, dimmed and unlaunchable on one that does not. No feature is ever
 compiled out of the shared logic.
 

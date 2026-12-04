@@ -5,11 +5,13 @@
 # Also writes build/merged-binary.bin (idf.py merge-bin): the single flash
 # image the esp-emulator tier runs (scripts/test_emu.sh, docs/VALIDATION.md).
 #
-# Usage:  scripts/build.sh [--docker] [--emu-storage]
+# Usage:  scripts/build.sh [--docker] [--emu-storage | --emu-radio]
 #
 #   --docker       Build inside the pinned espressif/idf Docker image.
 #   --emu-storage  Build the emulator storage test image instead
 #                  (test/emu/storage_image, ADR-0018) into build/emu-storage/.
+#   --emu-radio    Build the emulator radio test image instead
+#                  (test/emu/radio_image, ADR-0032) into build/emu-radio/.
 #
 set -euo pipefail
 
@@ -18,6 +20,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 USE_DOCKER=false
 EMU_STORAGE=false
+EMU_RADIO=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -27,14 +30,22 @@ for arg in "$@"; do
         --emu-storage)
             EMU_STORAGE=true
             ;;
+        --emu-radio)
+            EMU_RADIO=true
+            ;;
         *)
-            echo "Usage: scripts/build.sh [--docker] [--emu-storage]" >&2
+            echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio]" >&2
             exit 2
             ;;
     esac
 done
 
 cd "$PROJECT_ROOT"
+
+if [[ "$EMU_STORAGE" == "true" && "$EMU_RADIO" == "true" ]]; then
+    echo "ERROR: --emu-storage and --emu-radio build different images; pick one" >&2
+    exit 2
+fi
 
 # Read the pinned IDF version.
 if [[ ! -f .idf-version ]]; then
@@ -54,6 +65,11 @@ if [[ "$EMU_STORAGE" == "true" ]]; then
     IDF_ARGS=(-C "$ROOT_IN/test/emu/storage_image" -B "$ROOT_IN/build/emu-storage"
               -D "SDKCONFIG=$ROOT_IN/build/emu-storage/sdkconfig")
     OUT="build/emu-storage/stark-one-emu-storage.elf, build/emu-storage/merged-binary.bin"
+fi
+if [[ "$EMU_RADIO" == "true" ]]; then
+    IDF_ARGS=(-C "$ROOT_IN/test/emu/radio_image" -B "$ROOT_IN/build/emu-radio"
+              -D "SDKCONFIG=$ROOT_IN/build/emu-radio/sdkconfig")
+    OUT="build/emu-radio/stark-one-emu-radio.elf, build/emu-radio/merged-binary.bin"
 fi
 
 if [[ "$USE_DOCKER" == "true" ]]; then

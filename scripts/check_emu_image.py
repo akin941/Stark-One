@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """
-check_emu_image.py — prove the emulator storage test image is the production
-firmware with exactly five substitutions: the storage medium (ADR-0018 §3,
+check_emu_image.py — prove an emulator test image is the production firmware with
+exactly the substitutions its own contract allows (ADR-0032). Two images, two
+separate allowlists — one image's allowance never widens the other's:
+
+  storage (build/emu-storage, test/emu/storage_image) — five substitutions: the storage medium (ADR-0018 §3,
 TASKS.md STARK-0201), the NFC transport (ADR-0020 §3, STARK-0402), the module
 EEPROM transport (ADR-0021 §6, STARK-0502), the Sub-GHz transport (ADR-0022 §3,
-STARK-0601) and the lab transport (ADR-0023 §2, STARK-0701: the fifth and last).
+STARK-0601) and the lab transport (ADR-0023 §2, STARK-0701: the fifth and last);
+    its partition table is production's plus partitions of its own.
+  radio (build/emu-radio, test/emu/radio_image) — two substitutions: the Wi-Fi
+    and BLE transports (ADR-0032, STARK-1007); its partition table must equal
+    production's row for row.
+
 
 Compares two finished builds:
   * the component sets must be identical;
@@ -16,13 +24,14 @@ Compares two finished builds:
     managed (registry) components are compared by their name, since each
     project keeps its own managed_components/ copy;
   * the resolved sdkconfig must be identical;
-  * the test image's partition table must be the production table plus
-    partitions of its own (rows are compared, comments ignored).
+  * the partition table must match as the image's contract says (rows are
+    compared, comments ignored).
 
 Usage:
-  check_emu_image.py [--prod build] [--emu build/emu-storage]
+  check_emu_image.py [--image storage|radio] [--prod build]
+                     [--emu build/emu-<image>]
                      [--prod-partitions partitions.csv]
-                     [--emu-partitions test/emu/storage_image/partitions.csv]
+                     [--emu-partitions test/emu/<image>_image/partitions.csv]
 
 Exit status 0 when the images differ only as allowed, 1 otherwise.
 """
@@ -36,6 +45,28 @@ SUBSTITUTED = ("stark_storage_medium", "stark_nfc_transport", "stark_module_tran
                "stark_subghz_transport", "stark_lab_transport")
 MAX_SUBSTITUTIONS = 5  # ADR-0023: no sixth, whatever a later task would like
 SUBSTITUTE_DIRS = {name: "test/emu/storage_image/components/" + name for name in SUBSTITUTED}
+
+# ADR-0032: the radio test image's own, separate allowlist. Exactly these two.
+RADIO_SUBSTITUTED = ("stark_wifi_transport", "stark_ble_transport")
+RADIO_MAX_SUBSTITUTIONS = 2
+IMAGES = ("storage", "radio")
+
+
+def contract(image):
+    """The substitution contract of one test image: names, cap, where the substitutes
+    must come from, and whether the partition table may add rows. Read at call time,
+    so a contract is never cached apart from its constants."""
+    if image == "radio":
+        names, cap, adr = RADIO_SUBSTITUTED, RADIO_MAX_SUBSTITUTIONS, "ADR-0032"
+        extra_partitions = False
+    elif image == "storage":
+        names, cap, adr = SUBSTITUTED, MAX_SUBSTITUTIONS, "ADR-0023"
+        extra_partitions = True
+    else:
+        raise ValueError("unknown image %r" % image)
+    base = "test/emu/%s_image/components/" % image
+    return {"image": image, "names": tuple(names), "max": cap, "adr": adr,
+            "dirs": {n: base + n for n in names}, "extra_partitions": extra_partitions}
 COMPARED_FIELDS = ("sources", "include_dirs", "reqs", "priv_reqs")
 
 
@@ -50,13 +81,14 @@ def normalise(path, root, build_dir):
     return marker + rel.split(marker, 1)[1] if marker in rel else rel
 
 
-def compare_components(prod, emu, root):
+def compare_components(prod, emu, root, image="storage"):
     """Failure messages for two project_description.json dicts; root is the
-    repository both builds' component paths are under."""
+    repository both builds' component paths are under; image names the contract."""
+    c = contract(image)
     failures = []
-    if len(SUBSTITUTED) > MAX_SUBSTITUTIONS:
-        failures.append("%d substitutions are listed; ADR-0023 allows at most %d"
-                        % (len(SUBSTITUTED), MAX_SUBSTITUTIONS))
+    if len(c["names"]) > c["max"]:
+        failures.append("%d substitutions are listed; %s allows at most %d"
+                        % (len(c["names"]), c["adr"], c["max"]))
     a = {c for c in prod["build_components"] if c}
     b = {c for c in emu["build_components"] if c}
     if a != b:
@@ -66,8 +98,8 @@ def compare_components(prod, emu, root):
     for name in sorted(a & b):
         da = normalise(ia[name]["dir"], root, prod["build_dir"])
         db = normalise(ib[name]["dir"], root, emu["build_dir"])
-        if name in SUBSTITUTED:
-            if not db.endswith(SUBSTITUTE_DIRS[name]):
+        if name in c["names"]:
+            if not db.endswith(c["dirs"][name]):
                 failures.append("%s not substituted: test image uses %s" % (name, db))
             continue
         if da != db:
@@ -96,39 +128,46 @@ def partition_rows(text):
     return rows
 
 
-def compare_partitions(prod_text, emu_text):
+def compare_partitions(prod_text, emu_text, allow_extra=True):
     prod, emu = partition_rows(prod_text), partition_rows(emu_text)
     if emu[:len(prod)] != prod:
         return ["test partition table does not start with the production table"]
+    if not allow_extra and emu != prod:
+        return ["test partition table adds rows; this image's contract allows none"]
     return []
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--image", choices=IMAGES, default="storage")
     ap.add_argument("--prod", default=str(ROOT / "build"))
-    ap.add_argument("--emu", default=str(ROOT / "build/emu-storage"))
+    ap.add_argument("--emu", default=None)
     ap.add_argument("--prod-partitions", default=str(ROOT / "partitions.csv"))
-    ap.add_argument("--emu-partitions",
-                    default=str(ROOT / "test/emu/storage_image/partitions.csv"))
+    ap.add_argument("--emu-partitions", default=None)
     args = ap.parse_args(argv)
+    c = contract(args.image)
+    emu_build = args.emu or str(ROOT / ("build/emu-" + args.image))
+    emu_parts = args.emu_partitions or str(ROOT / ("test/emu/%s_image/partitions.csv"
+                                                    % args.image))
 
     def load(build, name):
         return json.loads((Path(build) / name).read_text())
 
     prod_desc = load(args.prod, "project_description.json")
-    emu_desc = load(args.emu, "project_description.json")
+    emu_desc = load(emu_build, "project_description.json")
     # Production's project_path is the repository both builds draw from.
-    failures = compare_components(prod_desc, emu_desc, prod_desc["project_path"])
+    failures = compare_components(prod_desc, emu_desc, prod_desc["project_path"], args.image)
     failures += compare_sdkconfig(load(args.prod, "config/sdkconfig.json"),
-                                  load(args.emu, "config/sdkconfig.json"))
+                                  load(emu_build, "config/sdkconfig.json"))
     failures += compare_partitions(Path(args.prod_partitions).read_text(),
-                                   Path(args.emu_partitions).read_text())
+                                   Path(emu_parts).read_text(), c["extra_partitions"])
     for f in failures:
         print("FAIL: " + f, file=sys.stderr)
     if failures:
         return 1
-    print("OK: the storage test image differs from production only in %s "
-          "(and its extra partition)." % " and ".join(SUBSTITUTED))
+    print("OK: the %s test image differs from production only in %s%s."
+          % (args.image, " and ".join(c["names"]),
+             " (and its extra partition)" if c["extra_partitions"] else ""))
     return 0
 
 

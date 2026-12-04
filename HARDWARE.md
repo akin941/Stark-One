@@ -9,7 +9,7 @@ normative — `components/stark_board` is the only place they may be encoded in 
 
 | Stage | Hardware |
 | --- | --- |
-| V0 (simulation) | Wokwi `board-esp32-s3-devkitc-1` configured as the N16R8 SKU: flash 16 MB, PSRAM 8 MB octal — with PSRAM **unused by firmware** (ADR-0014) |
+| V0 (simulation) | Wokwi `board-esp32-s3-devkitc-1` configured as the N16R8 SKU: flash 16 MB, PSRAM 8 MB octal — with PSRAM **unused by firmware** through V0.7 (ADR-0014); used, narrowly, by the Wi-Fi/BLE family since STARK-1007 (ADR-0031) |
 | V0.x / V1 prototype | ESP32-S3-DevKitC-1 (N16R8 variant preferred) on breadboard |
 | V1 hardware | ESP32-S3-WROOM-1-N16R8 module on custom 4-layer PCB |
 

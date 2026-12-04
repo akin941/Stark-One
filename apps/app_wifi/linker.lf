@@ -1,0 +1,7 @@
+# ADR-0031: the app's copies of the survey and device list (UI-task only) in PSRAM.
+[mapping:app_wifi_extram]
+archive: libapp_wifi.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        app_wifi:s_ble (extram_bss)
+        app_wifi:s_survey (extram_bss)
