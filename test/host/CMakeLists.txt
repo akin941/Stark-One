@@ -610,6 +610,21 @@ foreach(wifi_test dot11_frame wifi_survey wifi_svc wifi_log)
     add_test(NAME stark_${wifi_test}_tests COMMAND run_${wifi_test}_tests)
 endforeach()
 
+# stark_lf's pure 125 kHz decoders (STARK-1101, ADR-0034) against the vectors of
+# scripts/gen_lf_vectors.py (test/fake/fake_lf_vectors.h), an independent Python reference.
+set(LF_INCLUDES ${STARK_COMPONENTS}/stark_lf/include ${STARK_COMPONENTS}/stark_err/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../fake)
+set(LF_SRC_em4100 ${STARK_COMPONENTS}/stark_lf/em4100.c ${STARK_COMPONENTS}/stark_lf/lf_demod.c)
+foreach(lf_test em4100)
+    add_executable(run_${lf_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${lf_test}.c
+        ${LF_SRC_${lf_test}})
+    target_include_directories(run_${lf_test}_tests PRIVATE ${LF_INCLUDES})
+    target_compile_options(run_${lf_test}_tests PRIVATE ${OUR_C_FLAGS})
+    target_link_options(run_${lf_test}_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVERAGE_FLAGS})
+    target_link_libraries(run_${lf_test}_tests PRIVATE unity)
+    add_test(NAME stark_${lf_test}_tests COMMAND run_${lf_test}_tests)
+endforeach()
+
 # stark_ble's pure advertising-PDU dissector (STARK-1002, ADR-0027) against
 # spec-derived vectors. Only the pure core; stark_err.c is not needed (enum only).
 set(BLE_INCLUDES ${STARK_COMPONENTS}/stark_ble/include)

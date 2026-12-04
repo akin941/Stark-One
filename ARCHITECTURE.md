@@ -1428,7 +1428,7 @@ to set differently (ADR-0010).
   | L0 | `stark_board` |
   | L1 | `stark_hal`, `stark_log`, `stark_storage_medium` (the SD port, ADR-0018), `stark_nfc_transport` (the PN532's I²C port, ADR-0020), `stark_module_transport` (ID EEPROMs' I²C port, ADR-0021), `stark_wifi_transport` (the esp_wifi promiscuous port, receive-only, ADR-0027/0028), `stark_ble_transport` (the NimBLE observer port, receive-only, ADR-0029) |
   | (L3, a port) | `stark_subghz_transport` (the CC1101's SPI and GDO port, ADR-0022) and `stark_lab_transport` (the lab's pad, I²C, SPI and UART port, ADR-0023): hardware ports like the three above, but they use `stark_module`'s lease, SPI device or table, so they are classed L3 and reach `stark_module` over a same-layer edge |
-  | L2 | `stark_gfx` (surfaces, primitives, text) — the all-pure component |
+  | L2 | `stark_gfx` (surfaces, primitives, text) and `stark_lf` (125 kHz Manchester demodulation and EM4100 decode, STARK-1101/ADR-0034; L3 once STARK-1105 adds its service) — the all-pure components |
   | L3 | `stark_event`, `stark_input` (each an L2 core plus an L3 port), `stark_display`, `stark_buzzer`, `stark_diag`, `stark_storage` (L2 core + L3 task), `stark_settings` (L2 core + L3 NVS port), `stark_ir` (L2 codec core + L3 RMT port), `stark_nfc` (L2 NFC core + L3 PN532 task), `stark_module` (L2 descriptor and discovery core + L3 task), `stark_subghz` (L2 register, driver and service cores + L3 task), `stark_lab` (L2 pad cores + L3 service, STARK-0701), `stark_wifi` (L2 dissector/survey/wifi_svc cores + L3 service task, STARK-1001…1005/ADR-0028), `stark_ble` (L2 ble_adv/ble_svc cores + L3 service task, STARK-1002…1006/ADR-0029) |
   | L4 | `stark_ui`, `stark_app` |
   | L5 | every `apps/app_*` |

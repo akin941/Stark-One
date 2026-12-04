@@ -7104,8 +7104,8 @@ The result is the same at either phase of the demodulated signal (inverted or no
 **Layers.** L2 only: new `components/stark_lf` (`lf_demod.c`, `em4100.c`), `REQUIRES stark_err`.
 
 **Files.** `components/stark_lf/{CMakeLists.txt,lf_demod.c,em4100.c,include/lf_demod.h,include/em4100.h}`,
-`test/host/{test_lf_demod.c,test_em4100.c,CMakeLists.txt}`, `test/vectors/gen_lf_vectors.py` (the
-independent reference: encodes IDs into edge lists with jitter), `scripts/check_layers.py` (L2),
+`test/host/{test_lf_demod.c,test_em4100.c,CMakeLists.txt}`, `scripts/gen_lf_vectors.py` → `test/fake/fake_lf_vectors.h` (the
+independent reference: encodes IDs into edge lists with jitter; `--check` in the CI lint job), `scripts/check_layers.py` (L2),
 `ARCHITECTURE.md` §10, `docs/PLATFORM.md`, this entry.
 
 **AC.**
@@ -7113,11 +7113,27 @@ independent reference: encodes IDs into edge lists with jitter), `scripts/check_
    jitter, a leading partial frame, and two frames back to back. Each yields the ID, the rate and the
    number of frames that agree.
 2. A single flipped bit fails the row or column parity and is reported as such; a truncated list, a
-   wrong stop bit, or noise only gives `STARK_ERR_INVALID_ARG` with no read past the end (ASan).
+   wrong stop bit, or noise only gives `STARK_ERR_NOT_FOUND` with the reason, with no read past the
+   end (ASan); NULL arguments give `STARK_ERR_INVALID_ARG`.
 3. The ID is returned as a struct. No formatter prints it; the ID is printed only by the app's screen.
 4. `check_layers.py` and `test_host.sh` are green; clang-tidy reports nothing.
 
 **Deps.** None. **Security.** None (pure decoder). **Physical HIL.** None.
+
+**As built (2026-12-05).** `components/stark_lf` (L2, all-pure, `REQUIRES stark_err`):
+`lf_demod.c` classifies each pulse as one or two half-bits (quarter-bit windows), splits the
+capture into runs of valid alternating pulses, picks each run's half-bit phase by the fewer invalid
+pairs and passes bits (and breaks) to a callback; `em4100.c` scans them with a 64-bit window
+(no buffer), checks header, row and column parity and the stop bit, and tries RF/64 then RF/32 at
+both polarities. Failures are ordered by how far a frame got (no header < stop < row < column), and
+the furthest is reported. Vectors: 50 built tags (RF/64 and RF/32, both polarities, ±10 % jitter, a
+partial first frame, 2-3 repeats), two exact frames, four single frames with one fault, a truncated
+frame and noise; the generator's reference (pulses rounded to half bits, string search) agrees on
+all 57. `test_em4100.c`: 9 tests, including every single-bit flip of a frame and every prefix of a
+capture. The planned `test/vectors/` directory was `scripts/` + `test/fake/`, as the earlier
+generators are (corrected above). AC 2's "INVALID_ARG for no tag" became `NOT_FOUND` plus a
+reason: no tag in range is not a bad argument. Production image unchanged in size (0x13e720 B):
+nothing links the decoder yet.
 
 ## STARK-1102 — FSK demodulation and HID 26-bit decode (pure, host-tested)
 
@@ -7131,7 +7147,7 @@ independent reference: encodes IDs into edge lists with jitter), `scripts/check_
 * Report any other length as "HID, n bits" with no field split.
 
 **Files.** `components/stark_lf/{fsk_demod.c,hid_prox.c,include/fsk_demod.h,include/hid_prox.h}`,
-`test/host/{test_fsk_demod.c,test_hid_prox.c}`, `test/vectors/gen_lf_vectors.py` (FSK), this entry.
+`test/host/{test_fsk_demod.c,test_hid_prox.c}`, `scripts/gen_lf_vectors.py` (FSK), this entry.
 
 **AC.**
 1. Reference vectors (30 credentials, ±8 % jitter, either start phase) decode exactly.
@@ -7158,7 +7174,7 @@ independent reference: encodes IDs into edge lists with jitter), `scripts/check_
 **Layers.** L2: new `components/stark_onewire` (`ow_crc.c`, `ow_search.c`, `ds18b20.c`, `ow_cmd.c`).
 
 **Files.** That component, `test/host/{test_ow_crc.c,test_ow_search.c,test_ds18b20.c}`,
-`test/vectors/gen_onewire_vectors.py`, `scripts/check_layers.py`, `ARCHITECTURE.md` §10,
+`scripts/gen_onewire_vectors.py` → `test/fake/fake_onewire_vectors.h`, `scripts/check_layers.py`, `ARCHITECTURE.md` §10,
 `docs/PLATFORM.md`, this entry.
 
 **AC.**
