@@ -65,8 +65,8 @@ Everything the host build compiles: the protocol codecs (IR NEC/RC5/RC6/SIRC, ND
 framing, CC1101 register logic, Manchester/OOK decoders, the `stark_wifi` 802.11 frame
 dissector, its survey/analysis step and the survey file's lines (`wifi_log`), and the
 `stark_ble` advertising-PDU dissector with its device-list step —
-STARK-1001…1004, 1008, ADR-0027; the `stark_lf` 125 kHz Manchester demodulator and EM4100
-decoder, STARK-1101, ADR-0034), the UI model, `stark_gfx`,
+STARK-1001…1004, 1008, ADR-0027; the `stark_lf` 125 kHz Manchester demodulator, EM4100
+decoder and HID Prox FSK decoder, STARK-1101/1102, ADR-0034), the UI model, `stark_gfx`,
 `stark_input_core`, the event model, `stark_err`, and each service's pure logic that receives
 its hardware by **injected transport** (`test/fake/*` in tests, the real port on the device).
 These include no ESP-IDF header and are tested on the host under ASan/UBSan. The seam is the

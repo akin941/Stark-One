@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-gen_lf_vectors.py — 125 kHz tag vectors (TASKS.md STARK-1101, ADR-0034 §5) written as
+gen_lf_vectors.py — 125 kHz tag vectors (TASKS.md STARK-1101, STARK-1102, ADR-0034 §5) written as
 test/fake/fake_lf_vectors.h.
 
 Every vector is SPEC-DERIVED, NOT A RECORDING OF A REAL TAG. An EM4100 frame is built from a
@@ -11,6 +11,13 @@ part-way through a frame, repeated, given +-10 % jitter per pulse and, for half 
 generation fails unless an INDEPENDENT reference decoder written here (rounding pulses to half
 bits and searching the bit string, not the firmware's window thresholds and shift register)
 reads the same. The IDs come from a fixed pseudo-random sequence and belong to no real tag.
+
+STARK-1102 adds HID Prox vectors: H10301 26-bit credentials (facility and card from the same
+fixed sequence) framed as the preamble 0x1D and 44 Manchester-coded data bits, sent as FSK2a at
+RF/50 (whole cycles of fc/8 for a 0, fc/10 for a 1, +-8 % jitter per half), the capture starting
+part-way into a frame on either half-cycle; plus a parity error, no preamble, a truncated frame, a
+broken Manchester pair and a 30-bit format. Its reference rebuilds edge times and votes each
+400 us bit cell over a grid of offsets (not the firmware's run-length rounding).
 
 Usage:
   gen_lf_vectors.py            write test/fake/fake_lf_vectors.h
@@ -172,6 +179,134 @@ def ref_decode(sym):
     return (worst_fail, 0, 0, 0, False, 0, 0)
 
 
+
+# ---- HID Prox: FSK2a at RF/50 (STARK-1102) --------------------------------------
+
+HID_BIT_US = 400
+HID_PREAMBLE = "00011101"
+HID_FAILS = ("HID_OK", "HID_NOT_FSK", "HID_NO_PREAMBLE", "HID_MANCHESTER", "HID_PARITY")
+
+
+def h10301(facility, card):
+    """The 44 data bits of a 26-bit H10301 credential: bit 37 set, a sentinel at bit 26, then
+    even parity over the next 12 bits, 8-bit facility, 16-bit card, odd parity over 12."""
+    body = format(facility, "08b") + format(card, "016b")
+    even = body[:12].count("1") % 2
+    odd = 1 - body[12:].count("1") % 2
+    w26 = int(str(even) + body + str(odd), 2)
+    return (1 << 37) | (1 << 26) | w26
+
+
+def hid_raw(data):
+    """96 raw bits: the preamble, then each of the 44 data bits as 10 (1) or 01 (0)."""
+    bits = format(data, "044b")
+    return HID_PREAMBLE + "".join("10" if b == "1" else "01" for b in bits)
+
+
+def fsk_symbols(raw, skip_us, rng, jitter_pct, drop_first):
+    """Whole cycles of fc/8 (64 us, a 0) or fc/10 (80 us, a 1); a cycle takes the bit in force
+    at its start. Each half +-jitter. The capture starts skip_us into the stream."""
+    total = len(raw) * HID_BIT_US
+    sym, t = [], 0
+    while t < total:
+        period = 80 if raw[t // HID_BIT_US] == "1" else 64
+        if t >= skip_us:
+            for sign in (1, -1):
+                half = period // 2
+                if jitter_pct:
+                    span = half * jitter_pct // 100
+                    half += rng.below(2 * span + 1) - span
+                sym.append(sign * half)
+        t += period
+    return sym[1:] if drop_first else sym
+
+
+def ref_hid(sym):
+    """Independent reference: rebuild the edge times, classify each pulse pair by its period,
+    vote each 400 us bit cell on every 10 us grid offset, and search the bit strings for the
+    preamble and 44 Manchester pairs. (fail index, data, frames, others)."""
+    t, cycles = 0, []
+    for i in range(0, len(sym) - 1, 2):
+        p = abs(sym[i]) + abs(sym[i + 1])
+        if (sym[i] > 0) != (sym[i + 1] > 0) and 48 <= p <= 100:
+            cycles.append((t + p / 2, 1 if p >= 72 else 0))
+        t += p
+    if not cycles:
+        return (1, 0, 0, 0)
+    best, worst = None, 2
+    for off in range(0, HID_BIT_US, 10):
+        cells = {}
+        for mid, c in cycles:
+            k = int((mid - off) // HID_BIT_US)
+            cells.setdefault(k, []).append(c)
+        if not cells:
+            continue
+        lo, hi = min(cells), max(cells)
+        text = "".join(("1" if sum(cells[k]) * 2 > len(cells[k]) else "0") if k in cells else "x"
+                       for k in range(lo, hi + 1))
+        found, frames, others, i = None, 0, 0, 0
+        while i + 96 <= len(text):
+            if text[i:i + 8] != HID_PREAMBLE:
+                i += 1
+                continue
+            pairs = [text[i + 8 + 2 * j: i + 10 + 2 * j] for j in range(44)]
+            if any(pr not in ("10", "01") for pr in pairs):
+                worst = max(worst, 3)
+                i += 1
+                continue
+            data = int("".join(pr[0] for pr in pairs), 2)
+            ok = True
+            if (data >> 37) & 1 and data >> 38 == 0 and (data >> 26) & 1 and data & ~((1 << 27) - 1) == (1 << 37):
+                w = format(data & 0x3FFFFFF, "026b")
+                ok = w[:13].count("1") % 2 == 0 and w[13:].count("1") % 2 == 1
+            if not ok:
+                worst = max(worst, 4)
+                i += 1
+                continue
+            if found is None:
+                found = data
+            if data == found:
+                frames += 1
+            else:
+                others += 1
+            i += 96
+        if found is not None and (best is None or frames > best[2]):
+            best = (0, found, frames, others)
+    return best if best else (worst, 0, 0, 0)
+
+
+def build_hid(rng):
+    vecs = []
+    for k in range(30):
+        facility, card = rng.below(256), rng.below(65536)
+        data = h10301(facility, card)
+        repeats = 2 + rng.below(2)
+        skip = (1 + rng.below(94)) * HID_BIT_US + rng.below(HID_BIT_US)
+        sym = fsk_symbols(hid_raw(data) * (repeats + 1), skip, rng, 8, k % 2 == 1)
+        vecs.append(dict(name="hid_%02d" % k, sym=sym, jitter=8,
+                         want=(0, data, repeats), fc=facility, card=card))
+    good = h10301(0x2A, 0x1234)
+    bad_par = good ^ (1 << 20)                       # a facility bit: the even parity fails
+    vecs.append(dict(name="hid_parity", sym=fsk_symbols(hid_raw(bad_par), 0, rng, 0, False),
+                     jitter=0, want=(4, 0, 0), fc=0, card=0))
+    no_pre = "".join("10" if b == "1" else "01" for b in format(good, "044b")) * 3
+    vecs.append(dict(name="hid_no_preamble", sym=fsk_symbols(no_pre, 0, rng, 0, False),
+                     jitter=0, want=(2, 0, 0), fc=0, card=0))
+    half = hid_raw(good)[:48]
+    vecs.append(dict(name="hid_truncated", sym=fsk_symbols(half, 0, rng, 0, False),
+                     jitter=0, want=(2, 0, 0), fc=0, card=0))
+    broken = hid_raw(good)[:40] + "11" + hid_raw(good)[42:]   # one pair made "11"
+    vecs.append(dict(name="hid_manchester", sym=fsk_symbols(broken, 0, rng, 0, False),
+                     jitter=0, want=(3, 0, 0), fc=0, card=0))
+    long37 = (1 << 37) | (1 << 30) | 0x2345678       # a 30-bit format: length only
+    vecs.append(dict(name="hid_len30", sym=fsk_symbols(hid_raw(long37) * 2, 0, rng, 0, False),
+                     jitter=0, want=(0, long37, 2), fc=0, card=0))
+    for v in vecs:
+        got = ref_hid(v["sym"])
+        if got[:3] != v["want"]:
+            raise SystemExit("HID reference disagrees on %s: built %r, read %r" % (v["name"], v["want"], got))
+    return vecs
+
 # ---- the vectors ----------------------------------------------------------------
 
 def build():
@@ -235,6 +370,7 @@ def render():
         "#include <stddef.h>",
         "#include <stdint.h>",
         "#include \"em4100.h\"",
+        "#include \"hid_prox.h\"",
         "",
         "typedef struct {",
         "    const char *name;",
@@ -265,6 +401,36 @@ def render():
                       "true" if inv else "false", frames))
     out.append("};")
     out.append("#define FAKE_LF_EM_VECS (sizeof k_lf_em_vecs / sizeof k_lf_em_vecs[0])")
+    out.append("")
+    hvecs = build_hid(Lcg(0x1102))
+    out += [
+        "typedef struct {",
+        "    const char *name;",
+        "    const lf_sym_t *sym;",
+        "    uint16_t n;",
+        "    uint8_t jitter_pct;",
+        "    hid_fail_t fail;    /* HID_OK: the fields below are the frame */",
+        "    uint64_t data;      /* the 44 data bits */",
+        "    uint8_t facility;   /* H10301 */",
+        "    uint16_t card;",
+        "    uint16_t frames;",
+        "} fake_lf_hid_vec_t;",
+        "",
+    ]
+    for i, v in enumerate(hvecs):
+        out.append("static const lf_sym_t k_lf_hid_%d[%d] = {" % (i, len(v["sym"])))
+        for j in range(0, len(v["sym"]), 16):
+            out.append("    " + ", ".join(str(x) for x in v["sym"][j:j + 16]) + ",")
+        out.append("};")
+    out.append("")
+    out.append("static const fake_lf_hid_vec_t k_lf_hid_vecs[] = {")
+    for i, v in enumerate(hvecs):
+        fail, data, frames = v["want"]
+        out.append('    {"%s", k_lf_hid_%d, %d, %d, %s, 0x%011Xu, %d, %d, %d},'
+                   % (v["name"], i, len(v["sym"]), v["jitter"], HID_FAILS[fail], data, v["fc"],
+                      v["card"], frames))
+    out.append("};")
+    out.append("#define FAKE_LF_HID_VECS (sizeof k_lf_hid_vecs / sizeof k_lf_hid_vecs[0])")
     out.append("")
     return "\n".join(out)
 

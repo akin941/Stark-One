@@ -615,7 +615,10 @@ endforeach()
 set(LF_INCLUDES ${STARK_COMPONENTS}/stark_lf/include ${STARK_COMPONENTS}/stark_err/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../fake)
 set(LF_SRC_em4100 ${STARK_COMPONENTS}/stark_lf/em4100.c ${STARK_COMPONENTS}/stark_lf/lf_demod.c)
-foreach(lf_test em4100)
+# STARK-1102: HID FSK; it also runs the EM4100 vectors through hid_decode and back.
+set(LF_SRC_hid_prox ${STARK_COMPONENTS}/stark_lf/hid_prox.c ${STARK_COMPONENTS}/stark_lf/em4100.c
+    ${STARK_COMPONENTS}/stark_lf/lf_demod.c)
+foreach(lf_test em4100 hid_prox)
     add_executable(run_${lf_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${lf_test}.c
         ${LF_SRC_${lf_test}})
     target_include_directories(run_${lf_test}_tests PRIVATE ${LF_INCLUDES})
