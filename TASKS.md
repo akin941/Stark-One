@@ -7159,6 +7159,18 @@ nothing links the decoder yet.
 
 **Deps.** STARK-1101 (the shared edge-list type). **Security / HIL.** None.
 
+**As built (2026-12-05).** `components/stark_lf/hid_prox.c`: pairs pulses into full periods
+(48-72 us fc/8, 72-100 us fc/10, anything else a break), turns each run of one class into
+`round(run / 400 us)` raw bits, and scans them with a 96-bit window for the preamble and 44
+Manchester pairs; `hid_format()` reads the length from the sentinel under bit 37 and splits H10301
+with both parities. Vectors (35, appended to `scripts/gen_lf_vectors.py`): 30 credentials at ±8 %
+jitter starting part-way into a frame on either half-cycle, and parity, no-preamble, truncated,
+broken-pair and 30-bit cases; the generator's reference (edge times rebuilt, 400 us cells voted on
+a 10 us grid of offsets) agrees on all. `test_hid_prox.c`: 7 tests, including every EM4100 vector
+refused as "not fsk" and every HID vector refused by `em4100_decode` as "no header". The FSK2a
+bit mapping (fc/8 = 0, fc/10 = 1) and the 44-bit layout are the convention to be confirmed on a
+real card at bring-up (STARK-1108's checklist). Production image unchanged in size.
+
 ## STARK-1103 — 1-Wire protocol core: CRC-8, ROM search, DS18B20 (pure, host-tested)
 
 **Goal.**
