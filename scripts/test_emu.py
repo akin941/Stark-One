@@ -80,12 +80,13 @@ Scenario files (test/emu/*.toml):
                                         # has its own list, POKE_VARS)
   (always: every `diag:` line carrying drops= must read drops=0)
 
-Images (ADR-0018, ADR-0032): "production" (default) is build/merged-binary.bin;
+Images (ADR-0018, ADR-0032, ADR-0033): "production" (default) is build/merged-binary.bin;
 "storage" is the emulator storage test image build/emu-storage/ — the same
 firmware with the storage medium replaced by internal-flash FAT, whose
 scenarios live in test/emu/storage/; "radio" is the radio test image
-build/emu-radio/ — the same firmware with only the Wi-Fi and BLE transports
-replaced by fakes, whose scenarios live in test/emu/radio/. A scenario run
+build/emu-radio/ — the same firmware with the Wi-Fi and BLE transports replaced
+by fakes and the storage medium by the storage image's own flash-FAT substitute
+(ADR-0032, ADR-0033), whose scenarios live in test/emu/radio/. A scenario run
 against another image fails. Memory figures from a test image are integration
 evidence for that image only, never for production (ADR-0031 §6).
 
@@ -153,7 +154,8 @@ STORAGE_POKE_VARS = (
     "emu_lab_uart", "emu_lab_uart_baud", "emu_lab_uart_fmt",  # ... and its UART peer's
     "emu_lab_spi")  # ... and its SPI device's (STARK-0706)
 # The radio test image's fakes (ADR-0032): nothing else can be poked there.
-RADIO_POKE_VARS = ("emu_wifi_scene", "emu_ble_scene")
+RADIO_POKE_VARS = ("emu_wifi_scene", "emu_ble_scene",  # the radio fakes (ADR-0032)
+                   "emu_medium_present", "emu_medium_formatted")  # its medium (ADR-0033)
 POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS}
 
 

@@ -527,7 +527,8 @@ reference is ESP32-Marauder.
 the bits arrive with the first board that lacks the radios). Linking both radio stacks needs the
 octal PSRAM, narrowly, to keep the 200 000-byte internal floor (ADR-0031), and a separate radio test
 image carries the in-app emulator scenes (ADR-0032). Exit 3's capture-to-card and the detail view
-are STARK-1008. Added to exit 5's HIL step: the radios' internal heap at start and under
+are STARK-1008: the save writes `logs/wifi_NNNN.txt` (docs/wifi-format.md) and is exercised end to
+end on the radio image, which gains the storage medium substitute by name (ADR-0033). Added to exit 5's HIL step: the radios' internal heap at start and under
 simultaneous scanning, PSRAM task stacks under flash writes, coexistence, timing and power
 (ADR-0031 §7, docs/VALIDATION.md §3.11).
 

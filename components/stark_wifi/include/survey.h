@@ -77,11 +77,15 @@ void capture_push(wifi_capture_t *c, const wifi_capture_rec_t *r);
 /* How many summaries the ring currently holds (<= WIFI_CAPTURE_RING). */
 uint32_t capture_len(const wifi_capture_t *c);
 
+/* The newest held summary whose BSSID is `bssid` (STARK-1008's detail view), or
+ * NULL when the ring holds none. c and bssid must be non-NULL. */
+const wifi_capture_rec_t *capture_latest(const wifi_capture_t *c, const uint8_t bssid[6]);
+
 /*
  * Format a summary as the documented log line
  *   "ch=<n> t=<type>/<subtype> rssi=<dbm> bssid=<aa:bb:cc:dd:ee:ff> seq=<n>"
- * into out[0..n). Returns the length written (excluding NUL), or
- * STARK_ERR_INVALID_ARG for a NULL argument or a buffer smaller than
- * WIFI_CAPTURE_LINE. The line never contains a frame body.
+ * into out[0..n), NUL-terminated. STARK_OK, or STARK_ERR_INVALID_ARG for a NULL
+ * argument or a buffer smaller than WIFI_CAPTURE_LINE. The line never contains a
+ * frame body.
  */
 stark_err_t capture_format(const wifi_capture_rec_t *r, char *out, size_t n);

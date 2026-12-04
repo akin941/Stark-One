@@ -184,6 +184,28 @@ static void test_log_line_extremes(void)
     TEST_ASSERT_EQUAL_MEMORY(&r, &back, sizeof r);
 }
 
+/* STARK-1008's detail view: the newest summary for a BSSID, across a wrapped ring. */
+static void test_capture_latest(void)
+{
+    wifi_capture_t c;
+    capture_init(&c);
+    TEST_ASSERT_NULL(capture_latest(&c, k_bssid_a));
+    for (unsigned int i = 0; i < WIFI_CAPTURE_RING + 3u; i++) {
+        wifi_capture_rec_t r;
+        memset(&r, 0, sizeof r);
+        memcpy(r.bssid, (i % 2u) ? k_bssid_b : k_bssid_a, 6);
+        r.seq = (uint16_t)i;
+        capture_push(&c, &r);
+    }
+    /* 67 pushes: the newest is seq 66 (even, A); the newest B is seq 65. */
+    TEST_ASSERT_EQUAL_UINT16(WIFI_CAPTURE_RING + 2u, capture_latest(&c, k_bssid_a)->seq);
+    TEST_ASSERT_EQUAL_UINT16(WIFI_CAPTURE_RING + 1u, capture_latest(&c, k_bssid_b)->seq);
+    static const uint8_t k_other[6] = {1, 2, 3, 4, 5, 6};
+    TEST_ASSERT_NULL(capture_latest(&c, k_other));
+    TEST_ASSERT_NULL(capture_latest(NULL, k_bssid_a));
+    TEST_ASSERT_NULL(capture_latest(&c, NULL));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -193,5 +215,6 @@ int main(void)
     RUN_TEST(test_capture_ring_overwrites_oldest);
     RUN_TEST(test_log_line_round_trip);
     RUN_TEST(test_log_line_extremes);
+    RUN_TEST(test_capture_latest);
     return UNITY_END();
 }

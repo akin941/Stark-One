@@ -819,8 +819,9 @@ keeps it attached (its CS is driven high whenever it is not addressed; `stark_bo
 pulls it up before that), and each mount attempt only re-initialises the card
 (`sdmmc_card_init`) and mounts its FAT volume (`esp_vfs_fat_register` + `f_mount`). The
 emulator storage test image substitutes the whole component (ADR-0018 §3). The emulator
-radio test image is a separate image with its own two substitutions, the Wi-Fi and BLE
-transports (ADR-0032); each image is checked against its own allowlist.
+radio test image is a separate image with its own three substitutions, the Wi-Fi and BLE
+transports (ADR-0032) and this medium substitute, built from the storage image's own source
+(ADR-0033); each image is checked against its own allowlist.
 
 ### 6.9c `stark_settings` (L3) — STARK-0204
 

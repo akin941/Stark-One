@@ -2601,3 +2601,51 @@ ADR that names it.
 **Revisit trigger:** a later family needs fakes of its own (it gets its own image and contract, or an
 ADR that amends one list explicitly); esp-emu gains a BLE controller or 802.11 model (then the
 production image can carry the scan scenes and this image shrinks or goes).
+
+---
+
+## ADR-0033 — The radio test image gains the storage medium substitute, by name; the Wi-Fi capture's card path runs end to end
+
+**Status:** accepted (2026-12-04). **Amends ADR-0032 decision 1 explicitly** (its own revisit
+trigger: "an ADR that amends one list explicitly"); ADR-0032's text is kept as written for the
+STARK-1007 image. ADR-0023's storage contract (five names) is untouched.
+
+**Context.** STARK-1008 saves the Wi-Fi/BLE survey to `logs/wifi_NNNN.txt` and must show the file
+written, read back and matching, and a clear refusal without a card (TASKS.md STARK-1008 AC 2). The
+emulator has no microSD card: every card scene so far runs the storage image, whose
+`stark_storage_medium` substitute mounts a FAT volume from the `emufat` flash partition and answers
+the `emu_medium_present` / `emu_medium_formatted` pokes. The radio fakes live only in the radio
+image, the medium substitute only in the storage image, so no image can run a capture end to end.
+TASKS.md left two options: amend the radio image's list by name, or host-test the capture and run
+only its trigger on the radio image.
+
+**Decision.**
+1. **The radio image's closed list becomes three names:** `stark_wifi_transport`,
+   `stark_ble_transport` and **`stark_storage_medium`**, the last built from the *same* source as the
+   storage image's (`test/emu/storage_image/components/stark_storage_medium`, referenced, not
+   copied, so the two images cannot drift). It is an already-approved substitute (ADR-0018 §3,
+   ADR-0023), strictly necessary for AC 2, and the owner's radio-image direction allows exactly that
+   ("plus strictly necessary already-approved dependencies").
+2. **One extra partition, the same as the storage image's:** the radio image's `partitions.csv` is
+   production's table plus the `emufat` row and nothing else. `check_emu_image.py --image radio` now
+   allows extra rows (as for storage) but production's rows must still match one for one, and the
+   radio contract names exactly the three components; a fourth name, a missing one, or a substitute
+   taken from anywhere but the two approved directories fails CI.
+3. **Pokes:** the radio image's allowlist gains `emu_medium_present` and `emu_medium_formatted`
+   (the medium's own, unchanged); nothing else.
+4. **The formatting is host-tested too** (`wifi_log`, `ble_svc_line`): the file's every line comes
+   from pure, host-tested code; the image proves the card path (numbering, atomic write, read-back,
+   no-card refusal).
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Host-test the capture only, trigger on the radio image | Leaves the worker, the numbering against a real directory listing, the atomic write and the read-back unverified until hardware, though all of it is software |
+| Put the radio fakes into the storage image | That is ADR-0023's sixth and seventh substitution; ADR-0032 rejected it |
+| A copy of the medium fake under `radio_image/components/` | Two copies of one fake drift; the check would have to compare them |
+
+**Consequences.** Radio-image scenes may use the card; its memory figures stay that image's only
+(ADR-0032 §4). Every radio scene boots with a mounted emulated card, as storage-image scenes do.
+
+**Revisit trigger:** as ADR-0032.

@@ -6981,12 +6981,30 @@ AP/device) and capture-to-card: a confirmed capture writes the survey record (ST
 `capture_format`) to `logs/wifi_NNNN.txt` (aggregate and header fields only, SECURITY_SCOPE §2).
 
 **Layers.** L5 `apps/app_wifi` views over the existing cores and services; `stark_storage` for the
-file. No new port code.
+file. No new port code. The file's lines come from pure cores: `wifi_log` (new, `stark_wifi`) and
+`ble_svc_line()` (`stark_ble`); `capture_latest()` (survey) feeds the detail view and
+`stark_wifi_capture_copy()` (L3) hands the app the capture ring.
 
-**Open planning point.** The emulator scene needs the card and the radio fakes in one image. Either
-the radio image's contract gains the storage medium substitute (an ADR amending ADR-0032's list by
-name), or the capture is host-tested against the storage fakes and only its trigger runs on the
-radio image. Decide by ADR before coding.
+**Planning point — decided (2026-12-04, ADR-0033).** The radio image's contract gains the storage
+medium substitute by name (three substitutions; the medium built from the storage image's own source;
+`emufat` as its only extra partition), so the capture runs end to end in the emulator; the
+formatting is host-tested as well. Format: [docs/wifi-format.md](docs/wifi-format.md).
+
+**As built.** Home gains "Save to card"; OK on "APs"/"Devices" opens a numbered list (the menu logs
+its labels, so rows carry no identifier) with RSSI, and OK on a row shows the BSSID/address and the
+dissected header fields in an alert. The save asks first, runs on the app worker, writes
+atomically, reads back and compares length and FNV-1a hash. Console lines carry counts and header
+numbers only (SECURITY_SCOPE §2).
+
+**Files.** `apps/app_wifi/{app_wifi.c,wifi_files.c,wifiapp.h,CMakeLists.txt,linker.lf}`,
+`components/stark_wifi/{wifi_log.c,include/wifi_log.h,survey.c,include/survey.h,stark_wifi.c,
+include/stark_wifi.h,CMakeLists.txt}`, `components/stark_ble/{ble_svc.c,include/ble_svc.h}`,
+`test/host/{test_wifi_log.c,test_wifi_survey.c,test_ble_svc.c,CMakeLists.txt}`,
+`test/emu/radio_image/{CMakeLists.txt,partitions.csv,seed/}`, `test/emu/radio/v10-radio-{detail,
+capture,nocard}.toml`, `scripts/{check_emu_image.py,test_check_emu_image.py,test_emu.py,
+test_emu_harness.py}`, `.github/workflows/ci.yml` (comments), `DECISIONS.md` (ADR-0033),
+`docs/{wifi-format,SECURITY_SCOPE,VALIDATION,DEVELOPMENT,PLATFORM,measurements}.md`, `TESTING.md`,
+`ARCHITECTURE.md`, `ROADMAP.md`, this entry.
 
 **AC.**
 1. The detail view renders the dissected fields from the radio-image stream scene.

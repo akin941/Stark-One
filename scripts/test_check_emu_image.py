@@ -132,16 +132,17 @@ class Config(unittest.TestCase):
         self.assertEqual(len(chk.compare_partitions(prod, "nvs, data, nvs, , 8K,\n")), 1)
 
 
-def radio_desc(build_dir, wifi_dir, ble_dir, nfc_dir):
+def radio_desc(build_dir, wifi_dir, ble_dir, nfc_dir, medium_dir):
     return {
         "build_dir": build_dir,
         "build_components": ["stark_ui", "stark_wifi_transport", "stark_ble_transport",
-                             "stark_nfc_transport", "main", ""],
+                             "stark_nfc_transport", "stark_storage_medium", "main", ""],
         "build_component_info": {
             "stark_ui": comp(REPO + "/components/stark_ui", [REPO + "/components/stark_ui/a.c"]),
             "stark_wifi_transport": comp(wifi_dir, [wifi_dir + "/w.c"]),
             "stark_ble_transport": comp(ble_dir, [ble_dir + "/b.c"]),
             "stark_nfc_transport": comp(nfc_dir, [nfc_dir + "/t.c"]),
+            "stark_storage_medium": comp(medium_dir, [medium_dir + "/m.c"]),
             "main": comp(REPO + "/main", [build_dir + "/gen.c"]),
         },
     }
@@ -150,19 +151,37 @@ def radio_desc(build_dir, wifi_dir, ble_dir, nfc_dir):
 RADIO = chk.contract("radio")["dirs"]
 RPROD = radio_desc("/p/build", REPO + "/components/stark_wifi_transport",
                    REPO + "/components/stark_ble_transport",
-                   REPO + "/components/stark_nfc_transport")
+                   REPO + "/components/stark_nfc_transport",
+                   REPO + "/components/stark_storage_medium")
 REMU = radio_desc("/p/build/emu-radio", REPO + "/" + RADIO["stark_wifi_transport"],
                   REPO + "/" + RADIO["stark_ble_transport"],
-                  REPO + "/components/stark_nfc_transport")
+                  REPO + "/components/stark_nfc_transport",
+                  REPO + "/test/emu/storage_image/components/stark_storage_medium")
 
 
 class RadioContract(unittest.TestCase):
-    """ADR-0032: the radio image has its own allowlist of exactly two."""
+    """ADR-0032/ADR-0033: the radio image has its own allowlist of exactly three."""
 
-    def test_exactly_the_two_radio_transports(self):
+    def test_exactly_the_radio_transports_and_the_medium(self):
         self.assertEqual(chk.contract("radio")["names"],
-                         ("stark_wifi_transport", "stark_ble_transport"))
+                         ("stark_wifi_transport", "stark_ble_transport", "stark_storage_medium"))
         self.assertEqual(chk.compare_components(RPROD, REMU, REPO, "radio"), [])
+
+    def test_the_medium_comes_from_the_storage_image_dir_only(self):
+        self.assertEqual(chk.contract("radio")["dirs"]["stark_storage_medium"],
+                         "test/emu/storage_image/components/stark_storage_medium")
+        emu = copy.deepcopy(REMU)
+        d = REPO + "/test/emu/radio_image/components/stark_storage_medium"
+        emu["build_component_info"]["stark_storage_medium"] = comp(d, [d + "/m.c"])
+        msg = " ".join(chk.compare_components(RPROD, emu, REPO, "radio"))
+        self.assertIn("stark_storage_medium not substituted", msg)
+
+    def test_the_medium_not_substituted(self):
+        emu = copy.deepcopy(REMU)
+        emu["build_component_info"]["stark_storage_medium"] = copy.deepcopy(
+            RPROD["build_component_info"]["stark_storage_medium"])
+        msg = " ".join(chk.compare_components(RPROD, emu, REPO, "radio"))
+        self.assertIn("stark_storage_medium not substituted", msg)
 
     def test_storage_allowance_is_unchanged(self):
         self.assertEqual(len(chk.contract("storage")["names"]), 5)
@@ -189,14 +208,14 @@ class RadioContract(unittest.TestCase):
         msg = " ".join(chk.compare_components(RPROD, emu, REPO, "radio"))
         self.assertIn("stark_wifi_transport not substituted", msg)
 
-    def test_a_third_name_is_refused(self):
+    def test_a_fourth_name_is_refused(self):
         listed = chk.RADIO_SUBSTITUTED
         try:
             chk.RADIO_SUBSTITUTED = listed + ("stark_nfc_transport",)
             msg = " ".join(chk.compare_components(RPROD, REMU, REPO, "radio"))
         finally:
             chk.RADIO_SUBSTITUTED = listed
-        self.assertIn("ADR-0032 allows at most 2", msg)
+        self.assertIn("ADR-0032/ADR-0033 allows at most 3", msg)
 
     def test_storage_image_refuses_radio_substitutes(self):
         emu = copy.deepcopy(EMU)
@@ -210,11 +229,27 @@ class RadioContract(unittest.TestCase):
         msg = " ".join(chk.compare_components(prod, emu, REPO, "storage"))
         self.assertIn("stark_wifi_transport comes from", msg)
 
-    def test_radio_partitions_must_equal_production(self):
+    def test_allow_extra_false_still_refuses_rows(self):
         prod = "nvs, data, nvs, , 24K,\n"
         self.assertEqual(chk.compare_partitions(prod, prod, allow_extra=False), [])
         self.assertEqual(len(chk.compare_partitions(prod, prod + "x, data, fat, , 1M,\n",
                                                     allow_extra=False)), 1)
+
+    def test_radio_partitions_add_exactly_emufat(self):
+        c = chk.contract("radio")
+        prod = "nvs, data, nvs, , 24K,\n"
+        fat = "emufat, data, fat, , 1M,\n"
+
+        def check(emu):
+            return chk.compare_partitions(prod, emu, c["extra_partitions"], c["extra_names"])
+
+        self.assertEqual(check(prod + fat), [])
+        self.assertEqual(len(check(prod)), 1)
+        self.assertEqual(len(check(prod + fat + "x, data, fat, , 1M,\n")), 1)
+        self.assertEqual(len(check(prod + "x, data, fat, , 1M,\n")), 1)
+
+    def test_storage_partitions_may_add_any_rows(self):
+        self.assertIsNone(chk.contract("storage")["extra_names"])
 
     def test_unknown_image(self):
         with self.assertRaises(ValueError):

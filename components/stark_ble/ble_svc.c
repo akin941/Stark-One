@@ -6,6 +6,7 @@
  */
 #include "ble_svc.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "ble_adv.h"
@@ -68,5 +69,66 @@ stark_err_t ble_svc_on_report(ble_svc_t *s, const uint8_t addr[6], uint8_t addr_
     if (d->name_len == 0u && ad_len > 0u) {
         read_name(d, ad, ad_len);
     }
+    return STARK_OK;
+}
+
+void ble_svc_addr_str(const uint8_t addr[6], char *out, size_t n)
+{
+    if (addr == NULL || out == NULL || n < BLE_SVC_ADDR_STR) {
+        return;
+    }
+    (void)snprintf(out, n, "%02x:%02x:%02x:%02x:%02x:%02x", addr[5], addr[4], addr[3], addr[2],
+                   addr[1], addr[0]);
+}
+
+void ble_svc_name_str(const ble_device_t *d, char *out, size_t n)
+{
+    if (d == NULL || out == NULL || n < BLE_SVC_NAME_MAX + 1u) {
+        return;
+    }
+    size_t len = d->name_len < BLE_SVC_NAME_MAX ? d->name_len : BLE_SVC_NAME_MAX;
+    if (len == 0u) {
+        (void)snprintf(out, n, "-");
+        return;
+    }
+    for (size_t i = 0; i < len; i++) {
+        uint8_t c = d->name[i];
+        out[i] = (char)((c >= (uint8_t)'!' && c <= (uint8_t)'~') ? c : (uint8_t)'.');
+    }
+    out[len] = '\0';
+}
+
+stark_err_t ble_svc_line(const ble_svc_t *s, uint32_t *cursor, char *out, size_t n, size_t *len)
+{
+    if (s == NULL || cursor == NULL || out == NULL || len == NULL || n < BLE_SVC_LINE) {
+        return STARK_ERR_INVALID_ARG;
+    }
+    uint16_t count = s->count < BLE_SVC_MAX_DEVICES ? s->count : (uint16_t)BLE_SVC_MAX_DEVICES;
+    uint32_t at = *cursor;
+    int wrote;
+    *len = 0;
+    out[0] = '\0';
+    if (at > count) {
+        return STARK_OK; /* past the last line */
+    }
+    if (at == 0u) {
+        wrote = snprintf(out, n, "ble devices=%u reports=%lu", count, (unsigned long)s->reports);
+    } else {
+        const ble_device_t *d = &s->dev[at - 1u];
+        char addr[BLE_SVC_ADDR_STR];
+        char name[BLE_SVC_NAME_MAX + 1u];
+        ble_svc_addr_str(d->addr, addr, sizeof addr);
+        ble_svc_name_str(d, name, sizeof name);
+        wrote = snprintf(out, n, "dev=%s type=%u rssi=%d name=%s", addr, d->addr_type, d->rssi_last,
+                         name);
+    }
+    if (wrote < 0 || (size_t)wrote + 2u > n) {
+        out[0] = '\0';
+        return STARK_ERR_INVALID_ARG;
+    }
+    out[wrote] = '\n';
+    out[wrote + 1] = '\0';
+    *len = (size_t)wrote + 1u;
+    *cursor = at + 1u;
     return STARK_OK;
 }

@@ -500,6 +500,18 @@ minimum (first stark_diag `min=`) was 198 868 on main and is 195 676 here — be
 at boot with the internal-flash FAT test medium mounting; the floor gate is the boot figure
 (`heap_min`), which that image passes (204 928).
 
+**STARK-1008 (detail screens and the survey save, ADR-0033).** Production boot internal free
+**211 364 B** (`int_min` 211 292, largest block 155 648, DMA 203 576; −228 B against STARK-1007,
+the app's new state is in PSRAM), image 1 304 352 B (0x13e720, 69 % of the partition free), 0
+warnings. The radio test image now also carries the storage medium substitute and its 1 MB `emufat`
+partition: it boots at 237 588 and its lowest internal across the six radio scenes and the v10
+soak is **229 180** (was 233 308; ≈ 4 kB for the FAT medium on that image only — again that
+image's figure, not the production radios'). The save itself (`diag: mem wifi-save`, after the
+write and read-back) stays above the floor in `radio/v10-radio-capture`. v10 soak: heap
+237 588 → 237 492 B (Δ 96 B), 49 memory points, `wifi-stop` spread 0. Soaks v01–v07 pass (Δ 36
+and 96 B). Production 27 of 27 (`v07-uart-prod` hit the 600 s wall-clock cap in the full run
+under load and passed alone in 125 s), test image 39 of 39.
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

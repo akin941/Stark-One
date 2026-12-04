@@ -149,6 +149,13 @@ class Pokes(unittest.TestCase):
         with self.assertRaises(SystemExit):  # a storage fake's switch is not in the radio image
             emu.gdb_script({"name": "t", "end_ms": 900, "image": "radio",
                             "pokes": [{"at_ms": 1, "var": "emu_nfc_tag", "value": 1}]}, 1)
+        # ADR-0033: the radio image carries the medium substitute, so its switches too
+        ok = emu.gdb_script({"name": "t", "end_ms": 900, "image": "radio",
+                             "pokes": [{"at_ms": 1, "var": "emu_medium_present", "value": 0}]}, 1)
+        self.assertIn("set var emu_medium_present = 0", ok)
+        self.assertEqual(emu.POKE_VARS["radio"],
+                         ("emu_wifi_scene", "emu_ble_scene", "emu_medium_present",
+                          "emu_medium_formatted"))
         with self.assertRaises(SystemExit):  # nor a radio fake's in the storage image
             emu.gdb_script({"name": "t", "end_ms": 900, "image": "storage",
                             "pokes": [{"at_ms": 1, "var": "emu_ble_scene", "value": 1}]}, 1)

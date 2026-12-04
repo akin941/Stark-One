@@ -20,13 +20,15 @@
 #               the whole set that used to run serially in about an hour.
 #   esp-emulator-storage — the required check: succeeds only when every shard did, so the
 #               name branch protection knows is unchanged.
-#   emu-radio-image — builds the emulator radio test image (ADR-0032): the same firmware with
-#               only the Wi-Fi and BLE transports replaced by test-only fakes (esp-emu models
-#               neither radio, ADR-0031); check_emu_image.py --image radio proves that against
-#               its own two-name contract (the storage image's five are separate and unchanged).
+#   emu-radio-image — builds the emulator radio test image (ADR-0032, ADR-0033): the same
+#               firmware with the Wi-Fi and BLE transports replaced by test-only fakes (esp-emu
+#               models neither radio, ADR-0031) and the storage medium by the storage image's
+#               flash-FAT substitute; check_emu_image.py --image radio proves that against its
+#               own three-name contract (the storage image's five are separate and unchanged).
 #   esp-emulator-radio — test/emu/radio/*.toml on that image: lifecycle, errors, cancellation,
-#               repeated entry/exit and the internal-RAM floor of that image (integration
-#               evidence only; real-radio memory is a physical HIL gate, ADR-0031 §7).
+#               repeated entry/exit, the detail view, the survey saved to the card and read
+#               back, and the internal-RAM floor of that image (integration evidence only;
+#               real-radio memory is a physical HIL gate, ADR-0031 §7).
 #   esp-emulator-soak-run — the soaks (test/emu/soak/), one matrix entry each: V0.1 on the
 #               production image, V0.2 to V0.7 (STARK-0207, 0307, 0405, 0505, 0606, 0708;
 #               V0.3/V0.4 with the RMT loopback, V0.4 with the fake PN532 transport, V0.5
