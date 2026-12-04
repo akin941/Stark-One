@@ -9,43 +9,44 @@
 # evidence only (docs/VALIDATION.md §2).
 name = "emu-v07-uart-log"
 image = "storage"
-end_ms = 16750
+end_ms = 16900
 heap_min = 200000
 pokes = [
     { at_ms = 400, var = "emu_lab_uart", value = 3 },  # the text scene: 50 lines, 1 300 bytes
-    { at_ms = 8000, var = "emu_lab_uart", value = 4 },  # the binary scene: 1 024 bytes
+    { at_ms = 8150, var = "emu_lab_uart", value = 4 },  # the binary scene: 1 024 bytes
 ]
 presses = [
     { key = "UP", at_ms = 500, hold_ms = 60 },  # Storage
     { key = "UP", at_ms = 650, hold_ms = 60 },  # Settings
     { key = "UP", at_ms = 800, hold_ms = 60 },  # Modules
-    { key = "UP", at_ms = 950, hold_ms = 60 },  # UART
-    { key = "OK", at_ms = 1400, hold_ms = 60 },  # open the app
-    { key = "DOWN", at_ms = 1900, hold_ms = 60 },  # toward Log (1 of 4)
-    { key = "DOWN", at_ms = 2050, hold_ms = 60 },  # toward Log (2 of 4)
-    { key = "DOWN", at_ms = 2200, hold_ms = 60 },  # toward Log (3 of 4)
-    { key = "DOWN", at_ms = 2350, hold_ms = 60 },  # toward Log (4 of 4)
-    { key = "OK", at_ms = 2500, hold_ms = 60 },  # Log: on
-    { key = "UP", at_ms = 3000, hold_ms = 60 },  # toward Monitor (1 of 4)
-    { key = "UP", at_ms = 3150, hold_ms = 60 },  # toward Monitor (2 of 4)
-    { key = "UP", at_ms = 3300, hold_ms = 60 },  # toward Monitor (3 of 4)
-    { key = "UP", at_ms = 3450, hold_ms = 60 },  # toward Monitor (4 of 4)
-    { key = "OK", at_ms = 3800, hold_ms = 60 },  # Monitor: the scene arrives and is logged
-    { key = "OK", at_ms = 6300, hold_ms = 60 },  # ASCII
-    { key = "UP", at_ms = 6800, hold_ms = 60 },  # back in time
-    { key = "BACK", at_ms = 7300, hold_ms = 60 },  # close it: the log is closed and synced
-    { key = "OK", at_ms = 8200, hold_ms = 60 },  # Monitor again: the next file
-    { key = "BACK", at_ms = 10700, hold_ms = 60 },  # close it
-    { key = "BACK", at_ms = 11400, hold_ms = 60 },  # leave the app
-    { key = "UP", at_ms = 12100, hold_ms = 60 },  # SPI (STARK-0706): the new row, between NFC and Sub-GHz
-    { key = "UP", at_ms = 12250, hold_ms = 60 },  # NFC
-    { key = "UP", at_ms = 12400, hold_ms = 60 },  # IR
-    { key = "UP", at_ms = 12550, hold_ms = 60 },  # I2C
-    { key = "UP", at_ms = 12700, hold_ms = 60 },  # GPIO
-    { key = "OK", at_ms = 13050, hold_ms = 60 },  # GPIO: both lab pins are free again
-    { key = "OK", at_ms = 13650, hold_ms = 60 },  # open pin 38 (LAB_UART_TX): the tool released it
-    { key = "BACK", at_ms = 14250, hold_ms = 60 },  # release it
-    { key = "BACK", at_ms = 14750, hold_ms = 60 },  # leave the app
+    { key = "UP", at_ms = 950, hold_ms = 60 },  # WiFi/BLE (STARK-1007): the new row, between Modules and UART
+    { key = "UP", at_ms = 1100, hold_ms = 60 },  # UART
+    { key = "OK", at_ms = 1550, hold_ms = 60 },  # open the app
+    { key = "DOWN", at_ms = 2050, hold_ms = 60 },  # toward Log (1 of 4)
+    { key = "DOWN", at_ms = 2200, hold_ms = 60 },  # toward Log (2 of 4)
+    { key = "DOWN", at_ms = 2350, hold_ms = 60 },  # toward Log (3 of 4)
+    { key = "DOWN", at_ms = 2500, hold_ms = 60 },  # toward Log (4 of 4)
+    { key = "OK", at_ms = 2650, hold_ms = 60 },  # Log: on
+    { key = "UP", at_ms = 3150, hold_ms = 60 },  # toward Monitor (1 of 4)
+    { key = "UP", at_ms = 3300, hold_ms = 60 },  # toward Monitor (2 of 4)
+    { key = "UP", at_ms = 3450, hold_ms = 60 },  # toward Monitor (3 of 4)
+    { key = "UP", at_ms = 3600, hold_ms = 60 },  # toward Monitor (4 of 4)
+    { key = "OK", at_ms = 3950, hold_ms = 60 },  # Monitor: the scene arrives and is logged
+    { key = "OK", at_ms = 6450, hold_ms = 60 },  # ASCII
+    { key = "UP", at_ms = 6950, hold_ms = 60 },  # back in time
+    { key = "BACK", at_ms = 7450, hold_ms = 60 },  # close it: the log is closed and synced
+    { key = "OK", at_ms = 8350, hold_ms = 60 },  # Monitor again: the next file
+    { key = "BACK", at_ms = 10850, hold_ms = 60 },  # close it
+    { key = "BACK", at_ms = 11550, hold_ms = 60 },  # leave the app
+    { key = "UP", at_ms = 12250, hold_ms = 60 },  # SPI (STARK-0706): the new row, between NFC and Sub-GHz
+    { key = "UP", at_ms = 12400, hold_ms = 60 },  # NFC
+    { key = "UP", at_ms = 12550, hold_ms = 60 },  # IR
+    { key = "UP", at_ms = 12700, hold_ms = 60 },  # I2C
+    { key = "UP", at_ms = 12850, hold_ms = 60 },  # GPIO
+    { key = "OK", at_ms = 13200, hold_ms = 60 },  # GPIO: both lab pins are free again
+    { key = "OK", at_ms = 13800, hold_ms = 60 },  # open pin 38 (LAB_UART_TX): the tool released it
+    { key = "BACK", at_ms = 14400, hold_ms = 60 },  # release it
+    { key = "BACK", at_ms = 14900, hold_ms = 60 },  # leave the app
 ]
 expect = [
     'menu: sel=18 "UART"',

@@ -77,6 +77,18 @@ static void sample(void *arg)
     (void)stark_event_publish(&e);
 }
 
+void stark_diag_log_memory(const char *when)
+{
+    const uint32_t dma_caps = MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL;
+    STARK_LOGI("diag", "mem %s int=%lu int_min=%lu int_big=%lu dma=%lu dma_big=%lu psram=%lu",
+               when != NULL ? when : "-", (unsigned long)heap_caps_get_free_size(HEAP_CAPS),
+               (unsigned long)heap_caps_get_minimum_free_size(HEAP_CAPS),
+               (unsigned long)heap_caps_get_largest_free_block(HEAP_CAPS),
+               (unsigned long)heap_caps_get_free_size(dma_caps),
+               (unsigned long)heap_caps_get_largest_free_block(dma_caps),
+               (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+
 static uint32_t selftest_now_ms(void *ctx)
 {
     (void)ctx;

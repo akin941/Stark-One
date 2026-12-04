@@ -40,6 +40,16 @@ Scenario files (test/emu/*.toml):
                                         # `before` line
   heap_min = 200000                     # optional; first `diag: heap=` gate
   heap_delta_max = 1024                 # optional; first vs last stark_diag heap
+  mem_min = 200000                      # optional; every `diag: mem <when> int=<n>
+                                        # int_min=<n> ...` line (ADR-0031) must read
+                                        # int and int_min >= mem_min (internal RAM
+                                        # only — PSRAM never counts)
+  mem_points = [ "boot", "wifi-open" ]  # optional; each `diag: mem <when>` point
+                                        # must appear at least once
+  stable_re = [ { re = 'diag: mem wifi-stop int=([0-9]+)', min_count = 3,
+                  max_spread = 512 } ]  # optional; every match's first group, as a
+                                        # number, within max_spread of the others,
+                                        # and at least min_count matches (leaks)
   wall_limit_s = 1500                   # optional; host wall-clock cap (default 600)
   control = [ { at_ms = 2500, command = "reset" } ]
                                         # optional. "reset" ends the current phase
@@ -64,21 +74,26 @@ Scenario files (test/emu/*.toml):
                                         # fails if the peer cannot connect
   image = "storage"                     # optional; the firmware it needs (below)
   pokes = [ { at_ms = 2500, var = "emu_medium_present", value = 0 } ]
-                                        # optional, storage image only: a global
-                                        # of the test medium set over GDB once
-                                        # emulated time reaches at_ms
+                                        # optional, test images only: a global of
+                                        # that image's fakes set over GDB once
+                                        # emulated time reaches at_ms (each image
+                                        # has its own list, POKE_VARS)
   (always: every `diag:` line carrying drops= must read drops=0)
 
-Images (ADR-0018): "production" (default) is build/merged-binary.bin;
+Images (ADR-0018, ADR-0032): "production" (default) is build/merged-binary.bin;
 "storage" is the emulator storage test image build/emu-storage/ — the same
 firmware with the storage medium replaced by internal-flash FAT, whose
-scenarios live in test/emu/storage/. A scenario run against the other image
-fails.
+scenarios live in test/emu/storage/; "radio" is the radio test image
+build/emu-radio/ — the same firmware with only the Wi-Fi and BLE transports
+replaced by fakes, whose scenarios live in test/emu/radio/. A scenario run
+against another image fails. Memory figures from a test image are integration
+evidence for that image only, never for production (ADR-0031 §6).
 
 Usage:
-  test_emu.py [--image production|storage] [--emu PATH] [--gdb PATH]
+  test_emu.py [--image production|storage|radio] [--emu PATH] [--gdb PATH]
               [--firmware BIN] [--elf ELF] [--log-dir DIR] [scenario.toml ...]
-              (default: test/emu/*.toml, or test/emu/storage/*.toml)
+              (default: test/emu/*.toml, test/emu/storage/*.toml or
+              test/emu/radio/*.toml)
 
 Exit status: 0 when every scenario passes, 1 otherwise, 2 on a setup error.
 """
@@ -106,6 +121,8 @@ IMAGES = {
     "production": ("build/merged-binary.bin", "build/stark-one.elf", "test/emu/*.toml"),
     "storage": ("build/emu-storage/merged-binary.bin",
                 "build/emu-storage/stark-one-emu-storage.elf", "test/emu/storage/*.toml"),
+    "radio": ("build/emu-radio/merged-binary.bin",
+              "build/emu-radio/stark-one-emu-radio.elf", "test/emu/radio/*.toml"),
 }
 
 
@@ -123,17 +140,21 @@ def inject_line():
     raise SystemExit("cannot find input_core_update() in %s" % INJECT_SOURCE)
 
 
-POKE_VARS = ("emu_medium_present", "emu_medium_formatted",  # the test medium's switches
-             "emu_nfc_tag", "emu_nfc_fault",  # the fake PN532 transport's (ADR-0020 §3)
-             "emu_mod_slot0", "emu_mod_slot1", "emu_mod_fault",  # fake 24C02's (ADR-0021 §6)
-             "emu_mod_traffic",  # test-only SPI traffic on a claimed slot (STARK-0503)
-             "emu_sg_chip", "emu_sg_carrier_khz", "emu_sg_level", "emu_sg_scene", "emu_sg_own_rx",
-             "emu_sg_fault",  # the fake CC1101's (ADR-0022 §3)
-             "emu_lab_ext_pin", "emu_lab_ext_mode", "emu_lab_ext_hz", "emu_lab_ext_duty",
-             "emu_lab_wire", "emu_lab_fault",  # the test pad model's (ADR-0023 §9)
-             "emu_lab_i2c_devs", "emu_lab_i2c_fault",  # ... and its I2C bus's (STARK-0704)
-             "emu_lab_uart", "emu_lab_uart_baud", "emu_lab_uart_fmt",  # ... and its UART peer's
-             "emu_lab_spi")  # ... and its SPI device's (STARK-0706)
+STORAGE_POKE_VARS = (
+    "emu_medium_present", "emu_medium_formatted",  # the test medium's switches
+    "emu_nfc_tag", "emu_nfc_fault",  # the fake PN532 transport's (ADR-0020 §3)
+    "emu_mod_slot0", "emu_mod_slot1", "emu_mod_fault",  # fake 24C02's (ADR-0021 §6)
+    "emu_mod_traffic",  # test-only SPI traffic on a claimed slot (STARK-0503)
+    "emu_sg_chip", "emu_sg_carrier_khz", "emu_sg_level", "emu_sg_scene", "emu_sg_own_rx",
+    "emu_sg_fault",  # the fake CC1101's (ADR-0022 §3)
+    "emu_lab_ext_pin", "emu_lab_ext_mode", "emu_lab_ext_hz", "emu_lab_ext_duty",
+    "emu_lab_wire", "emu_lab_fault",  # the test pad model's (ADR-0023 §9)
+    "emu_lab_i2c_devs", "emu_lab_i2c_fault",  # ... and its I2C bus's (STARK-0704)
+    "emu_lab_uart", "emu_lab_uart_baud", "emu_lab_uart_fmt",  # ... and its UART peer's
+    "emu_lab_spi")  # ... and its SPI device's (STARK-0706)
+# The radio test image's fakes (ADR-0032): nothing else can be poked there.
+RADIO_POKE_VARS = ("emu_wifi_scene", "emu_ble_scene")
+POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS}
 
 
 def control_shell(port, command):
@@ -148,8 +169,9 @@ def gdb_script(scenario, port, control_port=0):
     """The GDB schedule for one phase (see split_phases)."""
     pokes = scenario.get("pokes", [])
     control = [c for c in scenario.get("control", []) if c["command"] != "reset"]
-    if pokes and scenario.get("image") != "storage":
-        raise SystemExit("%s: pokes need image = \"storage\"" % scenario["name"])
+    image = scenario.get("image", "production")
+    if pokes and image not in POKE_VARS:
+        raise SystemExit("%s: pokes need a test image (storage or radio)" % scenario["name"])
     out = [
         "set pagination off",
         "set confirm off",
@@ -171,7 +193,7 @@ def gdb_script(scenario, port, control_port=0):
             "  end",
         ]
     for i, poke in enumerate(pokes):
-        if poke["var"] not in POKE_VARS:
+        if poke["var"] not in POKE_VARS[image]:
             raise SystemExit("%s: unknown poke variable %r" % (scenario["name"], poke["var"]))
         out += [
             "  if $poke%d == 0 && now_ms >= %d" % (i, int(poke["at_ms"])),
@@ -377,6 +399,7 @@ def check_log(scenario, log, gdb_log):
             else:
                 print("    heap %d -> %d B (delta %d <= %s)" % (
                     heaps[0], heaps[-1], delta, scenario["heap_delta_max"]))
+    failures += check_memory(scenario, log)
     if "heap_min" in scenario:
         m = re.search(r"diag: heap=(\d+)", log)
         if not m:
@@ -385,6 +408,46 @@ def check_log(scenario, log, gdb_log):
             failures.append("diag: heap=%s is below %s" % (m.group(1), scenario["heap_min"]))
         else:
             print("    diag: heap=%s (>= %s)" % (m.group(1), scenario["heap_min"]))
+    return failures
+
+
+MEM_LINE = re.compile(r"diag: mem (\S+) int=(\d+) int_min=(\d+)")
+
+
+def check_memory(scenario, log):
+    """mem_min / mem_points / stable_re (ADR-0031): internal-RAM gates on the
+    `diag: mem` lines, and leak checks across repeated lifecycles."""
+    failures = []
+    points = [(m.group(1), int(m.group(2)), int(m.group(3))) for m in MEM_LINE.finditer(log)]
+    if "mem_min" in scenario:
+        floor = int(scenario["mem_min"])
+        if not points:
+            failures.append("mem_min needs `diag: mem` lines, found none")
+        for when, free, low in points:
+            if free < floor or low < floor:
+                failures.append("diag: mem %s int=%d int_min=%d is below %d"
+                                % (when, free, low, floor))
+        if points:
+            print("    diag: mem %d points, lowest int_min=%d (>= %d)"
+                  % (len(points), min(p[2] for p in points), floor))
+    seen = {p[0] for p in points}
+    for want in scenario.get("mem_points", []):
+        if want not in seen:
+            failures.append("no `diag: mem %s` line" % want)
+    for rule in scenario.get("stable_re", []):
+        values = [int(m.group(1)) for m in re.finditer(rule["re"], log)]
+        need = int(rule.get("min_count", 2))
+        if len(values) < need:
+            failures.append("stable_re %r matched %d times, needs %d"
+                            % (rule["re"], len(values), need))
+            continue
+        spread = max(values) - min(values)
+        if spread > int(rule["max_spread"]):
+            failures.append("stable_re %r spread %d > %s: %s"
+                            % (rule["re"], spread, rule["max_spread"], values))
+        else:
+            print("    stable %r: %d matches, spread %d (<= %s)"
+                  % (rule["re"], len(values), spread, rule["max_spread"]))
     return failures
 
 

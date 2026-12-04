@@ -132,5 +132,94 @@ class Config(unittest.TestCase):
         self.assertEqual(len(chk.compare_partitions(prod, "nvs, data, nvs, , 8K,\n")), 1)
 
 
+def radio_desc(build_dir, wifi_dir, ble_dir, nfc_dir):
+    return {
+        "build_dir": build_dir,
+        "build_components": ["stark_ui", "stark_wifi_transport", "stark_ble_transport",
+                             "stark_nfc_transport", "main", ""],
+        "build_component_info": {
+            "stark_ui": comp(REPO + "/components/stark_ui", [REPO + "/components/stark_ui/a.c"]),
+            "stark_wifi_transport": comp(wifi_dir, [wifi_dir + "/w.c"]),
+            "stark_ble_transport": comp(ble_dir, [ble_dir + "/b.c"]),
+            "stark_nfc_transport": comp(nfc_dir, [nfc_dir + "/t.c"]),
+            "main": comp(REPO + "/main", [build_dir + "/gen.c"]),
+        },
+    }
+
+
+RADIO = chk.contract("radio")["dirs"]
+RPROD = radio_desc("/p/build", REPO + "/components/stark_wifi_transport",
+                   REPO + "/components/stark_ble_transport",
+                   REPO + "/components/stark_nfc_transport")
+REMU = radio_desc("/p/build/emu-radio", REPO + "/" + RADIO["stark_wifi_transport"],
+                  REPO + "/" + RADIO["stark_ble_transport"],
+                  REPO + "/components/stark_nfc_transport")
+
+
+class RadioContract(unittest.TestCase):
+    """ADR-0032: the radio image has its own allowlist of exactly two."""
+
+    def test_exactly_the_two_radio_transports(self):
+        self.assertEqual(chk.contract("radio")["names"],
+                         ("stark_wifi_transport", "stark_ble_transport"))
+        self.assertEqual(chk.compare_components(RPROD, REMU, REPO, "radio"), [])
+
+    def test_storage_allowance_is_unchanged(self):
+        self.assertEqual(len(chk.contract("storage")["names"]), 5)
+        self.assertNotIn("stark_wifi_transport", chk.contract("storage")["names"])
+
+    def test_a_storage_substitute_is_refused_in_the_radio_image(self):
+        emu = copy.deepcopy(REMU)
+        d = REPO + "/test/emu/storage_image/components/stark_nfc_transport"
+        emu["build_component_info"]["stark_nfc_transport"] = comp(d, [d + "/t.c"])
+        msg = " ".join(chk.compare_components(RPROD, emu, REPO, "radio"))
+        self.assertIn("stark_nfc_transport comes from", msg)
+
+    def test_radio_transport_not_substituted(self):
+        emu = copy.deepcopy(REMU)
+        emu["build_component_info"]["stark_ble_transport"] = copy.deepcopy(
+            RPROD["build_component_info"]["stark_ble_transport"])
+        msg = " ".join(chk.compare_components(RPROD, emu, REPO, "radio"))
+        self.assertIn("stark_ble_transport not substituted", msg)
+
+    def test_a_radio_substitute_from_the_storage_dir_is_refused(self):
+        emu = copy.deepcopy(REMU)
+        d = REPO + "/test/emu/storage_image/components/stark_wifi_transport"
+        emu["build_component_info"]["stark_wifi_transport"] = comp(d, [d + "/w.c"])
+        msg = " ".join(chk.compare_components(RPROD, emu, REPO, "radio"))
+        self.assertIn("stark_wifi_transport not substituted", msg)
+
+    def test_a_third_name_is_refused(self):
+        listed = chk.RADIO_SUBSTITUTED
+        try:
+            chk.RADIO_SUBSTITUTED = listed + ("stark_nfc_transport",)
+            msg = " ".join(chk.compare_components(RPROD, REMU, REPO, "radio"))
+        finally:
+            chk.RADIO_SUBSTITUTED = listed
+        self.assertIn("ADR-0032 allows at most 2", msg)
+
+    def test_storage_image_refuses_radio_substitutes(self):
+        emu = copy.deepcopy(EMU)
+        d = REPO + "/" + RADIO["stark_wifi_transport"]
+        emu["build_components"].append("stark_wifi_transport")
+        emu["build_component_info"]["stark_wifi_transport"] = comp(d, [d + "/w.c"])
+        prod = copy.deepcopy(PROD)
+        p = REPO + "/components/stark_wifi_transport"
+        prod["build_components"].append("stark_wifi_transport")
+        prod["build_component_info"]["stark_wifi_transport"] = comp(p, [p + "/w.c"])
+        msg = " ".join(chk.compare_components(prod, emu, REPO, "storage"))
+        self.assertIn("stark_wifi_transport comes from", msg)
+
+    def test_radio_partitions_must_equal_production(self):
+        prod = "nvs, data, nvs, , 24K,\n"
+        self.assertEqual(chk.compare_partitions(prod, prod, allow_extra=False), [])
+        self.assertEqual(len(chk.compare_partitions(prod, prod + "x, data, fat, , 1M,\n",
+                                                    allow_extra=False)), 1)
+
+    def test_unknown_image(self):
+        with self.assertRaises(ValueError):
+            chk.contract("wokwi")
+
+
 if __name__ == "__main__":
     unittest.main()

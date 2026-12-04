@@ -10,43 +10,44 @@
 # here shows a level on a pin (docs/VALIDATION.md §2).
 name = "emu-v07-uart"
 image = "storage"
-end_ms = 16850
+end_ms = 17000
 heap_min = 200000
 pokes = [
     { at_ms = 400, var = "emu_lab_uart", value = 1 },  # TX looped to RX
-    { at_ms = 4100, var = "emu_lab_uart_baud", value = 9600 },  # the peer is at 9 600 while the tool is at 115 200
-    { at_ms = 4100, var = "emu_lab_uart", value = 2 },  # an echo peer
-    { at_ms = 6400, var = "emu_lab_uart_baud", value = 38400 },  # a peer that talks at 38 400
-    { at_ms = 6400, var = "emu_lab_uart", value = 3 },  # the text scene
+    { at_ms = 4250, var = "emu_lab_uart_baud", value = 9600 },  # the peer is at 9 600 while the tool is at 115 200
+    { at_ms = 4250, var = "emu_lab_uart", value = 2 },  # an echo peer
+    { at_ms = 6550, var = "emu_lab_uart_baud", value = 38400 },  # a peer that talks at 38 400
+    { at_ms = 6550, var = "emu_lab_uart", value = 3 },  # the text scene
 ]
 presses = [
     { key = "UP", at_ms = 500, hold_ms = 60 },  # Storage
     { key = "UP", at_ms = 650, hold_ms = 60 },  # Settings
     { key = "UP", at_ms = 800, hold_ms = 60 },  # Modules
-    { key = "UP", at_ms = 950, hold_ms = 60 },  # UART
-    { key = "OK", at_ms = 1400, hold_ms = 60 },  # open the app
-    { key = "DOWN", at_ms = 1900, hold_ms = 60 },  # Send
-    { key = "DOWN", at_ms = 2050, hold_ms = 60 },  # Loopback test
-    { key = "OK", at_ms = 2200, hold_ms = 60 },  # the view
-    { key = "OK", at_ms = 2700, hold_ms = 60 },  # Run test: the confirmation first
-    { key = "OK", at_ms = 3200, hold_ms = 60 },  # confirm: TX on, the pattern goes out and comes back
-    { key = "OK", at_ms = 4500, hold_ms = 60 },  # Run test again (armed): the echo is too slow and garbled
-    { key = "BACK", at_ms = 5700, hold_ms = 60 },  # leave the view: the pins are released
-    { key = "DOWN", at_ms = 6800, hold_ms = 60 },  # Send
-    { key = "DOWN", at_ms = 7000, hold_ms = 60 },  # Loopback test
-    { key = "DOWN", at_ms = 7200, hold_ms = 60 },  # Auto-baud
-    { key = "OK", at_ms = 7500, hold_ms = 60 },  # listen to the RX pad: 38 400
-    { key = "UP", at_ms = 8500, hold_ms = 60 },  # toward Monitor
+    { key = "UP", at_ms = 950, hold_ms = 60 },  # WiFi/BLE (STARK-1007): the new row, between Modules and UART
+    { key = "UP", at_ms = 1100, hold_ms = 60 },  # UART
+    { key = "OK", at_ms = 1550, hold_ms = 60 },  # open the app
+    { key = "DOWN", at_ms = 2050, hold_ms = 60 },  # Send
+    { key = "DOWN", at_ms = 2200, hold_ms = 60 },  # Loopback test
+    { key = "OK", at_ms = 2350, hold_ms = 60 },  # the view
+    { key = "OK", at_ms = 2850, hold_ms = 60 },  # Run test: the confirmation first
+    { key = "OK", at_ms = 3350, hold_ms = 60 },  # confirm: TX on, the pattern goes out and comes back
+    { key = "OK", at_ms = 4650, hold_ms = 60 },  # Run test again (armed): the echo is too slow and garbled
+    { key = "BACK", at_ms = 5850, hold_ms = 60 },  # leave the view: the pins are released
+    { key = "DOWN", at_ms = 6950, hold_ms = 60 },  # Send
+    { key = "DOWN", at_ms = 7150, hold_ms = 60 },  # Loopback test
+    { key = "DOWN", at_ms = 7350, hold_ms = 60 },  # Auto-baud
+    { key = "OK", at_ms = 7650, hold_ms = 60 },  # listen to the RX pad: 38 400
     { key = "UP", at_ms = 8650, hold_ms = 60 },  # toward Monitor
     { key = "UP", at_ms = 8800, hold_ms = 60 },  # toward Monitor
-    { key = "OK", at_ms = 9150, hold_ms = 60 },  # Monitor at the detected baud: the scene arrives
-    { key = "BACK", at_ms = 11650, hold_ms = 60 },  # close it
-    { key = "DOWN", at_ms = 12350, hold_ms = 60 },  # Send
-    { key = "OK", at_ms = 12650, hold_ms = 60 },  # the Send view
-    { key = "OK", at_ms = 13150, hold_ms = 60 },  # \r\n: the confirmation first
-    { key = "OK", at_ms = 13650, hold_ms = 60 },  # confirm: TX on, two bytes out
-    { key = "BACK", at_ms = 14350, hold_ms = 60 },  # leave the view
-    { key = "BACK", at_ms = 14850, hold_ms = 60 },  # leave the app
+    { key = "UP", at_ms = 8950, hold_ms = 60 },  # toward Monitor
+    { key = "OK", at_ms = 9300, hold_ms = 60 },  # Monitor at the detected baud: the scene arrives
+    { key = "BACK", at_ms = 11800, hold_ms = 60 },  # close it
+    { key = "DOWN", at_ms = 12500, hold_ms = 60 },  # Send
+    { key = "OK", at_ms = 12800, hold_ms = 60 },  # the Send view
+    { key = "OK", at_ms = 13300, hold_ms = 60 },  # \r\n: the confirmation first
+    { key = "OK", at_ms = 13800, hold_ms = 60 },  # confirm: TX on, two bytes out
+    { key = "BACK", at_ms = 14500, hold_ms = 60 },  # leave the view
+    { key = "BACK", at_ms = 15000, hold_ms = 60 },  # leave the app
 ]
 expect = [
     "lab: pins 38 39",

@@ -9,6 +9,8 @@ idf_component_register(
         "stark_ble.c"
     INCLUDE_DIRS
         "include"
+    LDFRAGMENTS
+        "linker.lf"
     REQUIRES
         stark_err
     PRIV_REQUIRES

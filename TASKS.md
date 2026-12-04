@@ -6917,39 +6917,85 @@ mirroring `stark_wifi`. `stark_ble` becomes L3; `main` inits it dormant at boot.
 
 ## STARK-1007 — the Wi-Fi/BLE analysis app
 
-**Goal.** One app that presents the survey and dissection: a channel/RSSI survey view, an AP/device
-list, a frame/advert detail view, and capture-to-card. `caps_required` names `STARK_CAP_WIFI`; the
-BLE view is gated on `STARK_CAP_BLE`. Receive-first: the app has no transmit control because the
-transports expose none.
+**Goal.** One app that runs both onboard radios as a receive-only survey: Wi-Fi state, access
+points and frames, BLE state and devices, refreshed live; and the memory budget that makes both
+radios fit. Receive-first: the app has no transmit control because the transports expose none.
 
-**Layers.** L4 `apps/app_wifi` (views + the app descriptor), consuming the 1001–1004 cores and the
-1005/1006 services. No new port code.
+**Revised (2026-12-04) by the decisions taken while building it.** (1) **No capability gate**
+(ADR-0030): the radios are onboard and unconditional on the ESP32-S3; a gate confirmed on start
+could never pass. No `STARK_CAP_WIFI`/`STARK_CAP_BLE` bit is introduced. (2) **Memory** (ADR-0031,
+owner-directed): linking both radio stacks costs ≈ 71.5 kB of internal RAM, mostly IRAM code;
+the 200 000-byte internal floor is kept by enabling the octal PSRAM narrowly and moving radio code
+and the radio family's data out of internal RAM. (3) **Emulator evidence** (ADR-0032): esp-emu runs
+neither radio, so a separate radio test image with exactly two substitutions carries the in-app
+scenes; the storage image's five are unchanged. (4) **Scope moved to STARK-1008:** the frame/advert
+detail view and capture-to-card — they need the card and the radio fakes in one image, which no
+image contract provides today, and they are not on the memory-critical path.
 
-**Capability (ADR-0028 §2).** This task introduces `STARK_CAP_WIFI` (bit 6; `STARK_CAPS_KNOWN` and the
-`test/host/test_module_core.c` frontier-bit test follow it) and `STARK_CAP_BLE` (bit 7): declared
-onboard and confirmed when `stark_wifi_start` / the BLE observer actually bring the radio up on app
-entry. The app's `caps_required` gates on them. The emulator scan scene triggers `stark_wifi_start`,
-so the radio (and the confirm) come up only under the app — the `module: caps` scenes that do not open
-the app are unaffected.
+**Layers.** L5 `apps/app_wifi` (the app), consuming the 1001–1004 cores through the 1005/1006
+services. `stark_diag` gains `stark_diag_log_memory()` (L3). No new port code.
 
-**Files.** `apps/app_wifi/*`, `components/stark_module/include/stark_caps.h` (the two bits),
-`test/host/test_module_core.c` + the fake catalog (frontier bit), `main/{app_manager.c,module_bridge.c,CMakeLists.txt}`
-(register + `caps_required` + declare/confirm), `test/host/*` (view-model tests where pure),
-`test/emu/*.toml` (the scan scene that drives the app), `scripts/{test_emu.py,check_caps.py}`,
-`docs/PLATFORM.md` (the matrix row), `TASKS.md` (this entry).
+**Files.** `apps/app_wifi/*` (+ `linker.lf`), `components/stark_{wifi,ble}/linker.lf` + CMake,
+`components/stark_ble_transport/*` (init-once NimBLE, ADR-0029), `components/stark_diag/*`,
+`main/{app_registry.*,stark_main.c}`, `sdkconfig.defaults`, `test/emu/radio_image/*`,
+`test/emu/radio/*.toml`, `test/emu/soak/v10-soak.toml`, menu-order scenes,
+`scripts/{build.sh,test_emu.sh,test_emu.py,check_emu_image.py}` + their tests,
+`.github/workflows/ci.yml`, `DECISIONS.md` (ADR-0030…0032), `docs/{PLATFORM,VALIDATION,DEVELOPMENT}.md`,
+`TESTING.md`, `HARDWARE.md`, `WOKWI.md`, `ARCHITECTURE.md`, this entry.
 
-**Deps.** STARK-1005 (and STARK-1006 for the BLE view).
+**Deps.** STARK-1005, STARK-1006.
 
 **AC.**
-1. The app launches only when `STARK_CAP_WIFI` is confirmed (on `stark_wifi_start` succeeding); dimmed
-   and unlaunchable otherwise (capability gating, ADR-0009). The BLE view appears only with
-   `STARK_CAP_BLE`. `check_caps.py` passes.
-2. The survey and list render from the fake-fed emulator scan scene (the app triggers the radio); a
-   capture writes to `logs/…` and the console stays clean.
-3. No transmit/offensive control anywhere in the app (SECURITY_SCOPE §3); `grep -rn` clean.
-4. `test_host.sh`, `test_emu.sh`, `idf.py build` (zero warnings), all checks green.
+1. The app is in the launcher (`app: registry n=19`, Lab), ungated (ADR-0030); entering it starts
+   both radios lazily, leaving it stops both; a radio that does not come up is shown `off` while the
+   other keeps scanning. `check_caps.py` passes.
+2. Production image with both real radio libraries linked: boot internal free heap and its
+   all-time minimum ≥ 200 000 B in every production scene (`heap_min`; `mem_min` on
+   `diag: mem boot`), measured with heap-capability APIs; PSRAM never counted.
+3. Radio test image (fake transports): the survey and device counts render from streamed
+   frames/adverts; open failures, cancellation mid-scan and repeated entry/exit behave; every
+   open is paired with a close; internal RAM ≥ 200 000 at open, start, scan, stop and close; free
+   internal heap after each stop stable within 512 B; the v10 soak passes. Labelled as that
+   image's evidence only.
+4. `check_emu_image.py` enforces each image's own contract (storage five, radio two); an
+   unapproved difference fails CI.
+5. No transmit/offensive control anywhere (SECURITY_SCOPE §3); no simulator conditional
+   (ADR-0010); no watchdog disabled.
+6. `test_host.sh`, `idf.py build` (zero warnings) for all three images, every emulator scene and
+   soak, all checks green.
 
-**Security.** Receive-only throughout. **Physical HIL.** Deferred to V1-style on-air bring-up.
+**Physical HIL — UNVERIFIED, deferred to V1** (ADR-0031 §7, docs/VALIDATION.md §3.11): real Wi-Fi
+and BLE scanning; esp_wifi's and the controller's actual internal allocations at radio start;
+internal free and minimum heap ≥ 200 000 B during simultaneous scanning; PSRAM task-stack safety
+under flash erase/write while scanning; antenna/RF performance; coexistence and timing; radio
+power. None of these is claimed by the fake-transport scenes.
+
+**Security.** Receive-only throughout.
+
+---
+
+## STARK-1008 — Wi-Fi/BLE detail view and capture to card
+
+**Goal.** The frame/advert detail view (the dissected fields of the latest frame or advert per
+AP/device) and capture-to-card: a confirmed capture writes the survey record (STARK-1003
+`capture_format`) to `logs/wifi_NNNN.txt` (aggregate and header fields only, SECURITY_SCOPE §2).
+
+**Layers.** L5 `apps/app_wifi` views over the existing cores and services; `stark_storage` for the
+file. No new port code.
+
+**Open planning point.** The emulator scene needs the card and the radio fakes in one image. Either
+the radio image's contract gains the storage medium substitute (an ADR amending ADR-0032's list by
+name), or the capture is host-tested against the storage fakes and only its trigger runs on the
+radio image. Decide by ADR before coding.
+
+**AC.**
+1. The detail view renders the dissected fields from the radio-image stream scene.
+2. A capture writes `logs/wifi_NNNN.txt`, read back and matching; with no card it is refused with
+   a clear state, never a crash.
+3. Internal RAM ≥ 200 000 at every `diag: mem` point in the new scenes; no transmit control.
+4. All gates of STARK-1007 stay green.
+
+**Deps.** STARK-1007. **Physical HIL.** As STARK-1007, plus a real card.
 
 ---
 

@@ -21,13 +21,17 @@
 #define STARK_BLE_AD_MAX 31u
 
 /*
- * Bring the BLE controller and NimBLE host up and start a passive observer scan
- * (no connection, no advertising, no transmit). STARK_OK once scanning; an
- * error, controller left down, if BLE does not initialise. Idempotent while open.
+ * Start a passive observer scan (no connection, no advertising, no transmit).
+ * The controller/host are brought up once on the first call and then left up for
+ * the session (ADR-0029: an observer has no teardown worth the cost, and NimBLE's
+ * deinit pulls in the security manager an observer-only build omits); later calls
+ * just (re)start the scan. STARK_OK once scanning is requested; an error if BLE
+ * does not initialise. Idempotent while scanning.
  */
 stark_err_t stark_ble_transport_open(void);
 
-/* Stop the scan and bring the controller/host down. Safe whether or not open. */
+/* Cancel the scan (no more reports). The controller/host stay initialised for a
+ * later open. Safe whether or not scanning. */
 void stark_ble_transport_close(void);
 
 /*

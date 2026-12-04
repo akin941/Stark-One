@@ -7,21 +7,22 @@
 # Settings, Modules, UART, SPI (NFC and Sub-GHz are dimmed without a module). Not connector
 # evidence: no pad moves in the emulator.
 name = "emu-v07-spi-prod"
-end_ms = 6000
+end_ms = 6150
 heap_min = 200000
 presses = [
     { key = "UP", at_ms = 400, hold_ms = 60 },  # Storage
     { key = "UP", at_ms = 550, hold_ms = 60 },  # Settings
     { key = "UP", at_ms = 700, hold_ms = 60 },  # Modules
-    { key = "UP", at_ms = 850, hold_ms = 60 },  # UART
-    { key = "UP", at_ms = 1000, hold_ms = 60 },  # SPI
-    { key = "OK", at_ms = 1500, hold_ms = 60 },  # open the app: both slots listed
-    { key = "OK", at_ms = 2000, hold_ms = 60 },  # Slot 0: refused (generic module), an alert
-    { key = "OK", at_ms = 2700, hold_ms = 60 },  # close the alert
-    { key = "DOWN", at_ms = 3000, hold_ms = 60 },  # Slot 1
-    { key = "OK", at_ms = 3300, hold_ms = 60 },  # refused (no chip select), an alert
-    { key = "OK", at_ms = 4000, hold_ms = 60 },  # close the alert
-    { key = "BACK", at_ms = 4500, hold_ms = 60 },  # leave the app
+    { key = "UP", at_ms = 850, hold_ms = 60 },  # WiFi/BLE (STARK-1007): the new row, between Modules and UART
+    { key = "UP", at_ms = 1000, hold_ms = 60 },  # UART
+    { key = "UP", at_ms = 1150, hold_ms = 60 },  # SPI
+    { key = "OK", at_ms = 1650, hold_ms = 60 },  # open the app: both slots listed
+    { key = "OK", at_ms = 2150, hold_ms = 60 },  # Slot 0: refused (generic module), an alert
+    { key = "OK", at_ms = 2850, hold_ms = 60 },  # close the alert
+    { key = "DOWN", at_ms = 3150, hold_ms = 60 },  # Slot 1
+    { key = "OK", at_ms = 3450, hold_ms = 60 },  # refused (no chip select), an alert
+    { key = "OK", at_ms = 4150, hold_ms = 60 },  # close the alert
+    { key = "BACK", at_ms = 4650, hold_ms = 60 },  # leave the app
 ]
 expect = [
     "lab: pins 38 39",

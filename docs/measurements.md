@@ -473,6 +473,33 @@ and seeing the LED.
 Software evidence only: no pad, wire, pull, drive, device or adapter exists before the V1 prototype (ROADMAP V1 exit 13,
 `docs/bringup/v1-labtools.md`).
 
+### V2 Wi-Fi/BLE: the internal-RAM budget with both radios linked (STARK-1007, ADR-0031)
+
+Pinned ESP-IDF v6.1, esp-emu 0.44.0, boot internal free heap from
+`heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)` (PSRAM never counted), the
+`int_min` of `diag: mem boot` and the first stark_diag `min=`:
+
+| Build | Boot internal free | Lowest internal | Largest internal block | DMA-capable | DIRAM used | PSRAM .bss | Image |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| main before STARK-1007 (radios stripped) | 217 572 | 215 524 | 163 840 | 209 748 | 158 106 | — | 0.58 MB |
+| Wi-Fi only, no PSRAM | 169 240 | 167 192 | 118 784 | 161 416 | 206 246 | — | 1.06 MB |
+| BLE only, no PSRAM | 182 280 | 180 232 | 131 072 | 174 456 | 193 222 | — | 0.77 MB |
+| both, no PSRAM | 145 816 | 143 768 | 94 208 | 137 992 | 229 618 | — | 1.19 MB |
+| both, PSRAM (lib .bss, NimBLE, Wi-Fi allocs) | 152 712 | 150 768 | — | — | 224 142 | 11 092 | 1.20 MB |
+| … + radio code IRAM → flash | 190 568 | — | — | — | 186 326 | 11 092 | 1.30 MB |
+| … + radio state/stacks in PSRAM | 202 600 | 200 656 | 147 456 | 194 776 | 174 294 | 23 124 | 1.30 MB |
+| **shipped (… + SPI/I2C ISRs from flash)** | **211 592** | **209 776** | **155 648** | **203 768** | **165 418** | **23 124** | **1.30 MB** |
+| shipped config, Wi-Fi only / BLE only | 206 280 / 209 880 | 204 336 / 207 936 | 155 648 | 198 456 / 202 056 | 170 474 / 166 910 | 23 028 / 12 128 | 1.07 / 0.88 MB |
+
+PSRAM free at boot: 8 361 800 B of the 8 388 608-byte part. Of the ≈ 71.5 kB both stacks add, ≈ 58 kB is IRAM
+code (`libbtdm_app` 20.1 kB, `libpp` 15.4 kB, `libphy` 5.1 kB, `libnet80211` 3.9 kB). The radio
+test image (fakes, no radio libraries) boots at 235 052 and stays at 233 308 minimum through every
+app stage — **that image's figure, not the production radios'**; the real stacks' run-time use is
+UNVERIFIED until the V1 HIL bring-up (docs/VALIDATION.md §3.11). The storage test image's transient
+minimum (first stark_diag `min=`) was 198 868 on main and is 195 676 here — below the floor in both,
+at boot with the internal-flash FAT test medium mounting; the floor gate is the boot figure
+(`heap_min`), which that image passes (204 928).
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

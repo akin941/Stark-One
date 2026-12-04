@@ -3,9 +3,11 @@
 # reachable and works: About, Diagnostics, Self-Test (home only: no card, the export is not pressed), App Test, Buzzer Test, Display
 # Test, Input Test, Hello, IR (receiving), Modules, Settings (a value changed and
 # changed back, committed) and Storage (shows no card; the write test refuses). No drops,
-# heap above the gate. NFC is dimmed with no reader, so the walk skips it (STARK-0505).
+# heap above the gate. NFC is dimmed with no reader, so the walk skips it (STARK-0505). The
+# WiFi/BLE app (STARK-1007) is walked past, not opened: esp-emu models no BLE controller, so its
+# real radios cannot start here (ADR-0031 §7); the radio test image covers the app (ADR-0032).
 name = "emu-v02-no-card"
-end_ms = 16000
+end_ms = 16300
 heap_min = 200000
 presses = [
     { key = "OK", at_ms = 400, hold_ms = 60 },
@@ -38,20 +40,21 @@ presses = [
     { key = "BACK", at_ms = 10100, hold_ms = 60 },
     { key = "DOWN", at_ms = 10400, hold_ms = 60 },  # SPI (STARK-0706): crossed on the way down
     { key = "DOWN", at_ms = 10700, hold_ms = 60 },  # UART (STARK-0705): not opened here, skipped
-    { key = "DOWN", at_ms = 11000, hold_ms = 60 },   # Modules: NFC is dimmed, skipped
-    { key = "OK", at_ms = 11300, hold_ms = 60 },
-    { key = "BACK", at_ms = 11600, hold_ms = 60 },
-    { key = "DOWN", at_ms = 11900, hold_ms = 60 },
-    { key = "OK", at_ms = 12200, hold_ms = 60 },
-    { key = "LEFT", at_ms = 12500, hold_ms = 60 },
-    { key = "RIGHT", at_ms = 12800, hold_ms = 60 },
-    { key = "BACK", at_ms = 13100, hold_ms = 60 },
-    { key = "DOWN", at_ms = 13400, hold_ms = 60 },
-    { key = "OK", at_ms = 13700, hold_ms = 60 },
-    { key = "DOWN", at_ms = 14000, hold_ms = 60 },
-    { key = "DOWN", at_ms = 14200, hold_ms = 60 },
-    { key = "OK", at_ms = 14500, hold_ms = 60 },
-    { key = "BACK", at_ms = 14800, hold_ms = 60 },
+    { key = "DOWN", at_ms = 11000, hold_ms = 60 },  # WiFi/BLE (STARK-1007): skipped, see above
+    { key = "DOWN", at_ms = 11300, hold_ms = 60 },   # Modules: NFC is dimmed, skipped
+    { key = "OK", at_ms = 11600, hold_ms = 60 },
+    { key = "BACK", at_ms = 11900, hold_ms = 60 },
+    { key = "DOWN", at_ms = 12200, hold_ms = 60 },
+    { key = "OK", at_ms = 12500, hold_ms = 60 },
+    { key = "LEFT", at_ms = 12800, hold_ms = 60 },
+    { key = "RIGHT", at_ms = 13100, hold_ms = 60 },
+    { key = "BACK", at_ms = 13400, hold_ms = 60 },
+    { key = "DOWN", at_ms = 13700, hold_ms = 60 },
+    { key = "OK", at_ms = 14000, hold_ms = 60 },
+    { key = "DOWN", at_ms = 14300, hold_ms = 60 },
+    { key = "DOWN", at_ms = 14500, hold_ms = 60 },
+    { key = "OK", at_ms = 14800, hold_ms = 60 },
+    { key = "BACK", at_ms = 15100, hold_ms = 60 },
 ]
 expect = [
     "storage: no card",
@@ -87,4 +90,4 @@ expect = [
     "storageapp: wtest refused: no card",
     "app: stop storage",
 ]
-forbid = ["storage: mounted", "storageapp: wtest start", "app: start nfc", "nfc: field on"]
+forbid = ["app: start wifi", "storage: mounted", "storageapp: wtest start", "app: start nfc", "nfc: field on"]
