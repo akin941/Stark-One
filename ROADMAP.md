@@ -553,6 +553,50 @@ rejected regardless of quality.
 
 ---
 
+## V2 — 125 kHz RFID and 1-Wire (read-only) (ADR-0025, ADR-0034)
+
+**Goal:** read and identify our own 125 kHz tags and 1-Wire devices with an LF lab module. The
+module has a coil, a carrier and an envelope comparator for EM4100 and HID Prox, and a 1-Wire line
+for iButtons and DS18B20 sensors. Cloning, emulation and tag writing are absent by construction,
+not merely disabled.
+
+**Scope:**
+* An LF lab module on slot 0 (id `0x0C01`), declared by its ID EEPROM. Its pins:
+  - `MOD_IRQ0` carries the 125 kHz carrier, from LEDC.
+  - `MOD_IRQ1` brings in the demodulated envelope, read through RMT.
+  - `MOD_CS` is the 1-Wire line.
+* Two driver-confirmed capability bits: `STARK_CAP_LF125` and `STARK_CAP_ONEWIRE`.
+* A transport seam, `stark_lf_transport`, with **no emulate, write or modulate primitive**.
+* Pure, host-tested cores, clean-room from published specifications:
+  - `stark_lf`: Manchester and FSK demodulation, EM4100, HID 26-bit;
+  - `stark_onewire`: CRC-8, the ROM search, the DS18B20, and a read-only command table.
+* A read log to the user's own card, with nothing identifying on the console.
+* The reference is Proxmark3, for behaviour only.
+
+**Exit criteria:**
+1. The EM4100, HID FSK and 1-Wire cores decode spec-derived vectors, with jitter and both
+   polarities, against an independent reference, host-tested, with no ESP-IDF dependency.
+2. A tag read and a 1-Wire search run against a **fake transport** that replays edge timings and a
+   modelled bus, in the emulator, on the LF test image.
+3. The app shows the tag type and ID, the 1-Wire devices and a temperature. Reads are saved to
+   `logs/` on the card, read back and matching, and never printed to the console.
+4. `check_lf_ro.py` finds no emulate, clone, tag-write or 1-Wire memory-write primitive in the tree.
+   The capability bits gate the app and are confirmed only by the module's driver.
+5. Coil coupling, read range, the comparator, 1-Wire timing and real tags and devices are a
+   V1-style HIL step and are deferred. Everything above is software and emulator work.
+
+**Tasks:** STARK-1100 … STARK-1108 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-04
+(STARK-1100).
+
+**Guardrails:**
+* Read and identify only.
+* Only tags and devices we own are identified. An ID is shown on the screen and saved to the card
+  on a confirmed press, never logged.
+* No key recovery, cloning, emulation or writing (SECURITY_SCOPE §3).
+* USB-HID, the third V2 family, waits for its own ADR (ADR-0034 decision 1).
+
+---
+
 ## Sequencing notes (deviations and rationale)
 
 1. **Storage (V0.2) before the radios.** Every radio milestone wants to save captures

@@ -7059,6 +7059,222 @@ frames.
 
 ---
 
+# 125 kHz RFID and 1-Wire (V2, read-only) — ADR-0025, ADR-0034
+
+**Scope source:** [ROADMAP.md](ROADMAP.md) "V2 — 125 kHz RFID and 1-Wire (read-only)", [ADR-0034](DECISIONS.md),
+[docs/SECURITY_SCOPE.md](docs/SECURITY_SCOPE.md) §2 (the RFID/1-Wire row) and §3 (no cloning, no
+emulation, no key recovery). This is the second V2 feature family. An **LF lab module** on slot 0
+carries the hardware:
+* the 125 kHz carrier on `MOD_IRQ0`;
+* the demodulated envelope on `MOD_IRQ1`, read through RMT;
+* the 1-Wire line on `MOD_CS`.
+
+Behind it sit pure, host-tested decoders for EM4100, HID 26-bit, the 1-Wire ROM search and the
+DS18B20. The family is read-only by construction: the transport has no tag-emulation, tag-write or
+1-Wire memory-write function. It is built and **emulator-verified without physical hardware**, using
+a fake transport that replays spec-derived edge timings and a modelled 1-Wire bus on its own test
+image. The physical half is a later HIL step. The pure tasks (1101–1103) need no hardware. Task
+numbers start at STARK-1101.
+
+## STARK-1100 — open the 125 kHz RFID and 1-Wire milestone (ADR-0034)
+
+**Goal.** Choose the second V2 family and design its seam before any code: the ADR, the ROADMAP
+milestone and this task breakdown. No code.
+
+**Files.** `DECISIONS.md` (ADR-0034), `ROADMAP.md` (the milestone), `TASKS.md` (this section).
+
+**AC.** 1. ADR-0034 names the family order, the module and its pins, the two bits, the read-only seam,
+the pure cores and the emulator plan. 2. ROADMAP carries the milestone with exit criteria and
+guardrails. 3. TASKS lists STARK-1101 … 1108 with goals, files, ACs and dependencies.
+
+**As built (2026-12-04).** As planned. No code.
+
+## STARK-1101 — LF demodulation and EM4100 decode core (pure, host-tested)
+
+**Goal.** Turn a list of RMT edge durations (µs, alternating levels) from the envelope comparator
+into bits, and those bits into an EM4100/EM4102 ID:
+* detect the data rate: RF/64 = 512 µs per bit, RF/32 = 256 µs;
+* Manchester-decode, with resynchronisation on a long pulse;
+* find the 9-bit header of ones;
+* check the 10 row parities, the 4 column parities and the stop bit;
+* report the 8-bit version/customer byte and the 32-bit ID.
+
+The result is the same at either phase of the demodulated signal (inverted or not).
+
+**Layers.** L2 only: new `components/stark_lf` (`lf_demod.c`, `em4100.c`), `REQUIRES stark_err`.
+
+**Files.** `components/stark_lf/{CMakeLists.txt,lf_demod.c,em4100.c,include/lf_demod.h,include/em4100.h}`,
+`test/host/{test_lf_demod.c,test_em4100.c,CMakeLists.txt}`, `test/vectors/gen_lf_vectors.py` (the
+independent reference: encodes IDs into edge lists with jitter), `scripts/check_layers.py` (L2),
+`ARCHITECTURE.md` §10, `docs/PLATFORM.md`, this entry.
+
+**AC.**
+1. The decoder handles every reference vector: 50 IDs at RF/64 and RF/32, either polarity, ±10 %
+   jitter, a leading partial frame, and two frames back to back. Each yields the ID, the rate and the
+   number of frames that agree.
+2. A single flipped bit fails the row or column parity and is reported as such; a truncated list, a
+   wrong stop bit, or noise only gives `STARK_ERR_INVALID_ARG` with no read past the end (ASan).
+3. The ID is returned as a struct. No formatter prints it; the ID is printed only by the app's screen.
+4. `check_layers.py` and `test_host.sh` are green; clang-tidy reports nothing.
+
+**Deps.** None. **Security.** None (pure decoder). **Physical HIL.** None.
+
+## STARK-1102 — FSK demodulation and HID 26-bit decode (pure, host-tested)
+
+**Goal.**
+* Demodulate FSK2a (RF/8 and RF/10 field cycles, read as pulse widths at RF/50 per bit) from the
+  same edge-duration input.
+* Find the HID preamble.
+* Manchester-decode the 44-bit payload.
+* Decode an H10301 26-bit credential: the facility code, the card number, and the leading-even and
+  trailing-odd parities.
+* Report any other length as "HID, n bits" with no field split.
+
+**Files.** `components/stark_lf/{fsk_demod.c,hid_prox.c,include/fsk_demod.h,include/hid_prox.h}`,
+`test/host/{test_fsk_demod.c,test_hid_prox.c}`, `test/vectors/gen_lf_vectors.py` (FSK), this entry.
+
+**AC.**
+1. Reference vectors (30 credentials, ±8 % jitter, either start phase) decode exactly.
+2. A parity error, a missing preamble or a truncated list each give a reported failure, never a
+   wrong ID.
+3. An EM4100 list gives "not FSK", and an FSK list given to `em4100` gives "not Manchester": the two
+   cores never claim each other's tags.
+4. Host and lint checks pass, as in 1101.
+
+**Deps.** STARK-1101 (the shared edge-list type). **Security / HIL.** None.
+
+## STARK-1103 — 1-Wire protocol core: CRC-8, ROM search, DS18B20 (pure, host-tested)
+
+**Goal.**
+* The Maxim/Dallas CRC-8 (polynomial x⁸+x⁵+x⁴+1).
+* The 64-bit ROM code parse: family, 48-bit serial and CRC.
+* The Search ROM algorithm of Maxim application note 187, as a step function over an abstract
+  "read bit, read complement, write direction" bus, so the host test runs it against a modelled bus
+  of 1 to 8 devices.
+* The DS18B20 scratchpad decode: temperature at 9–12 bits, the resolution, and the CRC.
+* A **command table** that allows only 0x33, 0xF0, 0x55, 0xCC, 0x44 and 0xBE. Any other command
+  byte (the writes 0x4E, 0x48, 0x0F, …) is refused by the core.
+
+**Layers.** L2: new `components/stark_onewire` (`ow_crc.c`, `ow_search.c`, `ds18b20.c`, `ow_cmd.c`).
+
+**Files.** That component, `test/host/{test_ow_crc.c,test_ow_search.c,test_ds18b20.c}`,
+`test/vectors/gen_onewire_vectors.py`, `scripts/check_layers.py`, `ARCHITECTURE.md` §10,
+`docs/PLATFORM.md`, this entry.
+
+**AC.**
+1. The CRC-8 matches the application-note examples and the reference. The ROM search finds every
+   device on modelled buses of 1, 2, 3 and 8 devices, including codes that differ only in their last
+   bit, and stops on a bus with no presence or with a line stuck low.
+2. DS18B20 vectors decode from −55 °C to +125 °C at each resolution, and a bad CRC is reported.
+3. The command table refuses every byte outside the six, which is tested exhaustively over 0–255.
+4. Host and lint checks pass.
+
+**Deps.** None. **Security.** The command table is the read-only rule's first half (ADR-0034 §4).
+**Physical HIL.** None.
+
+## STARK-1104 — LF lab module: descriptor, capability bits, transport seam, fake, LF test image
+
+**Goal.**
+* The module's descriptor (`0x0C01`, caps `LF125 | ONEWIRE | MOD_IRQ`) in the catalog, and
+  `STARK_CAP_LF125` (bit 8) and `STARK_CAP_ONEWIRE` (bit 9) with the driver that confirms them.
+* `components/stark_lf_transport`, the only code calling LEDC, RMT and the 1-Wire GPIO for this
+  module. It provides:
+  - the carrier on and off at 125 kHz;
+  - an RMT receive of edge durations on `MOD_IRQ1`;
+  - the 1-Wire reset/presence, read-bit and command-byte primitives on `MOD_CS`, with open-drain
+    output and short critical sections only around each slot.
+* The test-only fake, which replays edge lists and a modelled bus.
+* A new **LF test image** with three substitutions (`stark_module_transport`, `stark_lf_transport`,
+  `stark_storage_medium`) and its own allowlist in `check_emu_image.py`.
+
+**Planning point.** The image's contract is a new ADR, written here and shaped like ADR-0032. The
+CI job is shaped like the radio image's.
+
+**Files.** `components/stark_lf_transport/…`, `components/stark_module/…` (the claim of `MOD_CS` as
+GPIO when the module declares no `MOD_SPI`), `components/stark_caps/include/stark_caps.h`,
+`test/fake/fake_module_catalog.h`, `test/emu/lf_image/…`, `scripts/{check_emu_image.py,
+test_check_emu_image.py,test_emu.py,test_emu_harness.py}`, `.github/workflows/ci.yml`, `DECISIONS.md`
+(the image ADR), `HARDWARE.md` (slot 0 with the LF module), `docs/{VALIDATION,DEVELOPMENT,PLATFORM}.md`,
+`TESTING.md`, this entry.
+
+**AC.**
+1. On the production image with no module, the bits are unset and nothing drives pins 40–42.
+2. On the LF image, the module is detected, both bits are confirmed, and the pins are withdrawn from
+   the lab tools while the module is present and returned when it leaves.
+3. The transport header has no emulate, write or modulate function, and its 1-Wire command path
+   accepts only the STARK-1103 table.
+4. `check_emu_image --image lf` passes and fails on a fourth substitution. Every earlier image and
+   gate stays green, and the production boot heap stays ≥ 200 000.
+
+**Deps.** STARK-1101, 1103. **Physical HIL.** As ADR-0034 §6.
+
+## STARK-1105 — LF and 1-Wire services (L3)
+
+**Goal.**
+* `stark_lf` service: a read session that turns the carrier on, collects edge lists for up to 2 s,
+  runs both decoders and posts `STARK_SYS_LF_TAG` with type, bits and agreement, then turns the
+  carrier off. The carrier is never on outside a session.
+* `stark_onewire` service: search, read ROM, and DS18B20 convert and read. Results go out as events.
+
+Both services are lazy, like the Wi-Fi/BLE services (ADR-0028), with nothing started at boot.
+
+**AC.**
+1. Emulator scenes on the LF image:
+   * an EM4100 read;
+   * a HID read;
+   * no tag (a timeout, carrier off);
+   * a 1-Wire bus of a DS18B20 and a DS1990A, both found with their CRCs valid and a temperature
+     read;
+   * an empty bus;
+   * the module pulled mid-session.
+2. Memory points at every stage meet the 200 000 floor on that image.
+
+**Deps.** STARK-1102, 1104.
+
+## STARK-1106 — the RFID / 1-Wire app
+
+**Goal.** A launcher row "RFID/1-Wire", gated on either bit and dimmed without the module. It has:
+* "Read 125 kHz": a live read, the tag type and the ID on the screen;
+* "1-Wire": the device list with family names, and the DS18B20 temperature;
+* "Save to card": a confirmed `logs/lf_NNNN.txt`, read back and hashed as in STARK-1008.
+
+The console carries the type, bit counts and a hash, never an ID or a ROM code.
+
+**AC.**
+1. Scenes cover each view.
+2. Saves are read back and matching; with no card the save is refused.
+3. No identifier appears on the console; the scene forbids the ID strings.
+4. `mem_min` holds everywhere, and every earlier gate stays green.
+
+**Deps.** STARK-1105.
+
+## STARK-1107 — read-only gate for the LF/1-Wire family
+
+**Goal.** A `scripts/check_lf_ro.py`, like `check_radio_rx.py`:
+* the LEDC, RMT and 1-Wire calls are allowlisted and stay inside `stark_lf_transport`;
+* no identifier names emulation, cloning or a tag write (`t5577`, `em4305_write`, `emulate`,
+  `clone`, and the 1-Wire write commands outside the refused table);
+* the transport header declares no send or modulate function.
+
+The check runs in `check.sh` with unit tests.
+
+**Deps.** STARK-1104.
+
+## STARK-1108 — V2 RFID/1-Wire exit: soak, measurements, V1 LF checklist
+
+**Goal.** The STARK-0708/STARK-1009 pattern:
+* a soak on the LF image covering repeated reads of both tag kinds, the 1-Wire search and
+  temperatures, saves and a module hot-plug;
+* the measurements;
+* `docs/bringup/v1-lf.md` with blank checks (coil and carrier on a scope, read range per tag kind,
+  comparator threshold, 1-Wire timing on a logic analyser, an iButton contact, the DS18B20 against a
+  reference thermometer, current, pin sharing);
+* ROADMAP V1 exit 15 and the milestone's status.
+
+**Deps.** STARK-1106, 1107.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and
