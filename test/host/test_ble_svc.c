@@ -65,9 +65,95 @@ static void test_rejects_bad_input(void)
     TEST_ASSERT_EQUAL_UINT16(0, s.count);
 }
 
+/* STARK-1008: the BLE half of the survey file, line by line. */
+static void test_file_lines(void)
+{
+    ble_svc_t s;
+    ble_svc_init(&s);
+    TEST_ASSERT_EQUAL(STARK_OK,
+                      ble_svc_on_report(&s, k_addr_a, 1, -55, k_ad_stark, sizeof k_ad_stark));
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_on_report(&s, k_addr_b, 0, -70, NULL, 0));
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_on_report(&s, k_addr_b, 0, -71, NULL, 0));
+    static const char *const k_want[] = {
+        "ble devices=2 reports=3\n",
+        "dev=55:44:33:22:11:00 type=1 rssi=-55 name=Stark\n",
+        "dev=ff:ee:dd:cc:bb:aa type=0 rssi=-71 name=-\n",
+    };
+    char line[BLE_SVC_LINE];
+    uint32_t cursor = 0;
+    size_t len = 0;
+    for (size_t i = 0; i < sizeof k_want / sizeof k_want[0]; i++) {
+        TEST_ASSERT_EQUAL(STARK_OK, ble_svc_line(&s, &cursor, line, sizeof line, &len));
+        TEST_ASSERT_EQUAL_STRING(k_want[i], line);
+        TEST_ASSERT_EQUAL_size_t(strlen(k_want[i]), len);
+    }
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_line(&s, &cursor, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL_size_t(0, len);
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_line(&s, &cursor, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL_size_t(0, len); /* stays at the end */
+
+    /* An empty list is the summary line alone. */
+    ble_svc_init(&s);
+    cursor = 0;
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_line(&s, &cursor, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL_STRING("ble devices=0 reports=0\n", line);
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_line(&s, &cursor, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL_size_t(0, len);
+}
+
+static void test_names_are_printable(void)
+{
+    ble_device_t d;
+    memset(&d, 0, sizeof d);
+    char out[BLE_SVC_NAME_MAX + 1u];
+    ble_svc_name_str(&d, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING("-", out);
+    static const uint8_t k_raw[] = {'a', ' ', '\n', 0x7F, 0xC3, 'z'};
+    memcpy(d.name, k_raw, sizeof k_raw);
+    d.name_len = sizeof k_raw;
+    ble_svc_name_str(&d, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING("a....z", out);
+    /* A full 29-octet name fits with its NUL; the longest line fits BLE_SVC_LINE. */
+    memset(d.name, 'N', BLE_SVC_NAME_MAX);
+    d.name_len = BLE_SVC_NAME_MAX;
+    d.rssi_last = -128;
+    d.addr_type = 255;
+    ble_svc_t s;
+    ble_svc_init(&s);
+    s.dev[0] = d;
+    s.count = 1;
+    char line[BLE_SVC_LINE];
+    uint32_t cursor = 1;
+    size_t len = 0;
+    TEST_ASSERT_EQUAL(STARK_OK, ble_svc_line(&s, &cursor, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL_size_t(strlen(line), len);
+    TEST_ASSERT_EQUAL_CHAR('\n', line[len - 1u]);
+    char addr[BLE_SVC_ADDR_STR];
+    ble_svc_addr_str(k_addr_b, addr, sizeof addr);
+    TEST_ASSERT_EQUAL_STRING("ff:ee:dd:cc:bb:aa", addr);
+}
+
+static void test_line_rejects_bad_input(void)
+{
+    ble_svc_t s;
+    ble_svc_init(&s);
+    char line[BLE_SVC_LINE];
+    uint32_t cursor = 0;
+    size_t len = 0;
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, ble_svc_line(NULL, &cursor, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, ble_svc_line(&s, NULL, line, sizeof line, &len));
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, ble_svc_line(&s, &cursor, NULL, sizeof line, &len));
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, ble_svc_line(&s, &cursor, line, sizeof line, NULL));
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, ble_svc_line(&s, &cursor, line, 10, &len));
+    TEST_ASSERT_EQUAL_UINT32(0, cursor);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_file_lines);
+    RUN_TEST(test_names_are_printable);
+    RUN_TEST(test_line_rejects_bad_input);
     RUN_TEST(test_counts_a_device);
     RUN_TEST(test_bounded_table);
     RUN_TEST(test_rejects_bad_input);

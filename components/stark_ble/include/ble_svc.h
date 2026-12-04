@@ -17,6 +17,8 @@
 
 #define BLE_SVC_MAX_DEVICES 32u /* distinct advertisers tracked (bounded) */
 #define BLE_SVC_NAME_MAX    29u /* a legacy-adv local name fits in 29 octets */
+#define BLE_SVC_LINE        80u /* bytes a ble_svc_line() line needs incl. NUL */
+#define BLE_SVC_ADDR_STR    18u /* "aa:bb:cc:dd:ee:ff" + NUL */
 
 typedef struct {
     uint8_t addr[6];
@@ -45,3 +47,25 @@ void ble_svc_init(ble_svc_t *s);
  */
 stark_err_t ble_svc_on_report(ble_svc_t *s, const uint8_t addr[6], uint8_t addr_type, int8_t rssi,
                               const uint8_t *ad, size_t ad_len);
+
+/*
+ * The BLE half of the survey file (TASKS.md STARK-1008, docs/wifi-format.md): the
+ * line at *cursor (start at 0) into out[0..n), newline included, *len its length,
+ * *cursor advanced. First `ble devices=<n> reports=<n>`, then one
+ * `dev=<addr> type=<t> rssi=<dbm> name=<name>` per device in table order, where
+ * addr is ble_svc_addr_str() and name the advertised local name with every byte
+ * outside '!'..'~' shown as '.' ("-" when none was seen). Public advertised fields
+ * only (SECURITY_SCOPE §2). STARK_OK with *len == 0 after the last line;
+ * STARK_ERR_INVALID_ARG, writing nothing, for a NULL argument or n < BLE_SVC_LINE.
+ */
+stark_err_t ble_svc_line(const ble_svc_t *s, uint32_t *cursor, char *out, size_t n, size_t *len);
+
+/* An address as text, most significant octet first (NimBLE stores addr[0] as the
+ * least significant): "55:44:33:22:11:00" for {0x00,0x11,…,0x55}. out must hold
+ * BLE_SVC_ADDR_STR bytes; does nothing for a NULL argument or a shorter buffer. */
+void ble_svc_addr_str(const uint8_t addr[6], char *out, size_t n);
+
+/* The device's local name as printable text into out (n >= BLE_SVC_NAME_MAX + 1):
+ * bytes outside '!'..'~' become '.', "-" when no name was seen. Does nothing for a
+ * NULL argument or a shorter buffer. */
+void ble_svc_name_str(const ble_device_t *d, char *out, size_t n);

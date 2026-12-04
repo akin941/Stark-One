@@ -9,9 +9,11 @@ TASKS.md STARK-0201), the NFC transport (ADR-0020 §3, STARK-0402), the module
 EEPROM transport (ADR-0021 §6, STARK-0502), the Sub-GHz transport (ADR-0022 §3,
 STARK-0601) and the lab transport (ADR-0023 §2, STARK-0701: the fifth and last);
     its partition table is production's plus partitions of its own.
-  radio (build/emu-radio, test/emu/radio_image) — two substitutions: the Wi-Fi
-    and BLE transports (ADR-0032, STARK-1007); its partition table must equal
-    production's row for row.
+  radio (build/emu-radio, test/emu/radio_image) — three substitutions: the Wi-Fi
+    and BLE transports (ADR-0032, STARK-1007) from test/emu/radio_image/components/,
+    and the storage medium (ADR-0033, STARK-1008) from the storage image's own
+    directory (one source, two images); its partition table is production's plus
+    the `emufat` row and nothing else.
 
 
 Compares two finished builds:
@@ -46,9 +48,11 @@ SUBSTITUTED = ("stark_storage_medium", "stark_nfc_transport", "stark_module_tran
 MAX_SUBSTITUTIONS = 5  # ADR-0023: no sixth, whatever a later task would like
 SUBSTITUTE_DIRS = {name: "test/emu/storage_image/components/" + name for name in SUBSTITUTED}
 
-# ADR-0032: the radio test image's own, separate allowlist. Exactly these two.
-RADIO_SUBSTITUTED = ("stark_wifi_transport", "stark_ble_transport")
-RADIO_MAX_SUBSTITUTIONS = 2
+# ADR-0032: the radio test image's own, separate allowlist; ADR-0033 added the storage
+# medium by name (built from the storage image's directory). Exactly these three.
+RADIO_SUBSTITUTED = ("stark_wifi_transport", "stark_ble_transport", "stark_storage_medium")
+RADIO_MAX_SUBSTITUTIONS = 3
+RADIO_EXTRA_PARTITIONS = ("emufat",)  # ADR-0033 §2: the medium's volume, nothing else
 IMAGES = ("storage", "radio")
 
 
@@ -57,16 +61,19 @@ def contract(image):
     must come from, and whether the partition table may add rows. Read at call time,
     so a contract is never cached apart from its constants."""
     if image == "radio":
-        names, cap, adr = RADIO_SUBSTITUTED, RADIO_MAX_SUBSTITUTIONS, "ADR-0032"
-        extra_partitions = False
+        names, cap, adr = RADIO_SUBSTITUTED, RADIO_MAX_SUBSTITUTIONS, "ADR-0032/ADR-0033"
+        extra_names = RADIO_EXTRA_PARTITIONS
     elif image == "storage":
         names, cap, adr = SUBSTITUTED, MAX_SUBSTITUTIONS, "ADR-0023"
-        extra_partitions = True
+        extra_names = None  # any rows after production's (ADR-0018 §3)
     else:
         raise ValueError("unknown image %r" % image)
     base = "test/emu/%s_image/components/" % image
-    return {"image": image, "names": tuple(names), "max": cap, "adr": adr,
-            "dirs": {n: base + n for n in names}, "extra_partitions": extra_partitions}
+    dirs = {n: base + n for n in names}
+    if image == "radio":
+        dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]  # ADR-0033 §1
+    return {"image": image, "names": tuple(names), "max": cap, "adr": adr, "dirs": dirs,
+            "extra_partitions": True, "extra_names": extra_names}
 COMPARED_FIELDS = ("sources", "include_dirs", "reqs", "priv_reqs")
 
 
@@ -128,12 +135,19 @@ def partition_rows(text):
     return rows
 
 
-def compare_partitions(prod_text, emu_text, allow_extra=True):
+def compare_partitions(prod_text, emu_text, allow_extra=True, extra_names=None):
+    """Production's rows must come first, unchanged. allow_extra=False: nothing after
+    them; extra_names (a tuple): exactly those partitions after them, in that order."""
     prod, emu = partition_rows(prod_text), partition_rows(emu_text)
     if emu[:len(prod)] != prod:
         return ["test partition table does not start with the production table"]
     if not allow_extra and emu != prod:
         return ["test partition table adds rows; this image's contract allows none"]
+    if extra_names is not None:
+        added = tuple(row[0] for row in emu[len(prod):])
+        if added != tuple(extra_names):
+            return ["test partition table adds %s; this image's contract allows exactly %s"
+                    % (list(added), list(extra_names))]
     return []
 
 
@@ -160,7 +174,8 @@ def main(argv=None):
     failures += compare_sdkconfig(load(args.prod, "config/sdkconfig.json"),
                                   load(emu_build, "config/sdkconfig.json"))
     failures += compare_partitions(Path(args.prod_partitions).read_text(),
-                                   Path(emu_parts).read_text(), c["extra_partitions"])
+                                   Path(emu_parts).read_text(), c["extra_partitions"],
+                                   c["extra_names"])
     for f in failures:
         print("FAIL: " + f, file=sys.stderr)
     if failures:

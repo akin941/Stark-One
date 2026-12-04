@@ -266,7 +266,7 @@ All scripts use `set -euo pipefail` and return non-zero on errors.
 | `scripts/check_layers.py` | Component dependency layer rules (ARCHITECTURE §10, STARK-0100) |
 | `scripts/test_host.sh` | Host unit tests (added by STARK-0005) |
 | `scripts/test_emu.sh` | Emulator scenarios (`test/emu/*.toml`) on the production image — mandatory, free (docs/VALIDATION.md); `--image storage` runs `test/emu/storage/*.toml` on the storage test image (`scripts/build.sh --docker --emu-storage`, ADR-0018); `--image radio` runs `test/emu/radio/*.toml` on the radio test image (`--emu-radio`, ADR-0032) |
-| `scripts/check_emu_image.py` | Proves a test image differs from the production build only by its own contract: `--image storage` (five substitutions, ADR-0023) or `--image radio` (the two radio transports, ADR-0032) |
+| `scripts/check_emu_image.py` | Proves a test image differs from the production build only by its own contract: `--image storage` (five substitutions, ADR-0023) or `--image radio` (the two radio transports and the storage medium, ADR-0032/0033) |
 | `scripts/install_esp_emu.sh` | Fetch the pinned esp-emulator and verify its SHA-256 |
 | `scripts/test_wokwi.sh` | Headless Wokwi scenarios — optional (ADR-0017) |
 
@@ -356,7 +356,7 @@ scripts/build.sh --docker --emu-storage
 python3 scripts/check_emu_image.py
 scripts/test_emu.sh --image storage
 
-# The radio test image and its scenarios (ADR-0032)
+# The radio test image and its scenarios (ADR-0032, ADR-0033)
 scripts/build.sh --docker --emu-radio
 python3 scripts/check_emu_image.py --image radio
 scripts/test_emu.sh --image radio

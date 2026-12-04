@@ -554,7 +554,7 @@ measurements, the restated budget and the V1 checklist). **V0.7 is complete as s
   attested check really observed. The plan's "PWM on `LAB_UART_TX` wired into `LAB_UART_RX`" needs two live pins, which the one-pin
   GPIO app cannot hold, so it is restated there as independent references on each side (ADR-0023, 0708 addendum).
 
-### 3.11 V2 — Wi-Fi/BLE analysis (ADR-0027 … ADR-0032)
+### 3.11 V2 — Wi-Fi/BLE analysis (ADR-0027 … ADR-0033)
 
 The onboard radios run in neither emulator nor host: esp-emu 0.44.0 models the N16R8's **octal PSRAM**
 (8 MB found, memory test passes) but **not the BLE controller** (`btdm_controller_task` spins in
@@ -571,6 +571,8 @@ never offered as the production radio stack's.
 | Counters and UI refresh from frames/adverts through the services and the event path | — | ✅ `v10-radio-scan` (4 APs on 3 channels, 3 advertisers) | real air |
 | PSRAM task stacks (stark_wifi / stark_ble) safe under flash erase/write | source audit only (ADR-0031 §4) | boots and runs; says nothing about cache-disabled windows | **UNVERIFIED** — settings/NVS writes while both radios scan |
 | RF performance, coexistence, timing, power | — | — | **UNVERIFIED** |
+| Detail view: the dissected header fields of an AP's latest frame and a device's advert (STARK-1008) | — | ✅ `v10-radio-detail` | real frames |
+| Capture to card: `logs/wifi_NNNN.txt` written, read back and matching; refused without a card; internal RAM ≥ 200 000 after the write (`wifi-save`) (STARK-1008, ADR-0033) | — (no card in the emulator's production image) | ✅ `v10-radio-capture`, `v10-radio-nocard` on the emulated flash-FAT card; every line host-tested (`test_wifi_log`, `test_ble_svc`) | **UNVERIFIED** — a real microSD while both radios scan |
 
 The physical rows are the V1 HIL gates for this family (TASKS.md STARK-1007, `docs/bringup/` when
 the board exists). No watchdog is disabled to make a scene pass, and no scan is faked as real.
@@ -610,8 +612,8 @@ python3 scripts/check_emu_image.py                 # ... differs only in its fiv
 scripts/test_emu.sh --image storage                # every test/emu/storage/*.toml
 scripts/test_emu.sh --image storage $(python3 scripts/emu_shards.py --image storage --shards 4 --index 0)   # one CI shard
 python3 scripts/emu_shards.py --image storage --shards 4 --check   # every scenario in exactly one shard
-scripts/build.sh --docker --emu-radio              # the radio test image (ADR-0032)
-python3 scripts/check_emu_image.py --image radio   # ... differs only in the two radio transports
+scripts/build.sh --docker --emu-radio              # the radio test image (ADR-0032/0033)
+python3 scripts/check_emu_image.py --image radio   # ... differs only in its three substitutions
 scripts/test_emu.sh --image radio                  # every test/emu/radio/*.toml
 ```
 

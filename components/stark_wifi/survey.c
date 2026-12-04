@@ -94,6 +94,22 @@ uint32_t capture_len(const wifi_capture_t *c)
     return (c->count < WIFI_CAPTURE_RING) ? c->count : WIFI_CAPTURE_RING;
 }
 
+const wifi_capture_rec_t *capture_latest(const wifi_capture_t *c, const uint8_t bssid[6])
+{
+    if (c == NULL || bssid == NULL) {
+        return NULL;
+    }
+    uint32_t n = capture_len(c);
+    for (uint32_t back = 1; back <= n; back++) {
+        const wifi_capture_rec_t *r =
+            &c->rec[(c->head + WIFI_CAPTURE_RING - back) % WIFI_CAPTURE_RING];
+        if (memcmp(r->bssid, bssid, 6) == 0) {
+            return r;
+        }
+    }
+    return NULL;
+}
+
 stark_err_t capture_format(const wifi_capture_rec_t *r, char *out, size_t n)
 {
     if (r == NULL || out == NULL || n < WIFI_CAPTURE_LINE) {

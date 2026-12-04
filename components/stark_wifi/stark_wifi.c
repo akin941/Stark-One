@@ -117,3 +117,13 @@ void stark_wifi_survey_copy(wifi_survey_t *out)
     *out = s_svc.survey;
     xSemaphoreGive(s_lock);
 }
+
+void stark_wifi_capture_copy(wifi_capture_t *out)
+{
+    if (out == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    *out = s_svc.capture;
+    xSemaphoreGive(s_lock);
+}

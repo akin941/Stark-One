@@ -41,3 +41,7 @@ bool stark_wifi_ready(void);
 /* Copy a consistent snapshot of the survey for a reader (the app). out must be
  * non-NULL; zeros it when the service has no data yet. */
 void stark_wifi_survey_copy(wifi_survey_t *out);
+
+/* Copy a consistent snapshot of the capture ring (the summaries the detail view
+ * and the survey file show, STARK-1008). out must be non-NULL. */
+void stark_wifi_capture_copy(wifi_capture_t *out);
