@@ -512,6 +512,25 @@ write and read-back) stays above the floor in `radio/v10-radio-capture`. v10 soa
 and 96 B). Production 27 of 27 (`v07-uart-prod` hit the 600 s wall-clock cap in the full run
 under load and passed alone in 125 s), test image 39 of 39.
 
+### V2 Wi-Fi/BLE exit criteria — evidence (ROADMAP.md "V2 — Wi-Fi / BLE analysis", ADR-0027 … ADR-0033)
+
+V2 Wi-Fi/BLE completion is **software / emulator verified** (STARK-1009, 2026-12-04). The on-air half
+(exit 5) is ROADMAP V1 exit 14 and `docs/bringup/v1-radio.md` (25 blank checks), **not claimed**: no
+frame has been received from real air, and every in-app figure below comes from the radio test
+image's fake transports, never from the real radio stacks (ADR-0031 §7).
+
+| # | Criterion | Software evidence (V2 Wi-Fi/BLE) | Physical evidence |
+| --- | --- | --- | --- |
+| 1 | 802.11 and BLE-advertising dissectors parse spec-derived vectors, no ESP-IDF dependency | `test_dot11_frame`, `test_ble_adv` (spec-derived vectors, truncation and bounds), `test_wifi_survey`, `test_wifi_svc`, `test_wifi_log`, `test_ble_svc`; all pure, in the host build (102 programs, ASan/UBSan) and under clang-tidy; `check_layers.py` green | — (pure code) |
+| 2 | A promiscuous capture and a BLE scan against a fake transport that injects frames, in the emulator | `radio/v10-scan` (4 APs on 3 channels, 3 advertisers through the production services and event path), `v10-radio-lifecycle`, `v10-radio-errors`; `soak/v10-soak` (12 entries, two radio failures) | Open: checks 2-3, 9-17 |
+| 3 | Survey and AP/device list render in the app; captures go to `logs/` on the card, never to the console | `radio/v10-radio-detail` (lists and dissected header fields; BSSIDs, addresses and names forbidden on the console), `v10-radio-capture` (`wifi_0042.txt` and `wifi_0043.txt`, read back and matching), `v10-radio-nocard` (refused without a card); **`soak/v10-exit-soak`**: four passes of open, lists, both details, a confirmed save and leave — `wifi_0042` … `wifi_0045`, 3 791 B each, every one `read back match`; root heap 237 588 → 237 492 B (Δ 96 B), 21 `diag: mem` points, lowest int_min 229 180 (that image's), `wifi-stop` spread 0 B over 4 stops, `drops=0` | Open: checks 19-21 |
+| 4 | No transmit, inject, deauth or beacon primitive in the tree; the transport API receive-only (the capability gate as amended by ADR-0030) | **`scripts/check_radio_rx.py`** in `check.sh` on every CI run (13 unit tests): 12 allowed receive-only calls, each inside its transport; no forbidden identifier in `components/`, `apps/`, `main/`; `params.passive = 1`; `WIFI_MODE_NULL` only. The transport headers declare open, close, set-channel and rx only | Open: checks 7 and 15 (nothing on the air from the device) |
+| 5 | On-air validation deferred | — | `docs/bringup/v1-radio.md`, all 25 |
+
+**Closing figures (STARK-1009; no firmware changed since STARK-1008):** production boot internal free
+211 364 B (`int_min` 211 292; gate ≥ 200 000; PSRAM not counted), image 1 304 352 B (69 % of the
+partition free), 0 build warnings. The real stacks' run-time memory is UNVERIFIED (checks 1-6).
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

@@ -426,6 +426,14 @@ simulated milestones (ADR-0011):
     cannot give; it is restated there as the device's own PWM on a logic analyser and the device's
     measurement of a signal generator (ADR-0023 0703 and 0708 addenda). A lab header of spare pins
     stays a V1 hardware requirement.
+14. **Deferred V2 Wi-Fi/BLE gates** (ADR-0027, ADR-0031 §7): both radios coming up on the N16R8;
+    internal heap ≥ 200 000 at start, during simultaneous scanning and after a card save with the
+    real stacks; PSRAM task stacks under settings, NVS and card writes while scanning; no frame or
+    advertisement ever sent by the device (a monitor-mode adapter and a BLE sniffer); our own AP
+    and advertiser found, with RSSI against distance; channel coverage and frame counts against a
+    reference; busy air and full tables; coexistence; the survey file on a real card and a pull
+    during a save; stack peaks, current draw and the enclosure. The procedure is
+    `docs/bringup/v1-radio.md` (25 blank checks, written by STARK-1009).
 
 ---
 
@@ -531,6 +539,12 @@ are STARK-1008: the save writes `logs/wifi_NNNN.txt` (docs/wifi-format.md) and i
 end on the radio image, which gains the storage medium substitute by name (ADR-0033). Added to exit 5's HIL step: the radios' internal heap at start and under
 simultaneous scanning, PSRAM task stacks under flash writes, coexistence, timing and power
 (ADR-0031 §7, docs/VALIDATION.md §3.11).
+
+**Status: complete (software / emulator-verified), 2026-12-04** — exits 1-4 in software (exit 4 as
+amended by ADR-0030), evidence in docs/measurements.md "V2 Wi-Fi/BLE exit criteria"; exit 5, the
+on-air half, is ROADMAP V1 exit 14 and `docs/bringup/v1-radio.md` (25 blank checks), none of them
+claimed. No frame has been received from real air and no figure from the radio test image is
+offered as the real radio stacks'. STARK-1001 … STARK-1009 in [TASKS.md](TASKS.md).
 
 **Guardrails (acceptance criteria in the tasks):** receive-first by construction (no send path);
 logging to the card only; no storage of others' credential material; capability-gated, dimmed and

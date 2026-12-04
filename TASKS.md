@@ -7017,6 +7017,48 @@ test_emu_harness.py}`, `.github/workflows/ci.yml` (comments), `DECISIONS.md` (AD
 
 ---
 
+## STARK-1009 — V2 Wi-Fi/BLE exit: soak, receive-only gate, V1 radio checklist
+
+**Goal.** The family's software halves are proven end to end and measured; exit 4 becomes a gate
+that runs on every change; the on-air half is written down as blank V1 checks (the STARK-0708
+pattern).
+
+**Files.** `test/emu/soak/v10-exit-soak.toml` (radio image), `.github/workflows/ci.yml` (its soak
+matrix entry), `scripts/check_radio_rx.py`, `scripts/test_check_radio_rx.py`, `scripts/check.sh`
+(`radio-receive-only`), `docs/bringup/v1-radio.md`, `docs/measurements.md` ("V2 Wi-Fi/BLE exit
+criteria"), `docs/VALIDATION.md` §3.11, `TESTING.md`, `ROADMAP.md` (status; V1 exit 14),
+`README.md`, this entry. **No firmware change.**
+
+**Soak.** Four passes of the whole user path with both fakes streaming: open, the AP list and AP 2's
+detail, the device list and device 1's detail, a confirmed save, leave. Gates as STARK-1007's soak
+(`drops=0`, root heap Δ ≤ 1 kB, `mem_min` at every point, stop-heap spread ≤ 512 B) plus every save
+read back and matching and no identifier on the console.
+
+**Receive-only gate.** A script over `components/`, `apps/`, `main/` (comments and strings
+removed): every radio API call on an explicit receive-only list and inside its transport; no
+transmit, inject, advertise, connect, station/AP-mode, deauth/beacon-sending or jamming identifier;
+passive BLE discovery; `WIFI_MODE_NULL` only. The dissector's frame-subtype constants
+(`DOT11_MGMT_DEAUTH`) classify received frames and are not findings.
+
+**AC.**
+1. Every V2 Wi-Fi/BLE exit criterion's software half has its evidence named in measurements.
+2. `docs/bringup/v1-radio.md` lists every physical half as a blank check; ROADMAP V1 exit 14 points at it.
+3. The exit soak passes in CI; the earlier soaks and scenes still pass unchanged.
+4. `scripts/check_radio_rx.py` passes on the tree and fails on each forbidden pattern (unit tests).
+5. ROADMAP V2 Wi-Fi/BLE says "complete (software / emulator-verified)".
+
+**Deps.** STARK-1008. **Physical HIL.** The whole of `docs/bringup/v1-radio.md`.
+
+**As built (2026-12-04).** As planned. The soak's later passes match the detail lines by shape: after
+the radio restarts, the list order follows which fake AP or advertiser is heard first (pass 1 pins
+the exact fields, as `radio/v10-radio-detail`). Measured: `wifi_0042` … `wifi_0045`, 3 791 B each,
+all read back matching; root heap 237 588 → 237 492 B; lowest int_min 229 180 (radio test image);
+stop-heap spread 0 B. The guard's first draft flagged the dissector's `DOT11_MGMT_DEAUTH` and
+`DOT11_MGMT_DISASSOC`; the rule was narrowed to identifiers that pair a sending verb with those
+frames.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

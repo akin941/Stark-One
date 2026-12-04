@@ -36,6 +36,15 @@ architecture, own module standard, own PCB, own enclosure.
 > (docs/measurements.md). Earlier milestones: V0.6 added the Sub-GHz module (RSSI meter, band scan,
 > capture, decoders, and replay of our own captures behind fixed transmit limits); V0.5 the module bus;
 > V0.4 NFC; V0.3 infrared; V0.2 storage and settings.
+>
+> **V2 Wi-Fi/BLE analysis: complete (software / emulator-verified, 2026-12-04; STARK-1001 … 1009,
+> ADR-0027 … 0033).** A receive-only instrument on the ESP32-S3's own radios: promiscuous 802.11 and
+> passive BLE discovery, a channel/RSSI survey, the AP and device lists with each one's dissected
+> header fields, and the survey saved to the card (`docs/wifi-format.md`). There is no transmit
+> path in the tree, and `scripts/check_radio_rx.py` fails CI if one appears. esp-emu runs neither
+> radio, so the app path runs on a radio test image with fake transports; real scanning, the real
+> stacks' memory, PSRAM stacks under flash writes and RF are V1 gates (`docs/bringup/v1-radio.md`,
+> ROADMAP V1 exit 14).
 
 ## Documents
 

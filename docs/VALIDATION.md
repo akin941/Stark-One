@@ -572,10 +572,12 @@ never offered as the production radio stack's.
 | PSRAM task stacks (stark_wifi / stark_ble) safe under flash erase/write | source audit only (ADR-0031 §4) | boots and runs; says nothing about cache-disabled windows | **UNVERIFIED** — settings/NVS writes while both radios scan |
 | RF performance, coexistence, timing, power | — | — | **UNVERIFIED** |
 | Detail view: the dissected header fields of an AP's latest frame and a device's advert (STARK-1008) | — | ✅ `v10-radio-detail` | real frames |
+| Exit soak: the whole user path four times (open, lists, both details, a confirmed save read back, leave), no leak, no identifier on the console (STARK-1009) | — | ✅ `soak/v10-exit-soak` (stop-heap spread 0 B, root heap Δ 96 B, lowest int_min 229 180 — that image's) | **UNVERIFIED** — `docs/bringup/v1-radio.md` checks 4-6, 18-19 |
+| Receive-only by construction: no transmit, inject, advertise, connect or station/AP primitive; passive BLE discovery; Wi-Fi in `WIFI_MODE_NULL` (exit 4, STARK-1009) | ✅ `scripts/check_radio_rx.py` over the whole tree, every CI run (`check.sh`) | — | **UNVERIFIED** on the air — `docs/bringup/v1-radio.md` checks 7 and 15 (a monitor-mode adapter and a BLE sniffer see nothing from the device) |
 | Capture to card: `logs/wifi_NNNN.txt` written, read back and matching; refused without a card; internal RAM ≥ 200 000 after the write (`wifi-save`) (STARK-1008, ADR-0033) | — (no card in the emulator's production image) | ✅ `v10-radio-capture`, `v10-radio-nocard` on the emulated flash-FAT card; every line host-tested (`test_wifi_log`, `test_ble_svc`) | **UNVERIFIED** — a real microSD while both radios scan |
 
-The physical rows are the V1 HIL gates for this family (TASKS.md STARK-1007, `docs/bringup/` when
-the board exists). No watchdog is disabled to make a scene pass, and no scan is faked as real.
+The physical rows are the V1 HIL gates for this family: ROADMAP V1 exit 14 and
+`docs/bringup/v1-radio.md` (25 blank checks, STARK-1009). No watchdog is disabled to make a scene pass, and no scan is faked as real.
 
 ---
 

@@ -33,8 +33,8 @@
 #               production image, V0.2 to V0.7 (STARK-0207, 0307, 0405, 0505, 0606, 0708;
 #               V0.3/V0.4 with the RMT loopback, V0.4 with the fake PN532 transport, V0.5
 #               with the fake 24C02, V0.6 with the fake CC1101, V0.7 with the fake lab
-#               transport) on the storage test image, V2 Wi-Fi/BLE (STARK-1007) on the radio
-#               test image; pull requests and manual dispatch.
+#               transport) on the storage test image, V2 Wi-Fi/BLE (STARK-1007, and the exit soak
+#               of STARK-1009) on the radio test image; pull requests and manual dispatch.
 #   esp-emulator-soak — the required check for the soaks (pull requests): succeeds only
 #               when every soak entry did.
 #
@@ -395,6 +395,8 @@ jobs:
           - soak: v07
             image: storage
           - soak: v10
+            image: radio
+          - soak: v10-exit
             image: radio
     steps:
       - name: Checkout
