@@ -109,6 +109,12 @@ check "selftest-flash-readonly" bash -c '
         components/stark_diag/include/selftest_*.h 2>/dev/null
 '
 
+# --- The radios are receive-only by construction (V2 Wi-Fi/BLE exit 4, STARK-1009) ----
+# Every esp_wifi_*/ble_gap_* call is on a receive-only list and inside its transport; no
+# transmit, inject, advertise, connect or station/AP-mode primitive exists in the tree; the BLE
+# discovery is passive and the Wi-Fi radio stays in WIFI_MODE_NULL (ADR-0027 decision 3).
+check "radio-receive-only" python3 scripts/check_radio_rx.py
+
 # --- Font tables reproducible (STARK-0014 AC 4, STARK-0102 AC 2) ----------
 # tools/fontconv.py must regenerate both committed subset BDFs (each a fixed
 # point of the subset step) and both C tables byte-for-byte (commands:
