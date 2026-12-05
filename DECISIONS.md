@@ -3000,3 +3000,63 @@ and reverses none of them.
 * esp-emu gaining a USB OTG model, which would let the real stack run in the emulator.
 * A request for a mouse or another interface.
 * A finding at HIL that 10 ms per report is too fast for a host.
+
+## ADR-0037 — The USB test image: a fake host and the card, two substitutions; the real stack is in every image
+
+**Status:** accepted (2026-12-05), during STARK-1204. ADR-0036 §7 left the USB test image's
+contract to the transport task.
+
+**Context.**
+* **No USB model.** esp-emu 0.44.0 has no USB OTG model, so the HID service and app cannot run
+  against the real stack in the emulator.
+* **The image pattern.** Every family so far has run on a test image of its own, with a
+  substitution contract enforced by name (ADR-0023, ADR-0032, ADR-0033, ADR-0035).
+* **What is new.** The real transport brings a registry component of its own, `esp_tinyusb`.
+  `check_emu_image.py` requires the component set and the resolved sdkconfig to be identical to
+  production's, so a fake that drops the stack would fail the comparison.
+
+**Decision.**
+1. **Two substitutions, by name:**
+   * `stark_usb_transport`, from `test/emu/usb_image/components/`. This is a fake host. It
+     configures the device 300 ms after install, or never, unplugs or suspends after a set number
+     of reports, or fails the install. It is steered by the pokes `emu_usb_scene` and
+     `emu_usb_after`.
+   * `stark_storage_medium`, from the storage image's directory, the same fake card the radio and
+     LF images use.
+
+   The partition table is production's plus the `emufat` row.
+2. **The fake declares the stack and uses none of it.** Its `idf_component.yml` pins
+   `espressif/esp_tinyusb` `==3.0.1`, exactly as the real transport does. The test image therefore
+   builds the same components and resolves the same sdkconfig, and `check_emu_image.py --image usb`
+   compares everything but the two names.
+   * **The cost.** The other three test images build the real transport and its stack too, and
+     each image's `dependencies.lock` gains the component.
+3. **What the fake host proves.**
+   * **Decoding.** It decodes each press report through a US table of its own, written
+     independently of `stark_hid`'s key map, into a stream: printable characters, `\n` for Enter,
+     `\t` for Tab, and 0x01/modifiers/usage for anything else.
+   * **Logging.** At uninstall it logs the stream's FNV-1a hash, the report and keystroke counts,
+     and whether the last report released every key. It never logs the stream itself.
+   * **End to end.** A scene therefore checks the run against the script's expected hash, and that
+     the run ends with the keys up (STARK-1206).
+4. **Memory on this image is the fake's.** Production must still boot with ≥ 200 000 bytes of
+   internal RAM free once the stack is linked (STARK-1205). The armed state's real memory is a
+   silicon measurement (ADR-0036 §7).
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Put the fake in the storage, radio or LF image | Their contracts are closed by name; a family image keeps each allowlist small |
+| A fake without the stack's dependency | The component sets and sdkconfigs would differ from production, and the image check would need an exception for a managed component, which is a wider hole than declaring an unused dependency |
+| Install the real stack in the emulator | esp-emu has no USB OTG peripheral; whether the install fails cleanly there is measured on the production image (STARK-1206), not relied on |
+
+**Consequences.**
+* `test/emu/usb_image` gets a build option (`scripts/build.sh --emu-usb`), two CI jobs
+  (`emu-usb-image`, `esp-emulator-usb`) and the `test/emu/usb/*.toml` scenes.
+* The root `dependencies.lock` and every image's lock gain `espressif/esp_tinyusb` 3.0.1.
+* `sdkconfig.defaults` sets `CONFIG_TINYUSB_HID_COUNT=1` and the stack's log level to 0.
+
+**Revisit trigger:** esp-emu gaining a USB OTG model, or a second USB interface (ADR-0036's
+revisit).
+

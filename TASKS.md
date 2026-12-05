@@ -7599,6 +7599,32 @@ on a report sink. The pacing is one report per period, from an injected clock. I
 
 **Deps.** STARK-1203.
 
+**As built (2026-12-05).**
+* **The seam.** `components/stark_usb_transport` has install, uninstall, installed, host and
+  send. The host state is polled rather than called back, so the fake needs no task or timer.
+* **The real side.** `espressif/esp_tinyusb` `==3.0.1` (Apache-2.0, with TinyUSB, MIT, inside), with
+  our own descriptors:
+  - VID 0x303A, PID 0x4004 (the stack's HID-only PID);
+  - "STARK ONE" for the manufacturer and product, and no serial number;
+  - one boot-keyboard interface, 8-byte reports at a 10 ms interval.
+
+  The host's LED output report is accepted and ignored.
+* **The image.** The fake host and `test/emu/usb_image` follow ADR-0037. Its contract is
+  `stark_usb_transport` and `stark_storage_medium`. The fake declares the same stack pin, so the
+  component sets and sdkconfig match production.
+* **Plan correction, which ADR-0036 §3 forces.** Nothing may install the stack at boot, and the
+  service and app do not exist yet, so this task has no caller for the transport. That changes
+  three ACs:
+  * **AC 1**, production linking the stack with the boot floor kept, moves to STARK-1205. The
+    service is the first caller; until then the linker drops the transport.
+  * **AC 3**, a scene seeing the host mount and unmount, moves to STARK-1206's scenes.
+  * **AC 4**, the real install in the emulator, moves to STARK-1206, which can arm on the
+    production image.
+
+  Here, `v12-usb-boot` shows the USB image boots with no `emu-usb:` line at all.
+* **Measured.** USB image boot: `int_min` 210 072 and `heap` 210 180, against the 200 000 floor.
+  All five builds have 0 warnings, and `check_emu_image` passes for all four images.
+
 ## STARK-1205 — the HID service (L3)
 
 **Goal.** `stark_hid` binds the pure cores to the seam as the stack's one owner. It is an arming
@@ -7616,6 +7642,8 @@ for the state machine over a fake transport.
 **AC.**
 1. Host tests cover every transition, and refuse a run that was not confirmed, a second run on one
    confirmation, and a run when the host is not mounted.
+   * *Moved here from STARK-1204:* the production image links the real stack through this
+     service, and `diag: mem boot` keeps `int` and `int_min` ≥ 200 000.
 2. An abort from each source ends with a release report and the stack uninstalled.
 3. No log line contains script text. A test feeds a script with a marker and greps the captured log.
 
@@ -7649,6 +7677,10 @@ for the state machine over a fake transport.
    * the record saved and read back.
 2. Nothing types before the confirmation, and arming alone sends no report: the fake host counts
    0.
+   * *Moved here from STARK-1204:*
+     * the fake host is seen mounting and unmounting;
+     * arming on the production image in esp-emu is recorded, and a failure shows as an in-app
+       status, never a crash.
 3. No typed text appears on the console. The scenes forbid the seed scripts' markers.
 4. Memory points meet the floor on the USB image, following the rule of the ADR-0035 addendum for
    the medium transient.

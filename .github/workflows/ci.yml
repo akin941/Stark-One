@@ -35,6 +35,11 @@
 #               image's own fakes; check_emu_image.py --image lf proves its three-name contract.
 #   esp-emulator-lf — test/emu/lf/*.toml on that image (STARK-1104…): the LF module claimed,
 #               its bits confirmed and withdrawn, and the internal-RAM floor of that image.
+#   emu-usb-image — builds the emulator USB test image (ADR-0037): the USB transport replaced
+#               by a fake host and the storage medium by the storage image's;
+#               check_emu_image.py --image usb proves its two-name contract.
+#   esp-emulator-usb — test/emu/usb/*.toml on that image (STARK-1204…): it boots and
+#               nothing installs the USB stack; the HID scenes come with STARK-1206.
 #   esp-emulator-soak-run — the soaks (test/emu/soak/), one matrix entry each: V0.1 on the
 #               production image, V0.2 to V0.7 (STARK-0207, 0307, 0405, 0505, 0606, 0708;
 #               V0.3/V0.4 with the RMT loopback, V0.4 with the fake PN532 transport, V0.5
@@ -444,6 +449,69 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: stark-one-emu-lf-logs
+          path: build/emu/
+          if-no-files-found: ignore
+
+  emu-usb-image:
+    name: emu-usb-image
+    needs: firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the production build (for the comparison)
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-firmware
+          path: build
+
+      - name: Build the emulator USB test image (pinned espressif/idf Docker image)
+        run: scripts/build.sh --docker --emu-usb
+
+      - name: Verify the test image's dependencies.lock unchanged
+        run: |
+          if git status --porcelain -- test/emu/usb_image/dependencies.lock | grep -q .; then
+            echo "::error::test/emu/usb_image/dependencies.lock changed during the build."
+            git diff -- test/emu/usb_image/dependencies.lock
+            exit 1
+          fi
+
+      - name: check_emu_image.py --image usb (only the two ADR-0037 substitutions differ)
+        run: python3 scripts/check_emu_image.py --image usb
+
+      - name: Upload the USB test image for the emulator job
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-usb-image
+          path: |
+            build/emu-usb/merged-binary.bin
+            build/emu-usb/stark-one-emu-usb.elf
+          retention-days: 3
+          if-no-files-found: error
+
+  esp-emulator-usb:
+    name: esp-emulator-usb
+    needs: emu-usb-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the USB test image
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-emu-usb-image
+          path: build/emu-usb
+
+      - name: scripts/test_emu.sh --image usb
+        run: scripts/test_emu.sh --image usb
+
+      - name: Upload USB emulator logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-usb-logs
           path: build/emu/
           if-no-files-found: ignore
 

@@ -96,3 +96,8 @@ CONFIG_ESP_WIFI_CACHE_TX_BUFFER_NUM=16
 # CONFIG_ESP_WIFI_AMPDU_TX_ENABLED is not set
 # CONFIG_ESP_WIFI_AMPDU_RX_ENABLED is not set
 CONFIG_ESP_WIFI_MGMT_SBUF_NUM=8
+
+# USB-HID (ADR-0036, STARK-1204): esp_tinyusb with one HID interface and no other class; the
+# stack's own log lines off. Nothing installs it at boot.
+CONFIG_TINYUSB_HID_COUNT=1
+CONFIG_TINYUSB_DEBUG_LEVEL=0

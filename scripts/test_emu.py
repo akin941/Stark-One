@@ -93,15 +93,17 @@ build/emu-radio/ — the same firmware with the Wi-Fi and BLE transports replace
 by fakes and the storage medium by the storage image's own flash-FAT substitute
 (ADR-0032, ADR-0033), whose scenarios live in test/emu/radio/; "lf" is the LF test
 image build/emu-lf/ — the LF module transport, the module EEPROM transport and the medium
-replaced (ADR-0035), whose scenarios live in test/emu/lf/. A scenario run
+replaced (ADR-0035), whose scenarios live in test/emu/lf/; "usb" is the USB test image
+build/emu-usb/ — the USB transport (a fake host) and the medium replaced (ADR-0037), whose
+scenarios live in test/emu/usb/. A scenario run
 against another image fails. Memory figures from a test image are integration
 evidence for that image only, never for production (ADR-0031 §6).
 
 Usage:
-  test_emu.py [--image production|storage|radio|lf] [--emu PATH] [--gdb PATH]
+  test_emu.py [--image production|storage|radio|lf|usb] [--emu PATH] [--gdb PATH]
               [--firmware BIN] [--elf ELF] [--log-dir DIR] [scenario.toml ...]
               (default: test/emu/*.toml, test/emu/storage/*.toml or
-              test/emu/radio/*.toml or test/emu/lf/*.toml)
+              test/emu/radio/*.toml or test/emu/lf/*.toml or test/emu/usb/*.toml)
 
 Exit status: 0 when every scenario passes, 1 otherwise, 2 on a setup error.
 """
@@ -133,6 +135,8 @@ IMAGES = {
               "build/emu-radio/stark-one-emu-radio.elf", "test/emu/radio/*.toml"),
     "lf": ("build/emu-lf/merged-binary.bin",
            "build/emu-lf/stark-one-emu-lf.elf", "test/emu/lf/*.toml"),
+    "usb": ("build/emu-usb/merged-binary.bin",
+            "build/emu-usb/stark-one-emu-usb.elf", "test/emu/usb/*.toml"),
 }
 
 
@@ -169,7 +173,11 @@ RADIO_POKE_VARS = ("emu_wifi_scene", "emu_ble_scene",  # the radio fakes (ADR-00
 LF_POKE_VARS = ("emu_lf_scene",  # the fake LF transport
                 "emu_mod_slot0", "emu_mod_slot1", "emu_mod_fault",  # the fake 24C02's
                 "emu_medium_present", "emu_medium_formatted")  # the medium's
-POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS, "lf": LF_POKE_VARS}
+# The USB test image's fakes (ADR-0037): the host model and the medium.
+USB_POKE_VARS = ("emu_usb_scene", "emu_usb_after",  # the fake host
+                 "emu_medium_present", "emu_medium_formatted")  # the medium's
+POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS, "lf": LF_POKE_VARS,
+             "usb": USB_POKE_VARS}
 
 
 def control_shell(port, command):

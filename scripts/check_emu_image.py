@@ -18,6 +18,10 @@ STARK-0601) and the lab transport (ADR-0023 §2, STARK-0701: the fifth and last)
     (ADR-0035, STARK-1104) from test/emu/lf_image/components/, and the module EEPROM
     transport and the storage medium from the storage image's own directories; its
     partition table is production's plus the `emufat` row and nothing else.
+  usb (build/emu-usb, test/emu/usb_image) — two substitutions: the USB transport
+    (ADR-0037, STARK-1204) from test/emu/usb_image/components/, and the storage medium
+    from the storage image's own directory; its partition table is production's plus
+    the `emufat` row and nothing else.
 
 
 Compares two finished builds:
@@ -34,7 +38,7 @@ Compares two finished builds:
     compared, comments ignored).
 
 Usage:
-  check_emu_image.py [--image storage|radio|lf] [--prod build]
+  check_emu_image.py [--image storage|radio|lf|usb] [--prod build]
                      [--emu build/emu-<image>]
                      [--prod-partitions partitions.csv]
                      [--emu-partitions test/emu/<image>_image/partitions.csv]
@@ -62,7 +66,12 @@ RADIO_EXTRA_PARTITIONS = ("emufat",)  # ADR-0033 §2: the medium's volume, nothi
 LF_SUBSTITUTED = ("stark_lf_transport", "stark_module_transport", "stark_storage_medium")
 LF_MAX_SUBSTITUTIONS = 3
 LF_EXTRA_PARTITIONS = ("emufat",)
-IMAGES = ("storage", "radio", "lf")
+# ADR-0037: the USB test image's own allowlist. The USB transport (a fake host) from its own
+# directory; the storage medium by name from the storage image's directory.
+USB_SUBSTITUTED = ("stark_usb_transport", "stark_storage_medium")
+USB_MAX_SUBSTITUTIONS = 2
+USB_EXTRA_PARTITIONS = ("emufat",)
+IMAGES = ("storage", "radio", "lf", "usb")
 
 
 def contract(image):
@@ -75,6 +84,9 @@ def contract(image):
     elif image == "lf":
         names, cap, adr = LF_SUBSTITUTED, LF_MAX_SUBSTITUTIONS, "ADR-0035"
         extra_names = LF_EXTRA_PARTITIONS
+    elif image == "usb":
+        names, cap, adr = USB_SUBSTITUTED, USB_MAX_SUBSTITUTIONS, "ADR-0037"
+        extra_names = USB_EXTRA_PARTITIONS
     elif image == "storage":
         names, cap, adr = SUBSTITUTED, MAX_SUBSTITUTIONS, "ADR-0023"
         extra_names = None  # any rows after production's (ADR-0018 §3)
@@ -86,6 +98,8 @@ def contract(image):
         dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]  # ADR-0033 §1
     if image == "lf":  # ADR-0035 §3: one source per fake
         dirs["stark_module_transport"] = SUBSTITUTE_DIRS["stark_module_transport"]
+        dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]
+    if image == "usb":  # ADR-0037: the card's fake from its one source
         dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]
     return {"image": image, "names": tuple(names), "max": cap, "adr": adr, "dirs": dirs,
             "extra_partitions": True, "extra_names": extra_names}
