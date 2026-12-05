@@ -775,7 +775,7 @@ removed`, `storage: not fitted`); retries that change nothing are silent. The vo
 mounted at `STARK_STORAGE_ROOT` (`/sd`).
 
 **Files (STARK-0203).** `stark_storage_open/read/write/close/discard/remove/list` work
-in `/sd/stark/{captures,logs,apps,config}` (created at every mount, orphaned `*.tmp`
+in `/sd/stark/{captures,logs,apps,config,scripts}` (created at every mount, orphaned `*.tmp`
 swept: `storage: swept <n> tmp`). Names are 1–32 of `[A-Za-z0-9._-]`, not starting with
 `.`, not ending in `.tmp` — no traversal is expressible. At most 4 handles
 (`STORAGE_FILE_SLOTS`); `WRITE_ATOMIC` writes `<name>.tmp` and on close fsyncs, removes

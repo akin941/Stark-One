@@ -7,7 +7,7 @@
 # WiFi/BLE app (STARK-1007) is walked past, not opened: esp-emu models no BLE controller, so its
 # real radios cannot start here (ADR-0031 §7); the radio test image covers the app (ADR-0032).
 name = "emu-v02-no-card"
-end_ms = 16300
+end_ms = 16420
 heap_min = 200000
 presses = [
     { key = "OK", at_ms = 400, hold_ms = 60 },
@@ -33,28 +33,29 @@ presses = [
     { key = "DOWN", at_ms = 8200, hold_ms = 60 },
     { key = "OK", at_ms = 8500, hold_ms = 60 },
     { key = "BACK", at_ms = 9200, hold_ms = 60 },
-    { key = "DOWN", at_ms = 9350, hold_ms = 60 },   # GPIO (STARK-0702): not opened here, skipped
-    { key = "DOWN", at_ms = 9470, hold_ms = 60 },   # I2C (STARK-0704): not opened here, skipped
-    { key = "DOWN", at_ms = 9590, hold_ms = 60 },   # IR (STARK-0305)
-    { key = "OK", at_ms = 9800, hold_ms = 60 },
-    { key = "BACK", at_ms = 10100, hold_ms = 60 },
-    { key = "DOWN", at_ms = 10400, hold_ms = 60 },  # SPI (STARK-0706): crossed on the way down
-    { key = "DOWN", at_ms = 10700, hold_ms = 60 },  # UART (STARK-0705): not opened here, skipped
-    { key = "DOWN", at_ms = 11000, hold_ms = 60 },  # WiFi/BLE (STARK-1007): skipped, see above
-    { key = "DOWN", at_ms = 11300, hold_ms = 60 },   # Modules: NFC is dimmed, skipped
-    { key = "OK", at_ms = 11600, hold_ms = 60 },
-    { key = "BACK", at_ms = 11900, hold_ms = 60 },
-    { key = "DOWN", at_ms = 12200, hold_ms = 60 },
-    { key = "OK", at_ms = 12500, hold_ms = 60 },
-    { key = "LEFT", at_ms = 12800, hold_ms = 60 },
-    { key = "RIGHT", at_ms = 13100, hold_ms = 60 },
-    { key = "BACK", at_ms = 13400, hold_ms = 60 },
-    { key = "DOWN", at_ms = 13700, hold_ms = 60 },
-    { key = "OK", at_ms = 14000, hold_ms = 60 },
-    { key = "DOWN", at_ms = 14300, hold_ms = 60 },
-    { key = "DOWN", at_ms = 14500, hold_ms = 60 },
-    { key = "OK", at_ms = 14800, hold_ms = 60 },
-    { key = "BACK", at_ms = 15100, hold_ms = 60 },
+    { key = "DOWN", at_ms = 9320, hold_ms = 60 },  # HID Keyboard (STARK-1206): not opened here, skipped
+    { key = "DOWN", at_ms = 9470, hold_ms = 60 },   # GPIO (STARK-0702): not opened here, skipped
+    { key = "DOWN", at_ms = 9590, hold_ms = 60 },   # I2C (STARK-0704): not opened here, skipped
+    { key = "DOWN", at_ms = 9710, hold_ms = 60 },   # IR (STARK-0305)
+    { key = "OK", at_ms = 9920, hold_ms = 60 },
+    { key = "BACK", at_ms = 10220, hold_ms = 60 },
+    { key = "DOWN", at_ms = 10520, hold_ms = 60 },  # SPI (STARK-0706): crossed on the way down
+    { key = "DOWN", at_ms = 10820, hold_ms = 60 },  # UART (STARK-0705): not opened here, skipped
+    { key = "DOWN", at_ms = 11120, hold_ms = 60 },  # WiFi/BLE (STARK-1007): skipped, see above
+    { key = "DOWN", at_ms = 11420, hold_ms = 60 },   # Modules: NFC is dimmed, skipped
+    { key = "OK", at_ms = 11720, hold_ms = 60 },
+    { key = "BACK", at_ms = 12020, hold_ms = 60 },
+    { key = "DOWN", at_ms = 12320, hold_ms = 60 },
+    { key = "OK", at_ms = 12620, hold_ms = 60 },
+    { key = "LEFT", at_ms = 12920, hold_ms = 60 },
+    { key = "RIGHT", at_ms = 13220, hold_ms = 60 },
+    { key = "BACK", at_ms = 13520, hold_ms = 60 },
+    { key = "DOWN", at_ms = 13820, hold_ms = 60 },
+    { key = "OK", at_ms = 14120, hold_ms = 60 },
+    { key = "DOWN", at_ms = 14420, hold_ms = 60 },
+    { key = "DOWN", at_ms = 14620, hold_ms = 60 },
+    { key = "OK", at_ms = 14920, hold_ms = 60 },
+    { key = "BACK", at_ms = 15220, hold_ms = 60 },
 ]
 expect = [
     "storage: no card",

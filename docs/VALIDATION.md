@@ -598,6 +598,23 @@ image, whose LF transport is a fake replaying the same vectors and a modelled bu
 | Exit soak: three passes of the whole path with a hot-plug (STARK-1108) | — | ✅ `soak/v11-soak` (root heap Δ 96 B, `lf-stop` spread 0 B) | **UNVERIFIED** — `docs/bringup/v1-lf.md` checks 20–25 |
 | Carrier, envelope and 1-Wire timing on real pins | — | — (the fake has none) | **UNVERIFIED** — `docs/bringup/v1-lf.md` (25 blank checks; ROADMAP V1 exit 15) |
 
+---
+
+### 3.13 V2 — USB-HID on our own, consenting machines (ADR-0036, ADR-0037)
+
+esp-emu has no USB OTG device. The key map, the parser, the policy, the runner and the session are
+pure and host-tested against an independent Python reference (STARK-1201…1205). The app runs in the
+emulator on the USB test image, whose transport is a fake host that decodes the reports through its
+own US table (ADR-0037).
+
+| Stage | Production image | USB test image (fake host) | Physical HIL (V1) |
+| --- | --- | --- | --- |
+| Boot, internal RAM ≥ 200 000 with the stack, the service and the app linked | ✅ `v0-boot` (`int_min` 207 540), `v12-hid-prod` (205 832 in the app) | ✅ `usb/v12-usb-boot` (that image) | re-measure; the armed state's memory |
+| Nothing installs the stack at boot; arming without an accepted script is refused | ✅ `v12-hid-prod` | ✅ `v12-usb-boot` (no `emu-usb:` line), `v12-hid-refused`, `v12-hid-nocard` | **UNVERIFIED** — no typing at boot or on a plug |
+| A run: confirm, type, keys up, disarm; the host decodes the script's stream hash; the record saved and read back (STARK-1206) | — (no card, no USB model) | ✅ `v12-hid-run` | **UNVERIFIED** — enumeration and typing on our own hosts |
+| Ends: an abort key, an unplug, a suspend (keys released, stack uninstalled) | — | ✅ `v12-hid-abort`, `v12-hid-unplug`, `v12-hid-suspend`; every millisecond in `test_hid_run` and `test_hid_session` | **UNVERIFIED** — abort latency |
+| Every limit refused, at its boundary on the host | — | ✅ `v12-hid-refused`; boundaries in `test_hid_script` | — |
+
 
 
 Not a V0.x prerequisite. When the breadboard exists (ROADMAP "V1 prototype"):

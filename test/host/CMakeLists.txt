@@ -662,7 +662,8 @@ set(HID_SRC_hid_run ${STARK_COMPONENTS}/stark_hid/hid_run.c ${HID_SRC_hid_script
     ${STARK_COMPONENTS}/stark_hid/hid_report.c)
 set(HID_SRC_hid_session ${STARK_COMPONENTS}/stark_hid/hid_session.c
     ${STARK_COMPONENTS}/stark_hid/hid_log.c ${HID_SRC_hid_run})
-foreach(hid_test hid_keymap hid_script hid_run hid_session)
+set(HID_SRC_hid_record ${STARK_COMPONENTS}/stark_hid/hid_record.c ${HID_SRC_hid_session})
+foreach(hid_test hid_keymap hid_script hid_run hid_session hid_record)
     add_executable(run_${hid_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${hid_test}.c
         ${HID_SRC_${hid_test}})
     target_include_directories(run_${hid_test}_tests PRIVATE ${HID_INCLUDES})

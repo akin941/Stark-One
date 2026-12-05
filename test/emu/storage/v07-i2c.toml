@@ -21,6 +21,7 @@ presses = [
     { key = "DOWN", at_ms = 1380, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (7 of 9)
     { key = "DOWN", at_ms = 1520, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (8 of 9)
     { key = "DOWN", at_ms = 1660, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (9 of 9)
+    { key = "DOWN", at_ms = 1780, hold_ms = 60 },  # past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
     { key = "OK", at_ms = 1910, hold_ms = 60 },  # open the app
     { key = "OK", at_ms = 2160, hold_ms = 60 },  # Scan: the five devices (the PN532 is off: emu_nfc_fault)
     { key = "DOWN", at_ms = 2300, hold_ms = 60 },  # 0x23, 0x3c, 0x48, 0x68 (1 of 3)
@@ -93,7 +94,7 @@ pokes = [
 ]
 expect = [
     "lab: pins 38 39 40 41 42",
-    'menu: sel=13 "I2C"',
+    'menu: sel=15 "I2C"',
     "i2capp: home",
     "app: start i2c",
     "lab: i2c scan found 0x23 0x3c 0x48 0x68 0x76",

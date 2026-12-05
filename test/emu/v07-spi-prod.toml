@@ -26,7 +26,7 @@ presses = [
 ]
 expect = [
     "lab: pins 38 39",
-    'menu: sel=17 "SPI"',
+    'menu: sel=19 "SPI"',
     "spiapp: home",
     "app: start spi",
     "spiapp: slot 0 refused: generic module",

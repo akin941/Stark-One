@@ -28,8 +28,10 @@ typedef struct {
     unsigned uninstalls;
     bool busy;
     unsigned busy_ons;
-    size_t sent;      /* attempts */
-    size_t delivered; /* accepted by the host */
+    size_t sent;       /* attempts */
+    size_t delivered;  /* accepted by the host */
+    size_t gone_after; /* the host goes away inside the send after this many (0: never) */
+    hid_host_t gone_to;
     uint8_t last[HID_REPORT_BYTES];
     uint32_t hash; /* the host's decode of delivered presses */
 } fake_port_t;
@@ -83,6 +85,9 @@ static bool f_send(void *ctx, const uint8_t report[HID_REPORT_BYTES])
     fake_port_t *p = ctx;
     p->sent++;
     memcpy(p->last, report, HID_REPORT_BYTES);
+    if (p->gone_after != 0u && p->delivered >= p->gone_after) {
+        p->host = p->gone_to; /* as a real host would: it vanishes during a transfer */
+    }
     if (p->host != HID_HOST_MOUNTED) {
         return false;
     }
@@ -292,6 +297,20 @@ static void test_unplug_and_suspend(void)
     }
 }
 
+static void test_host_gone_inside_a_send(void)
+{
+    static const hid_host_t gone[] = {HID_HOST_NONE, HID_HOST_SUSPENDED};
+    static const hid_end_t why[] = {HID_END_UNPLUG, HID_END_SUSPEND};
+    for (unsigned g = 0u; g < 2u; g++) {
+        to_running("hello");
+        s_fp.gone_after = 7u;
+        s_fp.gone_to = gone[g];
+        run_until_idle(0u, 10000u);
+        TEST_ASSERT_EQUAL_size_t(7u, s_fp.delivered);
+        assert_ended(why[g]);
+    }
+}
+
 static void test_disarm_while_running(void)
 {
     to_running("every command");
@@ -378,6 +397,7 @@ int main(void)
     RUN_TEST(test_install_failure);
     RUN_TEST(test_abort_by_key_at_every_ms);
     RUN_TEST(test_unplug_and_suspend);
+    RUN_TEST(test_host_gone_inside_a_send);
     RUN_TEST(test_disarm_while_running);
     RUN_TEST(test_console_lines_carry_no_text);
     RUN_TEST(test_reverse_keymap);

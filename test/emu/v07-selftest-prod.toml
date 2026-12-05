@@ -35,7 +35,7 @@ presses = [
     { key = "BACK", at_ms = 10800, hold_ms = 60 },  # leave the app
 ]
 expect = [
-    "app: registry n=20 ",
+    "app: registry n=21 ",
     'menu: sel=3 "Self-Test"',
     "selftestapp: home",
     "app: start selftest",

@@ -23,6 +23,7 @@ presses = [
     { key = "DOWN", at_ms = 1380, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (7 of 9)
     { key = "DOWN", at_ms = 1520, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (8 of 9)
     { key = "DOWN", at_ms = 1660, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (9 of 9)
+    { key = "DOWN", at_ms = 1780, hold_ms = 60 },  # past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
     { key = "OK", at_ms = 1910, hold_ms = 60 },  # open the app
     { key = "OK", at_ms = 2160, hold_ms = 60 },  # Scan: 0x23 0x24 0x3c 0x48 0x50 0x68 0x76
     { key = "DOWN", at_ms = 2300, hold_ms = 60 },  # 0x24

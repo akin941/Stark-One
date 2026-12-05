@@ -251,6 +251,14 @@ that milestone before a scenario depends on them.
 | V2 | `test_hid_run.c` (host; `scripts/gen_hid_vectors.py`) | STARK-1203, the runner:
 | V2 | `usb/v12-usb-boot.toml` (USB test image); `scripts/test_check_emu_image.py` `UsbContract` (8 tests) | STARK-1204: the USB image boots with the fake host linked in and nothing installs the stack (no `emu-usb:` line), with internal RAM ≥ 200 000 at boot. The image's two-name contract (ADR-0037): the fake from its own directory, the medium from the storage image's, the stack present in both builds, a third name refused, and the other contracts unchanged |
 | V2 | `test_hid_session.c` (host) | STARK-1205: the HID session over a fake port.
+| V2 | `test_hid_record.c` (host) | STARK-1206: the run record's four lines byte-exact for a finished and an aborted run, a long script name cut at 32, the names `hid_0001` … `hid_9999` and every malformed one, FNV-1a against its published values, and refused arguments |
+| V2 | `usb/v12-hid-run.toml`, `v12-hid-refused.toml`, `v12-hid-abort.toml`, `v12-hid-unplug.toml`, `v12-hid-suspend.toml`, `v12-hid-nocard.toml` (USB test image); `v12-hid-prod.toml` (production) | STARK-1206 through the HID Keyboard app.
+* A whole run: the fake host decodes the 50 reports to the service's stream hash (0xeb8e85c5), with the keys up at the end and the record saved and read back.
+* Every limit and a grammar error refused, and arming and running refused out of order. Arming and disarming with no run types nothing (`reports=0`).
+* Ends by an abort key, an unplug and a suspend, each releasing the keys.
+* No card.
+* Production: the app with the stack linked, the install unreachable without a card.
+* The seed's marker never reaches the console. `mem_min` with `mem_medium_transient` on the USB image. |
 * Every transition, with arming sending no report.
 * Refused: arming without an accepted script, loading while armed, confirming without a host, starting unconfirmed, a confirmation lost with the host, and a second run on one confirmation.
 * Each end (done, a key at every millisecond, an unplug and a suspend at many points, a disarm) leaves the keys released, the LED off and the stack uninstalled.

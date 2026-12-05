@@ -630,7 +630,7 @@ and nothing is covert.
   - the US key map, from the HID Usage Tables;
   - the runner;
   - `hid_policy`, with the fixed limits of ADR-0036 §4.
-* The app: a script list from `scripts/hid/` on the card, a confirmation screen, a running screen
+* The app: a script list from `/stark/scripts/` on the card, a confirmation screen, a running screen
   with abort, and a run record to `logs/` without the typed text.
 
 **Exit criteria:**

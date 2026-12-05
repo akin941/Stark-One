@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *const k_dirs[] = {"captures", "logs", "apps", "config"};
+static const char *const k_dirs[] = {"captures", "logs", "apps", "config", "scripts"};
 
 const char *storage_dir_name(stark_dir_t dir)
 {

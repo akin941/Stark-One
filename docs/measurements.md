@@ -566,6 +566,29 @@ claimed**: every in-app figure below comes from the LF test image's fakes.
   in the soak.
 * A real microSD's mount transient is a V1 measurement.
 
+### V2 USB-HID (STARK-1204 … 1206, ADR-0036, ADR-0037)
+
+**What the stack costs.**
+* **Production with the stack, the service and the app linked:** `diag: mem boot` `int_min`
+  207 540 B, against 209 952 B before (−2 412 B); 205 832 B inside the app (`v12-hid-prod`). The
+  200 000 B floor is kept.
+* **Internal versus PSRAM.** Internal: TinyUSB's state (1 255 B: `_usbd_dev`, `_hidd_itf`, its
+  endpoint buffers), the service's session and lock (266 B), and the app's screens and flags. In
+  PSRAM: the script copies (2 × 4 KB), the step list (3 KB), and the app's script list and list
+  rows.
+* **The thinnest margin.** The storage test image carries five fakes. It first booted at
+  199 412 B, below the floor, until the app's tables moved to PSRAM; it now boots at 201 000 B.
+
+**The USB test image.**
+* `int` is ≥ 209 236 B at every point of every HID scene.
+* `int_min` is 209 164 B at boot, then the flash-FAT medium's mount transient (203 112 B). It never
+  moves again (ADR-0035 addendum, `mem_medium_transient`).
+* These are the fake host's figures. The armed state's real memory (the TinyUSB task's 4 KB stack
+  while armed) is a silicon measurement (ADR-0036 §7).
+
+**The run.** `hello.txt`, 25 keys, runs in 490 ms: 50 reports at the 10 ms period, the last one a
+release. The fake host's stream hash equals the service's (0xeb8e85c5).
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

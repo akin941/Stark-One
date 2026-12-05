@@ -23,7 +23,7 @@ presses = [
 ]
 expect = [
     "storage: mounted emu-flashfat",
-    'menu: sel=14 "IR"',
+    'menu: sel=16 "IR"',
     "ir: rx on",
     "app: start ir",
     "irapp: save refused: nothing captured",

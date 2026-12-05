@@ -80,7 +80,7 @@ presses = [
     { key = "OK", at_ms = 29300, hold_ms = 60 },    # close "Saved"
     { key = "BACK", at_ms = 29600, hold_ms = 60 },  # leave the app
 ]
-expect = [ 'menu: sel=16 "RFID/1-Wire"' ]
+expect = [ 'menu: sel=18 "RFID/1-Wire"' ]
 expect_re = [
     'app: start lf',
     'emu-lf: carrier on',
@@ -109,7 +109,7 @@ expect_re = [
     'emu-lf: close opens=1 closes=1',
     'lf: module lost slot 0',
     'lf: module ready slot 0 1-wire idle',
-    'menu: sel=16 "RFID/1-Wire"',
+    'menu: sel=18 "RFID/1-Wire"',
     'app: start lf',
     'emu-lf: carrier on',
     'emu-lf: carrier off',

@@ -2940,7 +2940,9 @@ and reverses none of them.
      with a line number. Other layouts wait for a revisit.
    * **No compatibility with an existing payload language.** That is deliberate: no third-party
      payload collection runs here unread.
-   * **The user's own scripts only.** Scripts are read from the user's card, `scripts/hid/*.txt`.
+   * **The user's own scripts only.** Scripts are read from the user's card, `/stark/scripts/*.txt`
+     (amended by STARK-1206: the storage model has no subdirectories, so `scripts` is a fifth
+     storage directory beside `captures`, `logs`, `apps` and `config`).
      The firmware bundles none and fetches none over a network (§3: no bundled third-party
      payloads).
    * **The parser, the key map and the runner are pure** (`components/stark_hid`) and host-tested.
@@ -3000,6 +3002,27 @@ and reverses none of them.
 * esp-emu gaining a USB OTG model, which would let the real stack run in the emulator.
 * A request for a mouse or another interface.
 * A finding at HIL that 10 ms per report is too fast for a host.
+
+**Addendum (STARK-1206): where the app sits, and what the emulator cannot reach.**
+* **Its own launcher category.** The app is "HID Keyboard" in a category of its own, "USB". It is
+  registered right after Hello, so the category sorts between Examples and Lab. It has no
+  capability gate, so unlike the LF row it is never dimmed, and every key path through its row
+  shifts. This place shifts the fewest existing ones:
+  * walks that go up from the launcher's bottom never cross it;
+  * five scenes that go down from the top past Hello take one more press;
+  * the later rows' logged numbers move up by two (a header and a row).
+
+  In the Lab category, the same row would have changed about twenty scenes' key schedules.
+* **The production image in esp-emu.** The emulator has no card, so no script can be loaded and
+  arming is refused before the stack is installed (`v12-hid-prod`). The real install, enumeration
+  and typing are V1 HIL checks. What production does show in the emulator is the boot and the
+  app with the stack and the service linked: `int_min` 207 540 at boot and 205 832 in the app,
+  against the 200 000 floor.
+* **No heap allocation in the app.** Its refresh tick is a static FreeRTOS timer, created once,
+  and its buffers are static, with the 4 KB file copy, the script list and its rows in PSRAM. Opening it therefore allocates
+  nothing, and the USB image's `int_min` stays the medium's transient (the limitation in
+  ADR-0035's addendum). An `esp_timer` (36 B of heap) first made `int_min` fall 36 B below the
+  transient on the next card read.
 
 ## ADR-0037 — The USB test image: a fake host and the card, two substitutions; the real stack is in every image
 
