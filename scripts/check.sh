@@ -115,6 +115,13 @@ check "selftest-flash-readonly" bash -c '
 # discovery is passive and the Wi-Fi radio stays in WIFI_MODE_NULL (ADR-0027 decision 3).
 check "radio-receive-only" python3 scripts/check_radio_rx.py
 
+# --- RFID / 1-Wire read-only by construction (V2 RFID/1-Wire exit 4, STARK-1107) --------------
+# No emulation, cloning or tag-write identifier in the family; the transport called only by its
+# owner (stark_lf.c) and its 1-Wire bit writer only by the bus adapter; the carrier only in the
+# transport; stark_onewire's byte writer static and its command table exactly the six read and
+# convert commands (ADR-0034 §4, ADR-0035 §2).
+check "lf-read-only" python3 scripts/check_lf_ro.py
+
 # --- Font tables reproducible (STARK-0014 AC 4, STARK-0102 AC 2) ----------
 # tools/fontconv.py must regenerate both committed subset BDFs (each a fixed
 # point of the subset step) and both C tables byte-for-byte (commands:
