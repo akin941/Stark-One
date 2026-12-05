@@ -7516,6 +7516,24 @@ milestone), `TASKS.md` (this section).
 
 **Deps.** STARK-1201.
 
+**As built (2026-12-05).**
+* **Code.** `hid_script.c` and `hid_policy.c` in `components/stark_hid`. The parser scans bytes,
+  and the reference in `scripts/gen_hid_vectors.py` is an independent regular-expression parser
+  that writes 46 script vectors.
+* **Decisions the plan left open:**
+  * Commands are upper case and start in column 0, and key names are case-insensitive.
+  * `TEXT` keeps the rest of the line, inner and trailing spaces included. A tab in it is a byte
+    error; type a tab with `TAB`.
+  * `ENTER`/`TAB` refuse any argument, even a trailing space.
+  * A `DELAY` is 1–65 535 in decimal with no sign or leading zero. Policy caps it at 10 000.
+  * Line 1 must be the header exactly, and a CR before each LF is ignored.
+  * A file over 65 535 bytes is "too big" for the parser's 16-bit offsets. Policy refuses it as
+    "size" anyway.
+  * The estimate is two report periods per keystroke (press and release) plus the delays.
+  * If the caller's step array overflows, steps are still counted but the script is refused as
+    "lines". That can only happen past 256 lines.
+* **Tests.** `test_hid_script.c` has 9 tests.
+
 ## STARK-1203 — the HID runner (pure, host-tested)
 
 **Goal.** `hid_run` is a step machine that turns a checked step list into press and release reports
