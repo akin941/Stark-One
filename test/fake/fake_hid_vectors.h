@@ -6,6 +6,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct {
@@ -222,3 +223,78 @@ static const fake_hid_report_vec_t k_hid_reports[] = {
     {"CTRL+ALT+DELETE", 0x05, 0x4C, {0x05, 0x00, 0x4C, 0x00, 0x00, 0x00, 0x00, 0x00}},
 };
 #define FAKE_HID_REPORTS (sizeof k_hid_reports / sizeof k_hid_reports[0])
+
+typedef struct {
+    char kind; /* 'T', 'K', 'D' */
+    uint16_t line;
+    uint8_t mods;
+    uint8_t usage;
+    uint16_t ms;
+    const char *text;
+} fake_hid_step_vec_t;
+
+typedef struct {
+    const char *name;
+    const char *script;
+    uint16_t script_len;
+    uint8_t err;     /* hid_parse_err_t */
+    uint16_t err_line;
+    uint32_t lines;
+    uint32_t keys;
+    uint32_t delay_ms;
+    uint32_t max_delay_ms;
+    uint32_t estimate_ms;
+    uint8_t verdict; /* hid_policy_verdict_t */
+    uint8_t n;
+    fake_hid_step_vec_t steps[16];
+} fake_hid_script_vec_t;
+
+static const fake_hid_script_vec_t k_hid_scripts[] = {
+    {"hello", "# stark-hid v1\012TEXT Hello, world!\012ENTER\012", 40, 0, 0, 3, 14, 0, 0, 280, 0, 2, {{'T', 2, 0, 0, 0, "Hello, world!"}, {'K', 3, 0x00, 0x28, 0, NULL}}},
+    {"crlf", "# stark-hid v1\015\012TEXT a b\015\012TAB\015\012", 31, 0, 0, 3, 4, 0, 0, 80, 0, 2, {{'T', 2, 0, 0, 0, "a b"}, {'K', 3, 0x00, 0x2B, 0, NULL}}},
+    {"no final newline", "# stark-hid v1\012TEXT x", 21, 0, 0, 2, 1, 0, 0, 20, 0, 1, {{'T', 2, 0, 0, 0, "x"}}},
+    {"comments and blanks", "# stark-hid v1\012# a comment\012\012   \012\011\012TEXT  two spaces kept \012", 57, 0, 0, 6, 17, 0, 0, 340, 0, 1, {{'T', 6, 0, 0, 0, " two spaces kept "}}},
+    {"every command", "# stark-hid v1\012KEY GUI+R\012DELAY 500\012TEXT notepad\012ENTER\012DELAY 1\012KEY ctrl+shift+Esc\012TAB\012KEY ALT+F4\012KEY GUI\012KEY f12\012KEY a\012", 118, 0, 0, 12, 15, 501, 500, 801, 0, 11, {{'K', 2, 0x08, 0x15, 0, NULL}, {'D', 3, 0, 0, 500, NULL}, {'T', 4, 0, 0, 0, "notepad"}, {'K', 5, 0x00, 0x28, 0, NULL}, {'D', 6, 0, 0, 1, NULL}, {'K', 7, 0x03, 0x29, 0, NULL}, {'K', 8, 0x00, 0x2B, 0, NULL}, {'K', 9, 0x04, 0x3D, 0, NULL}, {'K', 10, 0x08, 0x00, 0, NULL}, {'K', 11, 0x00, 0x45, 0, NULL}, {'K', 12, 0x00, 0x04, 0, NULL}}},
+    {"all printable", "# stark-hid v1\012TEXT  !\"#$%&'()*+,-./0123456789:;<=>\077@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\012", 116, 0, 0, 2, 95, 0, 0, 1900, 0, 1, {{'T', 2, 0, 0, 0, " !\"#$%&'()*+,-./0123456789:;<=>\077@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"}}},
+    {"header only", "# stark-hid v1\012", 15, 0, 0, 1, 0, 0, 0, 0, 0, 0, {{0}}},
+    {"empty", "", 0, 1, 1, 1, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"wrong header", "# stark-hid v2\012TEXT a\012", 22, 1, 1, 1, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"header trailing space", "# stark-hid v1 \012TEXT a\012", 23, 1, 1, 1, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"no header", "TEXT a\012", 7, 1, 1, 1, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"lower-case command", "# stark-hid v1\012text a\012", 22, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"REPEAT", "# stark-hid v1\012TEXT a\012REPEAT 3\012", 31, 2, 3, 3, 1, 0, 0, 20, 6, 1, {{'T', 2, 0, 0, 0, "a"}}},
+    {"LOOP", "# stark-hid v1\012LOOP\012", 20, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"WHILE", "# stark-hid v1\012WHILE 1\012", 23, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"INCLUDE", "# stark-hid v1\012INCLUDE other.txt\012", 33, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"GOTO", "# stark-hid v1\012GOTO 2\012", 22, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"STRING (another language)", "# stark-hid v1\012STRING a\012", 24, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"TEXT without text", "# stark-hid v1\012TEXT\012", 20, 3, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"TEXT with one space", "# stark-hid v1\012TEXT \012", 21, 3, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"TEXTX", "# stark-hid v1\012TEXTX\012", 21, 2, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"tab in TEXT", "# stark-hid v1\012TEXT a\011b\012", 24, 4, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"non-ASCII in TEXT", "# stark-hid v1\012TEXT caf\351\012", 25, 4, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DEL in TEXT", "# stark-hid v1\012TEXT a\177\012", 23, 4, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"control byte in a command", "# stark-hid v1\012ENTER\001\012", 22, 4, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"ENTER with an argument", "# stark-hid v1\012ENTER 2\012", 23, 3, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"ENTER trailing space", "# stark-hid v1\012ENTER \012", 22, 3, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY without a combo", "# stark-hid v1\012KEY\012", 19, 3, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY two keys", "# stark-hid v1\012KEY A+B\012", 23, 5, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY modifier twice", "# stark-hid v1\012KEY CTRL+ctrl+T\012", 31, 5, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY empty name", "# stark-hid v1\012KEY CTRL++T\012", 27, 5, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY unknown name", "# stark-hid v1\012KEY CTRL+F13\012", 28, 5, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY spaces", "# stark-hid v1\012KEY CTRL + T\012", 28, 5, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"KEY punctuation", "# stark-hid v1\012KEY CTRL+/\012", 26, 5, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DELAY without a number", "# stark-hid v1\012DELAY\012", 21, 3, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DELAY 0", "# stark-hid v1\012DELAY 0\012", 23, 6, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DELAY leading zero", "# stark-hid v1\012DELAY 0100\012", 26, 6, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DELAY sign", "# stark-hid v1\012DELAY -5\012", 24, 6, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DELAY 65536", "# stark-hid v1\012DELAY 65536\012", 27, 6, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"DELAY 65535", "# stark-hid v1\012DELAY 65535\012", 27, 0, 0, 2, 0, 65535, 65535, 65535, 4, 1, {{'D', 2, 0, 0, 65535, NULL}}},
+    {"DELAY 10000", "# stark-hid v1\012DELAY 10000\012", 27, 0, 0, 2, 0, 10000, 10000, 10000, 0, 1, {{'D', 2, 0, 0, 10000, NULL}}},
+    {"DELAY 10001", "# stark-hid v1\012DELAY 10001\012", 27, 0, 0, 2, 0, 10001, 10001, 10001, 4, 1, {{'D', 2, 0, 0, 10001, NULL}}},
+    {"long line", "# stark-hid v1\012TEXT xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\012", 272, 7, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"line 255", "# stark-hid v1\012TEXT xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\012", 271, 0, 0, 2, 250, 0, 0, 5000, 0, 1, {{'T', 2, 0, 0, 0, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}},
+    {"long comment", "# stark-hid v1\012#ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\012", 272, 7, 2, 2, 0, 0, 0, 0, 6, 0, {{0}}},
+    {"error line counted", "# stark-hid v1\012TEXT a\012\012TEXT b\012BAD\012TEXT c\012", 41, 2, 5, 5, 2, 0, 0, 40, 6, 2, {{'T', 2, 0, 0, 0, "a"}, {'T', 4, 0, 0, 0, "b"}}},
+};
+#define FAKE_HID_SCRIPTS (sizeof k_hid_scripts / sizeof k_hid_scripts[0])
