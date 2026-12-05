@@ -247,6 +247,14 @@ that milestone before a scenario depends on them.
 | V2 | `soak/v11-soak.toml` (LF image) | The V2 RFID/1-Wire exit soak (STARK-1108): three passes of open, EM4100 read, HID read, 1-Wire scan, save (`lf_0001` … `lf_0003`, read back matching) and leave, with a module hot-plug between passes 2 and 3; `drops=0`, root heap Δ ≤ 1 kB, `lf-stop` spread ≤ 512 B, `mem_min` with `mem_medium_transient`, no ID on the console |
 | V2 | `scripts/check_hid_policy.py` (`check.sh` `hid-policy`; `test_check_hid_policy.py`, 17 tests) | STARK-1207: USB-HID exit 4 as a gate, failing when:
 | V2 | `soak/v12-soak.toml` (USB test image, CI soak matrix `v12`) | STARK-1208: three passes, each of open, a whole hello.txt run (stream hash checked) and its record saved (`hid_0001`…`hid_0003`), long.txt ended by the abort key (passes 1–2) or an unplug (pass 3), and leave. The root heap within 1 kB (measured Δ 96 B), `int` ≥ 200 000 at all 28 `diag: mem` points with `int_min` the medium's transient, `hid-stop` spread 0 B, every run `last=up`, no script text on the console |
+| V2 | `test_power_idle.c` (host) | STARK-1301: the backlight's idle policy:
+* ACTIVE → DIM → OFF to the millisecond;
+* a key from each state, consumed only from OFF;
+* counted holds from each state, with the last release restarting the idle time;
+* "Off" never dims;
+* a timeout change in each state;
+* the dim level never brighter than the brightness setting;
+* the clock's wrap. |
 * the USB stack is called or included outside `stark_usb_transport`, or that transport outside `stark_hid.c`;
 * `stark_hid_arm()` is called outside `apps/app_hid`, or anything in `main/` touches the service;
 * the descriptors declare a second interface or class (mass storage, CDC, mouse, vendor, ...), a VID other than 0x303A, or a serial number;

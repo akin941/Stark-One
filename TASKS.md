@@ -7886,6 +7886,11 @@ clock:
 
 **Deps.** STARK-1300.
 
+**As built (2026-12-05).** `components/stark_power/power_idle.c` (L2, pure) as planned. A key
+resets the idle time from every state. The idle time is unsigned arithmetic, so it holds across
+the clock's wrap. An extra release is harmless. `test_power_idle.c` has 8 tests, and host tests
+pass 114/114. No firmware caller yet.
+
 ## STARK-1302 — the power service, the setting and the key filter
 
 **Goal.** `stark_power.c` (L3) binds the policy to the backlight and the clock:
