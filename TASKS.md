@@ -7830,6 +7830,148 @@ for the state machine over a fake transport.
 
 ---
 
+# Power management, part 1 (V2) — ADR-0038
+
+**Scope source:** [ROADMAP.md](ROADMAP.md) "V2 — power management, part 1" and
+[ADR-0038](DECISIONS.md).
+* **This part:** an idle policy for the backlight, with one setting, a UI key filter so a dark
+  screen never acts on a key, and a hold while visible work runs.
+* **Evaluated:** automatic light sleep, on emulator evidence.
+* **Deferred:** the battery, to the V1 parts.
+
+## STARK-1300 — open the power-management milestone (ADR-0038)
+
+**Goal.** Decide this part's scope and design before any code: the ADR, the ROADMAP milestone and
+this task breakdown. No code.
+
+**Files.** `DECISIONS.md` (ADR-0038), `ROADMAP.md`, `TASKS.md`.
+
+**AC.**
+1. ADR-0038 names:
+   * the idle states and levels;
+   * the one setting and its default, chosen against the scenes' longest key gap;
+   * the waking-key rule;
+   * the hold;
+   * the light-sleep evaluation and its two outcomes;
+   * the battery deferral.
+2. ROADMAP carries the milestone with exit criteria and guardrails.
+3. TASKS lists STARK-1301 … 1305.
+
+**As built (2026-12-05).** As planned. No code.
+
+## STARK-1301 — the idle policy (pure, host-tested)
+
+**Goal.** `components/stark_power` with `power_idle.c` (L2, pure), a state machine over an injected
+clock:
+* `power_idle_key(now)` returns whether the key is consumed (true only from OFF);
+* `power_idle_tick(now)`;
+* `power_idle_hold()` / `power_idle_release()`;
+* `power_idle_set_timeout(minutes)`;
+* `power_idle_level(brightness)`, the backlight percentage now.
+
+**Files.** `components/stark_power/{CMakeLists.txt,power_idle.c,include/power_idle.h}`,
+`test/host/test_power_idle.c`, `scripts/check_layers.py`.
+
+**AC.**
+1. Host tests cover:
+   * ACTIVE → DIM at half the timeout → OFF at the timeout, each to the millisecond;
+   * a key from each state (consumed only from OFF);
+   * a hold from each state (it wakes, and nothing dims while held);
+   * a release restarting the idle time;
+   * the setting "Off" (never dims);
+   * a timeout change in each state;
+   * the clock's wrap.
+2. DIM is 20 %, or the brightness setting if that is lower.
+3. Pure, with host tests and clang-tidy clean.
+
+**Deps.** STARK-1300.
+
+## STARK-1302 — the power service, the setting and the key filter
+
+**Goal.** `stark_power.c` (L3) binds the policy to the backlight and the clock:
+* a 1 s tick;
+* the `power:` log lines;
+* `stark_power_key()`, which the UI's new key filter calls before dispatch (`stark_ui_set_key_filter`,
+  installed by the composition root);
+* `stark_settings` gains `STARK_SET_SCREEN_OFF` (0 Off, 1, 2 (default), 5, 10 min), shown in the
+  Settings app and applied by `settings_apply.c`.
+
+**Files.**
+* `components/stark_power/**`;
+* `components/stark_ui/{ui_stack.c,include/stark_ui.h}`;
+* `components/stark_settings/**`;
+* `main/{stark_main.c,settings_apply.c}`;
+* `apps/app_settings/**`;
+* the scenes whose `settings: loaded` line or Settings rows change;
+* `test/emu/v13-power-*.toml`.
+
+**AC.**
+1. Production scenes show:
+   * the screen dimming at 60 s and turning off at 120 s;
+   * a key from OFF consumed (the launcher does not move) and a key from DIM delivered;
+   * "Screen off" set to 1 min, persisted across a reboot;
+   * Off never dimming.
+2. Every earlier scene and soak passes with the default.
+3. `diag: mem boot` ≥ 200 000.
+
+**Deps.** STARK-1301.
+
+## STARK-1303 — visible work holds the screen on
+
+**Goal.** While an app's worker runs, the power service holds the policy, and it releases the hold
+when the worker returns. The composition root wires the two, either through an event from the app
+manager or by polling its worker state.
+
+**Files.** `components/stark_app/**` (a worker-state event or query), `main/**`, the scenes.
+
+**AC.**
+1. Scenes show a worker longer than the dim time with the screen staying ACTIVE: a HID run on the
+   USB image, and a storage write test.
+2. The hold is released when the worker ends, and the idle time restarts.
+3. An app stopped mid-job releases its hold.
+
+**Deps.** STARK-1302.
+
+## STARK-1304 — automatic light sleep, evaluated
+
+**Goal.** Enable `CONFIG_PM_ENABLE`, DFS (80–240 MHz) and FreeRTOS tickless idle with automatic light
+sleep. Give every timing-sensitive owner a PM lock while it works:
+* input sampling;
+* RMT (IR, LF);
+* LEDC (the buzzer, the backlight, the carrier);
+* the radios;
+* USB while armed;
+* SPI during a transfer.
+
+Then run every emulator scene and soak.
+
+**AC.**
+1. Exactly one outcome:
+   * **Enabled:** every scene and soak passes, the floor holds, and the scenes' timing gates
+     (key repeat, IR, LF, Sub-GHz) are unchanged.
+   * **Left off:** an ADR-0038 addendum records which gate broke and how, and the PM configuration
+     is not committed.
+2. Either way, measurements record the result.
+
+**Deps.** STARK-1303.
+
+## STARK-1305 — power part 1 exit: soak, measurements, V1 power checklist
+
+**Goal.**
+* **The soak.** A soak of idle, dim, off and wake cycles with holds in between.
+* **The measurements.**
+* **The checklist.** `docs/bringup/v1-power.md` with blank checks:
+  * backlight current at 100 %, 20 % and 0;
+  * idle and sleep current;
+  * wake latency from OFF;
+  * no key acting on a dark screen;
+  * the hold during a HID run, a scan and a save on hardware.
+* **ROADMAP.** V1 exit 17 and the milestone's status.
+
+**Deps.** STARK-1304.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and
