@@ -614,6 +614,7 @@ own US table (ADR-0037).
 | A run: confirm, type, keys up, disarm; the host decodes the script's stream hash; the record saved and read back (STARK-1206) | — (no card, no USB model) | ✅ `v12-hid-run` | **UNVERIFIED** — enumeration and typing on our own hosts |
 | Ends: an abort key, an unplug, a suspend (keys released, stack uninstalled) | — | ✅ `v12-hid-abort`, `v12-hid-unplug`, `v12-hid-suspend`; every millisecond in `test_hid_run` and `test_hid_session` | **UNVERIFIED** — abort latency |
 | Every limit refused, at its boundary on the host | — | ✅ `v12-hid-refused`; boundaries in `test_hid_script` | — |
+| The policy by construction: one stack owner, armed only by the app, one boot keyboard, the ADR's limits, five commands (exit 4, STARK-1207) | ✅ `scripts/check_hid_policy.py` over the whole tree, every CI run (`check.sh`) | — | **UNVERIFIED** on a real bus: a USB analyser or the host's device list shows one keyboard, Espressif's VID |
 
 
 

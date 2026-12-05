@@ -7780,6 +7780,24 @@ for the state machine over a fake transport.
 
 **Deps.** STARK-1206.
 
+**As built (2026-12-05).**
+* **The check.** `scripts/check_hid_policy.py` runs in `check.sh` as `hid-policy`, with 17 unit tests
+  in `scripts/test_check_hid_policy.py`. Comments and string literals are removed before any rule
+  is matched.
+* **The rules:**
+  * the stack's identifiers and headers (`tud_*`, `tusb_*`, `tinyusb_*`, `tusb.h`, `tinyusb.h`,
+    `class/...`) appear only in `stark_usb_transport`;
+  * its API is called only from `stark_hid.c`;
+  * `stark_hid_arm()` is called only from `apps/app_hid`;
+  * `main/` calls no `stark_hid_*` function at all;
+  * the transport declares exactly one HID interface, with the keyboard protocol and report
+    descriptor, and no other class or HID report type;
+  * `idVendor` is `STARK_USB_VID`, which is 0x303A, and `iSerialNumber` is 0;
+  * `sdkconfig.defaults` sets `CONFIG_TINYUSB_HID_COUNT=1` and enables no other class;
+  * `hid_policy.h` holds exactly the ADR-0036 §4 values;
+  * the parser's command words are exactly TEXT, KEY, DELAY, ENTER and TAB.
+* The first run over the real tree found nothing.
+
 ## STARK-1208 — V2 USB-HID exit: soak, measurements, V1 HID checklist
 
 **Goal.** The STARK-1009/1108 pattern:
