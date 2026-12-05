@@ -595,7 +595,8 @@ image, whose LF transport is a fake replaying the same vectors and a modelled bu
 | Read EM4100 and HID, an empty field; 1-Wire scan and temperatures; the save read back; the module pulled mid-read (STARK-1105/1106) | — | ✅ `lf/v11-lf-read`, `v11-lf-onewire`, `v11-lf-save`, `v11-lf-pulled`; every line of the file host-tested (`test_lf_log`), the sessions too (`test_lf_session`) | **UNVERIFIED** — real tags, a real bus, a real card |
 | Internal RAM ≥ 200 000 at every point of the app | — | ✅ `int` at every point; `int_min` at boot (the flash-FAT medium's mount transient after it, ADR-0035 addendum) | re-measure with a real card |
 | Read-only by construction: no emulate, clone or tag-write function; one transport owner; one bus writer; six 1-Wire commands (exit 4, STARK-1107) | ✅ `scripts/check_lf_ro.py` over the whole tree, every CI run (`check.sh`) | — | **UNVERIFIED** on the air — STARK-1108's checklist (nothing modulates the field, nothing is written to a device) |
-| Carrier, envelope and 1-Wire timing on real pins | — | — (the fake has none) | **UNVERIFIED** — STARK-1108's checklist |
+| Exit soak: three passes of the whole path with a hot-plug (STARK-1108) | — | ✅ `soak/v11-soak` (root heap Δ 96 B, `lf-stop` spread 0 B) | **UNVERIFIED** — `docs/bringup/v1-lf.md` checks 20–25 |
+| Carrier, envelope and 1-Wire timing on real pins | — | — (the fake has none) | **UNVERIFIED** — `docs/bringup/v1-lf.md` (25 blank checks; ROADMAP V1 exit 15) |
 
 
 

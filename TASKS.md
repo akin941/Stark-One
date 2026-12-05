@@ -7401,6 +7401,16 @@ The check runs in `check.sh` with unit tests.
 
 **Deps.** STARK-1106, 1107.
 
+**As built (2026-12-05).**
+* **The soak.** `test/emu/soak/v11-soak.toml` (LF image, CI soak matrix `v11`), three passes
+  with a hot-plug, passes. It is short rather than long: every pass already runs every stage, and
+  the gates are the earlier soaks'. One finding while building it: when a launcher row dims, the
+  selection moves to the next enabled row (SPI), so the third pass steps back up one row.
+* **The checklist.** `docs/bringup/v1-lf.md` has 25 blank checks; ROADMAP V1 exit 15 points at
+  it.
+* **The record.** Measurements carry "V2 RFID/1-Wire exit criteria", and ROADMAP and README
+  carry the status. No firmware change.
+
 ---
 
 ## Task hygiene rules for the implementing agent
