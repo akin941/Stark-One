@@ -7677,7 +7677,7 @@ for the state machine over a fake transport.
 ## STARK-1206 — the HID app: scripts, confirm, run, record
 
 **Goal.** `apps/app_hid`, with no capability gate (ADR-0036 §3):
-* **The list.** Scripts from `scripts/hid/` on the card.
+* **The list.** Scripts from `/stark/scripts/` on the card.
 * **The detail.** Lines, keystrokes, estimate, layout, or the refusal reason.
 * **Arm.** Shows the host state.
 * **The confirmation.** It names the script and states "Only on a computer you own".
@@ -7713,6 +7713,51 @@ for the state machine over a fake transport.
    the medium transient.
 
 **Deps.** STARK-1205.
+
+**As built (2026-12-05).**
+* **The app.** `apps/app_hid` ("HID Keyboard"). Its rows are Script, Details, Arm, Run and Save
+  record, and its jobs run one at a time on the worker (`hid_work.c`). A full-screen "Typing"
+  view shows the line and keys while it types; any key press aborts, and so does the app
+  stopping. The confirmation is `stark_ui_dialog_confirm`.
+* **The scripts directory.** It is a fifth storage directory, `/stark/scripts` (`STARK_DIR_SCRIPTS`).
+  The storage model has no subdirectories, so ADR-0036's `scripts/hid/` became `/stark/scripts/`.
+* **The record.** The pure `hid_record.c` writes `logs/hid_NNNN.txt` (`docs/hid-format.md`).
+  `test_hid_record.c` has 5 tests.
+* **The launcher.** The app has a category of its own, "USB", registered after Hello (ADR-0036
+  addendum). The later rows' logged numbers move up by two, and five scenes that walk down past
+  Hello take one more press. The registry line now lists 21 apps.
+* **The seed.** The USB image's seed holds eight scripts of our own: `hello`, `long`, and one per
+  refusal (`big`, `delay`, `dur`, `keys`, `lines`, `loop`). Their marker `ZQX` is forbidden on
+  the console in every scene.
+* **Findings.**
+  * A suspend that happens inside a send was reported as an unplug. The session now asks the host
+    when a send fails with no reason pending, and `test_hid_session` has a test for it.
+  * An `esp_timer` in the app (36 B of heap) made the USB image's `int_min` move after the
+    medium's mount. The tick is now a static FreeRTOS timer.
+  * Every image now links the stack, the service and the app. The storage test image, the
+    fullest, booted at 199 412 B, below the floor. Its tables went to PSRAM: the script list, the
+    list's rows and labels, and the 4 KB file copy. The duplicated name table was removed. That
+    image now boots at 201 000 B, the thinnest margin of the five. What stays internal:
+    * TinyUSB's state, 1 255 B (its endpoint buffers must be DMA-capable);
+    * the service, 266 B;
+    * the app's screens and flags.
+  * Eleven scenes walk the launcher past the new row, and each needed one more press:
+    * five that walk down past Hello;
+    * `v01-hello`;
+    * `v02-no-card`, which walks the whole menu; one press short, it opened WiFi/BLE, whose
+      controller then starved the idle task;
+    * `v07-i2c-bus`;
+    * walks in `v01-soak`, `v03-soak` and `v07-soak`.
+
+    All eleven were found by running every image's full scene set and every soak.
+* **Measured.** The production boot is `int_min` 207 540, against 209 952 before the app (−2 412 B,
+  the floor kept), and 205 832 in the app. The storage image boots at 201 000. On the USB image,
+  `int` is ≥ 209 236 at every point, and `int_min` stays the medium's transient (203 112).
+* **The ACs moved here from STARK-1204/1205.**
+  * Production links the stack and keeps the floor, as measured above.
+  * The fake host mounts and unmounts in every USB scene.
+  * The real install cannot be reached in esp-emu, because production there has no card and so
+    no script to arm with (`v12-hid-prod`). It is a V1 HIL check.
 
 ## STARK-1207 — the HID policy gate (`check_hid_policy.py`)
 

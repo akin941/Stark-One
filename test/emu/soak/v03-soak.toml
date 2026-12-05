@@ -11,7 +11,7 @@
 # esp-emulator-soak job runs it. Baseband only — no optical claim.
 name = "emu-v03-soak"
 image = "storage"
-end_ms = 62800
+end_ms = 62920
 wall_limit_s = 1500
 heap_min = 200000
 heap_delta_max = 1024
@@ -69,26 +69,27 @@ presses = [
     { key = "UP", at_ms = 21000, hold_ms = 60 },
     { key = "UP", at_ms = 21150, hold_ms = 60 },
     { key = "UP", at_ms = 21300, hold_ms = 60 },
-    { key = "UP", at_ms = 21450, hold_ms = 60 },  # App Test (I2C, STARK-0704: crossed too)
-    { key = "OK", at_ms = 21600, hold_ms = 60 },
-    { key = "UP", at_ms = 21900, hold_ms = 60 },  # wraps to IR self-test
-    { key = "OK", at_ms = 22100, hold_ms = 60 },
-    { key = "OK", at_ms = 22400, hold_ms = 60 },  # confirm: 7 frames
-    { key = "BACK", at_ms = 36300, hold_ms = 60 },  # leave App Test
-    { key = "UP", at_ms = 36700, hold_ms = 60 },
-    { key = "UP", at_ms = 36850, hold_ms = 60 },
-    { key = "UP", at_ms = 37000, hold_ms = 60 },  # Self-Test (STARK-0707): crossed on the way up
-    { key = "UP", at_ms = 37150, hold_ms = 60 },  # wraps to Storage
-    { key = "OK", at_ms = 37300, hold_ms = 60 },
-    { key = "DOWN", at_ms = 37600, hold_ms = 60 },
-    { key = "DOWN", at_ms = 37800, hold_ms = 60 },
-    { key = "OK", at_ms = 38100, hold_ms = 60 },  # write test
-    { key = "BACK", at_ms = 41300, hold_ms = 60 },
-    { key = "UP", at_ms = 41600, hold_ms = 60 },  # Settings
-    { key = "OK", at_ms = 41900, hold_ms = 60 },
-    { key = "LEFT", at_ms = 42200, hold_ms = 60 },  # brightness down
-    { key = "RIGHT", at_ms = 42600, hold_ms = 60 },  # and back
-    { key = "BACK", at_ms = 43100, hold_ms = 60 },
+    { key = "UP", at_ms = 21450, hold_ms = 60 },  # Input Test (I2C, STARK-0704: crossed too)
+    { key = "UP", at_ms = 21570, hold_ms = 60 },  # App Test, past HID Keyboard (STARK-1206)
+    { key = "OK", at_ms = 21720, hold_ms = 60 },
+    { key = "UP", at_ms = 22020, hold_ms = 60 },  # wraps to IR self-test
+    { key = "OK", at_ms = 22220, hold_ms = 60 },
+    { key = "OK", at_ms = 22520, hold_ms = 60 },  # confirm: 7 frames
+    { key = "BACK", at_ms = 36420, hold_ms = 60 },  # leave App Test
+    { key = "UP", at_ms = 36820, hold_ms = 60 },
+    { key = "UP", at_ms = 36970, hold_ms = 60 },
+    { key = "UP", at_ms = 37120, hold_ms = 60 },  # Self-Test (STARK-0707): crossed on the way up
+    { key = "UP", at_ms = 37270, hold_ms = 60 },  # wraps to Storage
+    { key = "OK", at_ms = 37420, hold_ms = 60 },
+    { key = "DOWN", at_ms = 37720, hold_ms = 60 },
+    { key = "DOWN", at_ms = 37920, hold_ms = 60 },
+    { key = "OK", at_ms = 38220, hold_ms = 60 },  # write test
+    { key = "BACK", at_ms = 41420, hold_ms = 60 },
+    { key = "UP", at_ms = 41720, hold_ms = 60 },  # Settings
+    { key = "OK", at_ms = 42020, hold_ms = 60 },
+    { key = "LEFT", at_ms = 42320, hold_ms = 60 },  # brightness down
+    { key = "RIGHT", at_ms = 42720, hold_ms = 60 },  # and back
+    { key = "BACK", at_ms = 43220, hold_ms = 60 },
 ]
 expect = [
     "storage: mounted emu-flashfat",

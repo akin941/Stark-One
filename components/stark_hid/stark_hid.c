@@ -172,7 +172,7 @@ void stark_hid_progress(uint16_t *line, uint32_t *keys)
     *keys = s_keys;
 }
 
-stark_err_t stark_hid_run(volatile bool *abort, hid_outcome_t *out)
+stark_err_t stark_hid_run(stark_hid_abort_fn should_abort, void *ctx, hid_outcome_t *out)
 {
     lock();
     stark_err_t err = hid_session_start(&s_session, now_ms());
@@ -186,7 +186,7 @@ stark_err_t stark_hid_run(volatile bool *abort, hid_outcome_t *out)
     bool aborted = false;
     while (s_session.state == HID_SES_RUNNING) {
         uint32_t t = now_ms();
-        if (!aborted && abort != NULL && *abort) {
+        if (!aborted && should_abort != NULL && should_abort(ctx)) {
             aborted = true;
             hid_session_abort(&s_session, t);
         }

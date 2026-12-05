@@ -82,6 +82,7 @@ presses = [
     { key = "DOWN", at_ms = 12200, hold_ms = 60 },   # toward GPIO (4 of 6)
     { key = "DOWN", at_ms = 12400, hold_ms = 60 },   # toward GPIO (5 of 6)
     { key = "DOWN", at_ms = 12600, hold_ms = 60 },   # toward GPIO (6 of 6)
+    { key = "DOWN", at_ms = 12720, hold_ms = 60 },  # past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
     { key = "OK", at_ms = 13000, hold_ms = 60 },   # open GPIO
     { key = "OK", at_ms = 13400, hold_ms = 60 },   # open pin 38
     { key = "RIGHT", at_ms = 13800, hold_ms = 60 },   # Mode: Input
@@ -221,6 +222,7 @@ presses = [
     { key = "UP", at_ms = 62850, hold_ms = 60 },   # back up to Self-Test (8 of 10)
     { key = "UP", at_ms = 63000, hold_ms = 60 },   # back up to Self-Test (9 of 10)
     { key = "UP", at_ms = 63150, hold_ms = 60 },   # back up to Self-Test (10 of 10)
+    { key = "UP", at_ms = 63270, hold_ms = 60 },  # back up to Self-Test, past HID Keyboard (STARK-1206)
     { key = "OK", at_ms = 63450, hold_ms = 60 },   # open Self-Test
     { key = "OK", at_ms = 64050, hold_ms = 60 },   # Run all: the six automated checks (storage too: there is a card), then the walk
     { key = "UP", at_ms = 68250, hold_ms = 60 },   # Buttons: UP
@@ -242,6 +244,7 @@ presses = [
     { key = "DOWN", at_ms = 73650, hold_ms = 60 },   # toward GPIO (4 of 6)
     { key = "DOWN", at_ms = 73850, hold_ms = 60 },   # toward GPIO (5 of 6)
     { key = "DOWN", at_ms = 74050, hold_ms = 60 },   # toward GPIO (6 of 6)
+    { key = "DOWN", at_ms = 74170, hold_ms = 60 },  # past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
     { key = "OK", at_ms = 74450, hold_ms = 60 },   # open GPIO
     { key = "OK", at_ms = 74850, hold_ms = 60 },   # open pin 38
     { key = "RIGHT", at_ms = 75250, hold_ms = 60 },   # Mode: Input
@@ -382,7 +385,7 @@ expect = [
     "selftest: summary 7 pass  3 attested  0 fail  0 skip",
     "selftest: export report_0001.txt ",
     "app: stop selftest",
-    'menu: sel=12 "GPIO"',
+    'menu: sel=14 "GPIO"',
     "app: start gpio",
     "gpioapp: open pin 38 LAB_UART_TX",
     'dialog: open "Drive pin 38?"',
@@ -408,7 +411,7 @@ expect = [
     'dialog: open "Pin withdrawn"',
     "lab: released all",
     "app: stop gpio",
-    'menu: sel=13 "I2C"',
+    'menu: sel=15 "I2C"',
     "app: start i2c",
     "lab: i2c scan found 0x23 0x3c 0x48 0x50 0x68 0x76",
     'dialog: open "Write 0x68?"',
@@ -417,7 +420,7 @@ expect = [
     "lab: i2c write refused: module eeprom",
     'dialog: open "Refused"',
     "app: stop i2c",
-    'menu: sel=17 "SPI"',
+    'menu: sel=19 "SPI"',
     "app: start spi",
     'dialog: open "Send SPI?"',
     "lab: spi slot 0 1 MHz mode 0 tx 9f 00 00 00 rx 00 ef 40 18",
@@ -425,7 +428,7 @@ expect = [
     "spiapp: slot 0 refused: owned by Sub-GHz",
     'dialog: open "No probe"',
     "app: stop spi",
-    'menu: sel=19 "UART"',
+    'menu: sel=21 "UART"',
     "app: start uart",
     'dialog: open "Drive LAB_UART_TX?"',
     "lab: uart loop 64/64 ok",
@@ -439,7 +442,7 @@ expect = [
     "selftest: summary 7 pass  3 attested  0 fail  0 skip",
     "selftest: export report_0002.txt ",
     "app: stop selftest",
-    'menu: sel=12 "GPIO"',
+    'menu: sel=14 "GPIO"',
     "app: start gpio",
     "gpioapp: open pin 38 LAB_UART_TX",
     'dialog: open "Drive pin 38?"',
@@ -465,7 +468,7 @@ expect = [
     'dialog: open "Pin withdrawn"',
     "lab: released all",
     "app: stop gpio",
-    'menu: sel=13 "I2C"',
+    'menu: sel=15 "I2C"',
     "app: start i2c",
     "lab: i2c scan found 0x23 0x3c 0x48 0x50 0x68 0x76",
     'dialog: open "Write 0x68?"',
@@ -474,7 +477,7 @@ expect = [
     "lab: i2c write refused: module eeprom",
     'dialog: open "Refused"',
     "app: stop i2c",
-    'menu: sel=17 "SPI"',
+    'menu: sel=19 "SPI"',
     "app: start spi",
     'dialog: open "Send SPI?"',
     "lab: spi slot 0 1 MHz mode 0 tx 9f 00 00 00 rx 00 ef 40 18",
@@ -482,7 +485,7 @@ expect = [
     "spiapp: slot 0 refused: owned by Sub-GHz",
     'dialog: open "No probe"',
     "app: stop spi",
-    'menu: sel=19 "UART"',
+    'menu: sel=21 "UART"',
     "app: start uart",
     'dialog: open "Drive LAB_UART_TX?"',
     "lab: uart loop 64/64 ok",

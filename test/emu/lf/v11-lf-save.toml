@@ -42,7 +42,7 @@ presses = [
     { key = "BACK", at_ms = 12300, hold_ms = 60 }, # leave the app
 ]
 expect = [
-    'menu: sel=16 "RFID/1-Wire"',
+    'menu: sel=18 "RFID/1-Wire"',
     "lf: read em4100 rf/64 frames=",
     "lf: 1-wire n=2 thermometers=1 failed=0 (OK)",
     'menu: sel=4 "Save to card"',

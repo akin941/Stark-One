@@ -128,7 +128,13 @@ static void stop(hid_session_t *s, uint32_t now_ms)
 {
     hid_end_t end = HID_END_DONE;
     if (s->run.state != HID_RUN_DONE) {
-        end = (s->pending != HID_END_NONE) ? s->pending : HID_END_UNPLUG;
+        end = s->pending;
+        if (end == HID_END_NONE) {
+            /* The send failed before a tick saw the host change: ask it now, so a suspend is
+             * not reported as an unplug. */
+            end = (s->port.host(s->port.ctx) == HID_HOST_SUSPENDED) ? HID_END_SUSPEND
+                                                                    : HID_END_UNPLUG;
+        }
     }
     s->outcome.end = end;
     s->outcome.keys = s->run.keys;

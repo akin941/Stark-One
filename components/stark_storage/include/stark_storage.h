@@ -65,8 +65,9 @@ const char *stark_storage_state_str(stark_storage_state_t state);
 
 /* ---- paths and files (STARK-0203) --------------------------------------
  *
- * Files live in four directories, created at every mount:
- * STARK_STORAGE_ROOT "/stark/{captures,logs,apps,config}". A name is 1-32
+ * Files live in five directories, created at every mount:
+ * STARK_STORAGE_ROOT "/stark/{captures,logs,apps,config,scripts}" (scripts: the user's own
+ * USB-HID scripts, ADR-0036 §5). A name is 1-32
  * characters of [A-Za-z0-9._-], not starting with '.' and not ending in
  * ".tmp" (reserved): anything else is STARK_ERR_INVALID_ARG, so no path can
  * leave those directories.
@@ -84,6 +85,7 @@ typedef enum {
     STARK_DIR_LOGS,
     STARK_DIR_APPS,
     STARK_DIR_CONFIG,
+    STARK_DIR_SCRIPTS, /* STARK-1206: the user's own `stark-hid v1` scripts */
 } stark_dir_t;
 
 typedef enum {

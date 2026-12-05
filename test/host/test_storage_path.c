@@ -51,6 +51,11 @@ static void test_paths(void)
     TEST_ASSERT_EQUAL_STRING("/sd/stark/logs", out);
     TEST_ASSERT_EQUAL(STARK_OK, storage_dir_path("/sd", STARK_DIR_APPS, out, sizeof out));
     TEST_ASSERT_EQUAL_STRING("/sd/stark/apps", out);
+    TEST_ASSERT_EQUAL(STARK_OK, storage_dir_path("/sd", STARK_DIR_SCRIPTS, out, sizeof out));
+    TEST_ASSERT_EQUAL_STRING("/sd/stark/scripts", out);
+    TEST_ASSERT_EQUAL(
+        STARK_ERR_INVALID_ARG,
+        storage_dir_path("/sd", (stark_dir_t)(STARK_DIR_SCRIPTS + 1), out, sizeof out));
 }
 
 static void test_path_errors(void)
@@ -71,7 +76,7 @@ static void test_path_errors(void)
     /* directory fits, name does not */
     TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, storage_path_build("/sd", STARK_DIR_LOGS, "abcdef",
                                                                 false, tiny, sizeof tiny));
-    TEST_ASSERT_NULL(storage_dir_name((stark_dir_t)4));
+    TEST_ASSERT_NULL(storage_dir_name((stark_dir_t)5)); /* one past STARK_DIR_SCRIPTS */
 }
 
 static void test_errno_mapping(void)

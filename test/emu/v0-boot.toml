@@ -10,7 +10,7 @@ mem_points = ["boot"]
 expect = [
     "board: devkitc1 pins ok spi2 ready",
     "display: init 320x240 band=40 bufs=2x25600",
-    "app: registry n=20 about,diagnostics,selftest,inputtest,displaytest,buzzertest,apptest,hello,gpio,i2c,spi,uart,nfc,ir,subghz,wifi,lf,modules,storage,settings",
+    "app: registry n=21 about,diagnostics,selftest,inputtest,displaytest,buzzertest,apptest,hello,hid,gpio,i2c,spi,uart,nfc,ir,subghz,wifi,lf,modules,storage,settings",
     "boot: ui_ready in ",
     "diag: heap=",
     "display: full refresh ",

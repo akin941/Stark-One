@@ -107,7 +107,7 @@ stark_err_t storage_files_prepare(uint32_t *swept)
     STARK_CHECK_RET(storage_dir_path(s_env.root, STARK_DIR_CAPTURES, path, sizeof path));
     *strrchr(path, '/') = '\0';
     STARK_CHECK_RET(make_dir(path));
-    for (int d = STARK_DIR_CAPTURES; d <= STARK_DIR_CONFIG; d++) {
+    for (int d = STARK_DIR_CAPTURES; d <= STARK_DIR_SCRIPTS; d++) {
         STARK_CHECK_RET(storage_dir_path(s_env.root, (stark_dir_t)d, path, sizeof path));
         STARK_CHECK_RET(make_dir(path));
         if (s_env.io->list(path, sweep_one, &sc) != 0) {

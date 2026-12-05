@@ -36,7 +36,7 @@ These are designed properly, thoroughly, and to a professional standard:
 | Self-test, diagnostics, measurement, logging, export | Product quality. The self-test reads and probes our own hardware and writes nothing the user did not ask for: one transient RAM block, the flash read-only, address-only I²C probes of the module ID EEPROM addresses (never a write), one 4 kB temporary file on the card that is deleted again and, on request, a report to the card (`logs/report_NNNN.txt`, 16 kB at most, control characters stripped, no setting value, file content or credential in it). What only the operator can judge is `attested` or `fail`, never `pass`; nothing is sent anywhere (ADR-0023 §8) |
 | Wi-Fi / BLE observation, scanning, RSSI/channel survey, packet & frame dissection (receive-first) | Wireless analysis (ADR-0025). Receive and analyse only: no frame injection of any kind. Logging goes to the user's own card, never the console, and captures never store another network's credential material: a save is one confirmed press writing `logs/wifi_NNNN.txt` with aggregate and header fields only (channel counts and RSSI, BSSIDs, frame type/sequence summaries, BLE addresses and advertised names) — no frame body, SSID or key material; the console carries counts and header numbers, never a BSSID, address or name (STARK-1008, docs/wifi-format.md). Receive-only is a CI gate: `scripts/check_radio_rx.py` fails on any transmit, inject, advertise, connect or station/AP-mode call (STARK-1009) |
 | 125 kHz RFID read & identification, 1-Wire / iButton read — **of tags and devices we own** | Credential-technology development (ADR-0025). Read and identify only; no key recovery, no cloning or emulation of identifiers we do not own. Read-only by construction (ADR-0034 §4): no emulate, tag-write or 1-Wire memory-write function exists, and only read and convert commands reach a bus; `scripts/check_lf_ro.py` fails CI if that changes (STARK-1107). A read is shown on the screen and saved, on a confirmed press, to `logs/lf_NNNN.txt` on the user's own card; the console carries the tag kind and counts, never an ID or a ROM code (STARK-1106, docs/lf-format.md) |
-| USB-HID scripted output ("BadUSB") on **a host we own and consent to** | Automation/testing (ADR-0025). A deliberate, confirmed action on our own machine; not covert, not an access-control bypass |
+| USB-HID scripted output ("BadUSB") on **a host we own and consent to** | Automation/testing (ADR-0025, ADR-0036). A deliberate, confirmed action on our own machine; not covert, not an access-control bypass. The user's own `stark-hid v1` scripts from `/stark/scripts` on the card, under the fixed limits of §4.8. The keyboard is armed only in the HID Keyboard app, and one confirmation names the script, its counts, the time and the layout. It is visible while it types, and any key aborts with the keys released. A record of what ran (not what was typed) goes to the user's card (`docs/hid-format.md`); the console carries counts and hashes only (STARK-1206) |
 
 Receive, analyse, measure and document: these are the core of the product and are not
 limited.
@@ -101,7 +101,8 @@ tasks:
 8. **USB-HID output (ADR-0036).** The keyboard is armed only from its app, never at boot or on a
    plug, and a host's enumeration never starts typing. The limits are fixed constants, not
    settings:
-   * the user's own scripts from the card, `stark-hid v1`, with none bundled or fetched;
+   * the user's own scripts from the card (`/stark/scripts`), `stark-hid v1`, with none bundled or
+     fetched;
    * at most 4 096 bytes, 256 lines and 2 048 keystrokes;
    * a `DELAY` of 10 s at most, and 120 s for the whole run;
    * one report every 10 ms at most;

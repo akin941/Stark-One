@@ -48,6 +48,9 @@ stark_err_t stark_hid_confirm(void);
 /* Line and keystrokes of the run in progress (both 0 when none). Safe from the UI task. */
 void stark_hid_progress(uint16_t *line, uint32_t *keys);
 
-/* Runs the confirmed script to its end: done, `*abort` set (any key), an unplug or a suspend.
+/* Asked every millisecond of a run: true ends it (any key, or the app stopping). */
+typedef bool (*stark_hid_abort_fn)(void *ctx);
+
+/* Runs the confirmed script to its end: done, `should_abort` true, an unplug or a suspend.
  * The stack is uninstalled and the LED back to its heartbeat when it returns. */
-stark_err_t stark_hid_run(volatile bool *abort, hid_outcome_t *out);
+stark_err_t stark_hid_run(stark_hid_abort_fn should_abort, void *ctx, hid_outcome_t *out);

@@ -3,7 +3,7 @@
 # About wraps to the last row, Storage; then Settings, Modules, WiFi/BLE, UART, SPI, IR, I2C, GPIO, Hello), refreshes its uptime once a
 # second on the production image, and leaves cleanly.
 name = "emu-v01-hello"
-end_ms = 4160
+end_ms = 4280
 heap_min = 200000
 presses = [
     { key = "UP", at_ms = 300, hold_ms = 60 },     # from About, wrap to Storage
@@ -15,12 +15,13 @@ presses = [
     { key = "UP", at_ms = 1020, hold_ms = 60 },     # IR (NFC 14 is dimmed: no reader in the production image)
     { key = "UP", at_ms = 1140, hold_ms = 60 },     # I2C (STARK-0704: no capability, never dimmed)
     { key = "UP", at_ms = 1260, hold_ms = 60 },     # GPIO (STARK-0702: no capability, never dimmed)
-    { key = "UP", at_ms = 1380, hold_ms = 60 },    # past the Lab header to Hello
-    { key = "OK", at_ms = 1560, hold_ms = 60 },
-    { key = "BACK", at_ms = 3760, hold_ms = 60 },
+    { key = "UP", at_ms = 1380, hold_ms = 60 },    # past the Lab header to HID Keyboard
+    { key = "UP", at_ms = 1500, hold_ms = 60 },  # Hello, past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
+    { key = "OK", at_ms = 1680, hold_ms = 60 },
+    { key = "BACK", at_ms = 3880, hold_ms = 60 },
 ]
 expect = [
-    "app: registry n=20 about,diagnostics,selftest,inputtest,displaytest,buzzertest,apptest,hello,gpio,i2c,spi,uart,nfc,ir,subghz,wifi,lf,modules,storage,settings",
+    "app: registry n=21 about,diagnostics,selftest,inputtest,displaytest,buzzertest,apptest,hello,hid,gpio,i2c,spi,uart,nfc,ir,subghz,wifi,lf,modules,storage,settings",
     'menu: sel=10 "Hello"',
     "hello: uptime=00:00:01",    # on_start (launched ~1 s in), before the launch is logged
     "app: start hello",
