@@ -298,7 +298,7 @@ set(UI_PORT_SOURCES
 set(UI_PORT_INCLUDES
     ${CMAKE_CURRENT_SOURCE_DIR}/port/include
     ${STARK_COMPONENTS}/stark_ir/include
-    ${STARK_COMPONENTS}/stark_module/include
+    ${STARK_COMPONENTS}/stark_module/include ${STARK_COMPONENTS}/stark_onewire/include
     ${CMAKE_CURRENT_SOURCE_DIR}/port
     ${CMAKE_CURRENT_SOURCE_DIR}/support
     ${STARK_COMPONENTS}/stark_log/include
@@ -613,7 +613,7 @@ endforeach()
 # stark_lf's pure 125 kHz decoders (STARK-1101, ADR-0034) against the vectors of
 # scripts/gen_lf_vectors.py (test/fake/fake_lf_vectors.h), an independent Python reference.
 set(LF_INCLUDES ${STARK_COMPONENTS}/stark_lf/include ${STARK_COMPONENTS}/stark_err/include
-    ${STARK_COMPONENTS}/stark_module/include
+    ${STARK_COMPONENTS}/stark_module/include ${STARK_COMPONENTS}/stark_onewire/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../fake)
 set(LF_SRC_em4100 ${STARK_COMPONENTS}/stark_lf/em4100.c ${STARK_COMPONENTS}/stark_lf/lf_demod.c)
 # STARK-1102: HID FSK; it also runs the EM4100 vectors through hid_decode and back.
@@ -621,7 +621,12 @@ set(LF_SRC_hid_prox ${STARK_COMPONENTS}/stark_lf/hid_prox.c ${STARK_COMPONENTS}/
     ${STARK_COMPONENTS}/stark_lf/lf_demod.c)
 # STARK-1104: the module-owner decision (stark_module's types only, no stark_module code).
 set(LF_SRC_lf_mod ${STARK_COMPONENTS}/stark_lf/lf_mod.c)
-foreach(lf_test em4100 hid_prox lf_mod)
+# STARK-1105: a read over the replayed captures and a scan over the modelled bus.
+set(LF_SRC_lf_session ${STARK_COMPONENTS}/stark_lf/lf_session.c
+    ${STARK_COMPONENTS}/stark_lf/em4100.c ${STARK_COMPONENTS}/stark_lf/hid_prox.c
+    ${STARK_COMPONENTS}/stark_lf/lf_demod.c ${STARK_COMPONENTS}/stark_onewire/onewire.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../fake/fake_onewire.c)
+foreach(lf_test em4100 hid_prox lf_mod lf_session)
     add_executable(run_${lf_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${lf_test}.c
         ${LF_SRC_${lf_test}})
     target_include_directories(run_${lf_test}_tests PRIVATE ${LF_INCLUDES})

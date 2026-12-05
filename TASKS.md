@@ -7305,7 +7305,24 @@ Both services are lazy, like the Wi-Fi/BLE services (ADR-0028), with nothing sta
 
 **Deps.** STARK-1102, 1104.
 
-## STARK-1106 — the RFID / 1-Wire app
+**As built (2026-12-05).** The read and the scan are pure (`lf_session.c`, host-tested over the
+generated captures and the modelled bus, `test_lf_session.c`, 11 tests). `stark_lf.c` binds them as
+two blocking calls for an app worker, `stark_lf_read()` and `stark_lf_ow_scan()`:
+* There is no task and no event. The result goes back to the caller, so `STARK_SYS_LF_TAG` is not
+  needed. Nothing is started before a read, and the carrier is on only inside one.
+* A session lock keeps one session at a time. A module change that arrives during a session is run
+  when the session ends.
+* The read decodes every 512 new edges and stops at two agreeing frames. Its scratch is 8 192
+  edges (32 KB) in PSRAM (`linker.lf`), because a HID frame is about 1 200 edges.
+* The scan reads every DS18B20 or DS1822: Match ROM, Convert T, 750 ms, Match ROM, Read
+  Scratchpad. It refuses a line held low.
+
+**AC 1's emulator scenes moved to STARK-1106.** Without the app nothing on the image can ask for
+a read, so those scenes run there through the app on the LF image. The service's behaviour behind
+them is covered here on the host.
+
+**AC 2 is unchanged:** `mem_min` on every point of those scenes.
+ — the RFID / 1-Wire app
 
 **Goal.** A launcher row "RFID/1-Wire", gated on either bit and dimmed without the module. It has:
 * "Read 125 kHz": a live read, the tag type and the ID on the screen;
