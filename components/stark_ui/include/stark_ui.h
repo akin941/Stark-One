@@ -122,3 +122,13 @@ stark_err_t stark_ui_stats(stark_ui_stats_t *out);
  * and no damage it only wakes, it never renders.
  */
 void stark_ui_task(void *arg);
+
+/*
+ * Hooks for the composition root (ADR-0038), so stark_ui depends on no service. `key_filter` sees
+ * every key event first, before the global chords and the top screen: returning true consumes it
+ * (the power service eats the key that wakes a dark screen). `frame` runs once per UI frame, on
+ * the UI task, before the events are dispatched. Either may be NULL. UI task only.
+ */
+typedef bool (*stark_ui_key_filter_fn)(const stark_event_t *e);
+typedef void (*stark_ui_frame_fn)(void);
+void stark_ui_set_hooks(stark_ui_key_filter_fn key_filter, stark_ui_frame_fn frame);

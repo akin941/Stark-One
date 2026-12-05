@@ -10,6 +10,7 @@
 #include "stark_event.h"
 #include "stark_input.h"
 #include "stark_log.h"
+#include "stark_power.h"
 #include "stark_settings.h"
 
 /* Key repeat presets: Slow, Normal (the Kconfig timing), Fast. All inside
@@ -37,7 +38,10 @@ static void apply(stark_setting_t key)
     stark_err_t err = STARK_OK;
     switch (key) {
         case STARK_SET_BRIGHTNESS:
+            /* The power service owns the level while it runs (dimmed or off, ADR-0038); before
+             * it starts, the panel takes the setting as it is. */
             err = stark_display_set_backlight(v);
+            stark_power_settings_changed();
             break;
         case STARK_SET_VOLUME:
             err = stark_buzzer_set_volume(v);
@@ -47,6 +51,9 @@ static void apply(stark_setting_t key)
             break;
         case STARK_SET_LOG_LEVEL:
             apply_log_level(v);
+            break;
+        case STARK_SET_SCREEN_OFF:
+            stark_power_settings_changed();
             break;
         case STARK_SET_COUNT:
             return;

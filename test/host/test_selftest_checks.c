@@ -422,10 +422,10 @@ static void test_image_length_rejects_what_is_not_an_image(void)
 static void test_settings_pass_with_valid_values_whatever_the_store_says(void)
 {
     TEST_ASSERT_EQUAL(ST_PASS, run(selftest_check_settings));
-    TEST_ASSERT_EQUAL_STRING("4 settings valid, from nvs", ev);
+    TEST_ASSERT_EQUAL_STRING("5 settings valid, from nvs", ev);
     fenv.source = STARK_SETTINGS_FROM_DEFAULTS;
     TEST_ASSERT_EQUAL(ST_PASS, run(selftest_check_settings));
-    TEST_ASSERT_EQUAL_STRING("4 settings valid, from defaults", ev);
+    TEST_ASSERT_EQUAL_STRING("5 settings valid, from defaults", ev);
 }
 
 static void test_settings_fail_when_the_store_is_unusable_or_a_value_is_wrong(void)

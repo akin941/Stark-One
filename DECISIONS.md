@@ -3160,8 +3160,9 @@ product decisions. This ADR takes what can be built and verified now and defers 
 * ROADMAP gains "V2 — power management, part 1", and V1 gains exit 17 when the checklist is
   written.
 * TASKS opens STARK-1301 … STARK-1305.
-* `stark_settings` gains a fifth setting, so the `settings: loaded` line and the Settings app's rows
-  change in their scenes.
+* `stark_settings` gains a fifth setting. The Settings app's rows change in their scenes. The
+  `settings: loaded` line was kept as it was: the new setting is logged by the power service
+  (STARK-1302).
 * No code behaviour changes in this ADR's own change set.
 
 **Revisit trigger:**

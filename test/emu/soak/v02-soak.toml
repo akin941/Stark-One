@@ -39,7 +39,8 @@ presses = [
     { key = "LEFT", at_ms = 11700, hold_ms = 60 },
     { key = "DOWN", at_ms = 12000, hold_ms = 60 },
     { key = "DOWN", at_ms = 12200, hold_ms = 60 },
-    { key = "DOWN", at_ms = 12400, hold_ms = 60 }, # Restore defaults
+    { key = "DOWN", at_ms = 12400, hold_ms = 60 }, # Screen off (STARK-1302)
+    { key = "DOWN", at_ms = 12520, hold_ms = 60 },  # Restore defaults
     { key = "OK", at_ms = 12900, hold_ms = 60 },
     { key = "OK", at_ms = 13200, hold_ms = 60 },   # confirm
     { key = "BACK", at_ms = 13500, hold_ms = 60 },
