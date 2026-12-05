@@ -7413,6 +7413,247 @@ The check runs in `check.sh` with unit tests.
 
 ---
 
+# USB-HID on our own, consenting machines (V2) — ADR-0025, ADR-0036
+
+**Scope source:** [ROADMAP.md](ROADMAP.md) "V2 — USB-HID on our own, consenting machines",
+[ADR-0036](DECISIONS.md), and [docs/SECURITY_SCOPE.md](docs/SECURITY_SCOPE.md):
+* §2, the USB-HID row;
+* §3, no covert operation and no bundled payloads;
+* §4 guardrail 8.
+
+This is the third V2 feature family: a boot-protocol keyboard on the native USB port. It types the
+user's own `stark-hid v1` scripts from the card, under fixed limits, only after a confirmation and
+visibly. The parser, the key map, the runner and the policy are pure and host-tested. The USB stack
+sits behind one transport seam, with a test-only fake host on a test image of its own. Enumeration
+on real hosts is a later HIL step. The pure tasks (1201–1203) need no hardware.
+
+## STARK-1200 — open the USB-HID milestone (ADR-0036)
+
+**Goal.** Design the third V2 family's seam and policy before any code: the ADR, the scope guardrail,
+the ROADMAP milestone and this task breakdown. No code.
+
+**Files.** `DECISIONS.md` (ADR-0036), `docs/SECURITY_SCOPE.md` (§4 guardrail 8), `ROADMAP.md` (the
+milestone), `TASKS.md` (this section).
+
+**AC.**
+1. ADR-0036 names:
+   * the pins against the console and the stack and its licences;
+   * the single keyboard interface and its honest descriptors;
+   * the arming lifecycle and the fixed limits;
+   * the script format and the logging rule;
+   * the emulator plan and the guard.
+2. SECURITY_SCOPE §4 states the output policy as guardrail 8.
+3. ROADMAP carries the milestone with exit criteria and guardrails.
+4. TASKS lists STARK-1201 … 1208 with goals, files, ACs and dependencies.
+
+**As built (2026-12-05).** As planned. No code.
+
+## STARK-1201 — HID key map and report builder (pure, host-tested)
+
+**Goal.** `components/stark_hid` (pure, L1):
+* **The key map.** `hid_keymap` maps printable ASCII (0x20–0x7E) through a US layout to a usage
+  (keyboard page 0x07) plus a shift flag. A key-name table covers `ENTER`, `TAB`, `ESC`,
+  `BACKSPACE`, `SPACE`, arrows, `F1`–`F12`, `HOME`/`END`/`PGUP`/`PGDN`/`DELETE`/`INSERT`, and the
+  modifiers `CTRL`/`SHIFT`/`ALT`/`GUI` (left-hand usages).
+* **The report builder.** `hid_report` builds the 8-byte boot-keyboard report (modifier byte, a
+  reserved byte, six key slots) for a press, and the all-zero release.
+
+**Files.**
+* `components/stark_hid/{CMakeLists.txt,hid_keymap.c,hid_report.c,include/hid_keymap.h,include/hid_report.h}`
+* `scripts/gen_hid_vectors.py`, an independent Python reference from the HID Usage Tables, with
+  `--check` run in CI lint, which generates `test/fake/fake_hid_vectors.h`.
+* `test/host/test_hid_keymap.c` and `test/host/CMakeLists.txt`.
+
+**AC.**
+1. All 95 printable characters map to the reference's usage and shift, and every control byte or
+   byte ≥ 0x7F is refused.
+2. Every key name and modifier maps to its usage, case-insensitively. An unknown name is refused.
+3. Reports are byte-exact against the reference for a plain key, a shifted key and a combination of
+   up to four modifiers plus a key. The release report is eight zero bytes.
+4. No ESP-IDF header. Host tests and clang-tidy are clean.
+
+**Deps.** STARK-1200.
+
+## STARK-1202 — `stark-hid v1` script parser and the output policy (pure, host-tested)
+
+**Goal.**
+* **The parser.** `hid_script` parses ADR-0036 §5's format into a bounded step list (text run, key
+  combination, delay). The header comes first, comments and blank lines are skipped, and every
+  error carries its line number and a reason.
+* **The policy.** `hid_policy` holds the fixed limits of ADR-0036 §4 as constants and checks a parsed
+  script against them before it may be armed: size, lines, keystrokes, one delay and the whole run.
+  It estimates the run's duration from the 10 ms report period.
+
+**Files.**
+* `components/stark_hid/{hid_script.c,hid_policy.c,include/hid_script.h,include/hid_policy.h}`
+* `test/host/test_hid_script.c`
+* The generator from STARK-1201 extended with script vectors.
+
+**AC.**
+1. Valid scripts parse to the reference's step list, keystroke count and duration estimate.
+2. Every error kind is refused with its line:
+   * a missing or wrong header;
+   * an unknown command;
+   * a non-ASCII or control byte in `TEXT`;
+   * a bad combination or a bad delay;
+   * a line over 255 bytes.
+3. Every limit is accepted at its value and refused one past it, with a named reason.
+4. There is no loop, repeat or include construct. The parser has no such keyword, and a test pins
+   that each one is "unknown command".
+5. Pure, with host tests and clang-tidy clean.
+
+**Deps.** STARK-1201.
+
+## STARK-1203 — the HID runner (pure, host-tested)
+
+**Goal.** `hid_run` is a step machine that turns a checked step list into press and release reports
+on a report sink. The pacing is one report per period, from an injected clock. It reports progress
+(line, keystrokes sent), and its abort sends a release report before it stops.
+
+**Files.**
+* `components/stark_hid/{hid_run.c,include/hid_run.h}`
+* `test/host/test_hid_run.c`, with a fake sink and a fake clock.
+
+**AC.**
+1. A run's reports equal the reference sequence for the vectors.
+2. Reports are never closer than 10 ms on the clock, and delays are honoured.
+3. An abort at any step boundary or mid-text yields one release report as the last report. The
+   same holds for a sink failure (the host gone).
+4. A run never starts without the policy's acceptance. Calling the runner with an unchecked script
+   is refused.
+5. Pure, with host tests and clang-tidy clean.
+
+**Deps.** STARK-1202.
+
+## STARK-1204 — USB transport seam, the real stack, the fake host and the USB test image
+
+**Goal.**
+* **The seam.** `components/stark_usb_transport`: install and uninstall the stack, a
+  mounted/suspended state, send one report, and a callback for the host's state. The real side uses
+  `espressif/esp_tinyusb` with ADR-0036 §2's descriptors and one HID keyboard interface.
+* **The fake host.** It enumerates after a delay, decodes received reports through its own US table,
+  and can unplug or suspend on a poke. It logs `emu-usb:` lines carrying a count and a hash, never
+  the text.
+* **The test image.** `test/emu/usb_image` with its own contract in `check_emu_image.py --image
+  usb`: `stark_usb_transport` plus `stark_storage_medium`, by name. Its ADR (ADR-0037) records the
+  contract and how the medium's mount transient is handled.
+* **Build and CI.** The build option, the CI jobs and the first scenes.
+
+**Files.**
+* `components/stark_usb_transport/**`
+* `test/emu/usb_image/**`
+* `scripts/check_emu_image.py`, `scripts/test_check_emu_image.py`, `scripts/test_emu.py`,
+  `scripts/test_emu.sh`, `scripts/build.sh`
+* `.github/workflows/ci.yml`
+* `dependencies.lock`
+* PLATFORM.md (the stack, its version and licences), `DECISIONS.md` (ADR-0037)
+
+**AC.**
+1. The production image links the real stack. Nothing installs it at boot, and boot keeps
+   `int` and `int_min` ≥ 200 000.
+2. The USB image is built in CI, and `check_emu_image --image usb` holds.
+3. A scene installs the fake, sees the host mount and unmount, and uninstalls.
+4. Whether esp-emu tolerates the real install on the production image is measured and recorded. A
+   failure is an in-app status, never a crash.
+
+**Deps.** STARK-1203.
+
+## STARK-1205 — the HID service (L3)
+
+**Goal.** `stark_hid` binds the pure cores to the seam as the stack's one owner. It is an arming
+state machine: idle, armed (stack installed, waiting for a host), ready (mounted), running, then
+done/aborted and disarmed.
+* Exactly one run per confirmation.
+* Any key, an unplug or a suspend aborts.
+* The status LED is on while running.
+* Log lines carry counts, durations, the script hash and the outcome (`hid: run done keys=N ms=M`,
+  `hid: run aborted line=N (<why>)`, `hid: run refused: <reason>`).
+
+**Files.** `components/stark_hid/{stark_hid.c,include/stark_hid.h}` (the L3 part) and the host tests
+for the state machine over a fake transport.
+
+**AC.**
+1. Host tests cover every transition, and refuse a run that was not confirmed, a second run on one
+   confirmation, and a run when the host is not mounted.
+2. An abort from each source ends with a release report and the stack uninstalled.
+3. No log line contains script text. A test feeds a script with a marker and greps the captured log.
+
+**Deps.** STARK-1204.
+
+## STARK-1206 — the HID app: scripts, confirm, run, record
+
+**Goal.** `apps/app_hid`, with no capability gate (ADR-0036 §3):
+* **The list.** Scripts from `scripts/hid/` on the card.
+* **The detail.** Lines, keystrokes, estimate, layout, or the refusal reason.
+* **Arm.** Shows the host state.
+* **The confirmation.** It names the script and states "Only on a computer you own".
+* **The running screen.** Progress and "any key aborts".
+* **The result.** It can be recorded as `logs/hid_NNNN.txt` (`docs/hid-format.md`: name, size,
+  FNV-1a, counts, outcome; no content), written and read back.
+
+**Files.**
+* `apps/app_hid/**`
+* `main/app_registry.{c,h}`
+* `docs/hid-format.md`
+* The launcher scenes' `sel=` and registry lines.
+* `test/emu/usb/*.toml`, the USB image's seed scripts (ours, harmless text).
+
+**AC.**
+1. Scenes on the USB image cover:
+   * a run whose fake-host hash equals the script's;
+   * an abort by a key mid-run;
+   * an unplug mid-run;
+   * a script refused for each limit kind;
+   * no card;
+   * the record saved and read back.
+2. Nothing types before the confirmation, and arming alone sends no report: the fake host counts
+   0.
+3. No typed text appears on the console. The scenes forbid the seed scripts' markers.
+4. Memory points meet the floor on the USB image, following the rule of the ADR-0035 addendum for
+   the medium transient.
+
+**Deps.** STARK-1205.
+
+## STARK-1207 — the HID policy gate (`check_hid_policy.py`)
+
+**Goal.** A check in `check.sh` with unit tests, like `check_radio_rx.py` and `check_lf_ro.py`
+(ADR-0036 §8). It fails when:
+* a TinyUSB or `esp_tinyusb` call appears outside `stark_usb_transport`;
+* the transport is called outside `stark_hid`'s owner;
+* the descriptors declare an interface other than HID keyboard, or a VID other than 0x303A;
+* the install is reachable from `app_main`, a boot initialiser or an event handler other than the
+  app's arm path;
+* the policy constants differ from ADR-0036 §4;
+* a repeat or loop keyword enters the parser.
+
+**Files.** `scripts/check_hid_policy.py`, `scripts/test_check_hid_policy.py`, `scripts/check.sh`.
+
+**AC.**
+1. The real tree passes.
+2. One unit test per rule shows that a planted violation fails.
+3. The check runs in CI.
+
+**Deps.** STARK-1206.
+
+## STARK-1208 — V2 USB-HID exit: soak, measurements, V1 HID checklist
+
+**Goal.** The STARK-1009/1108 pattern:
+* a soak on the USB image covering repeated runs, aborts, unplugs and records;
+* the measurements;
+* `docs/bringup/v1-hid.md` with blank checks:
+  - enumeration on our own Linux, macOS and Windows machines;
+  - no typing at boot or on a plug;
+  - typing accuracy at the 10 ms period;
+  - abort latency and the keys-up report on a USB analyser or the host's event viewer;
+  - the armed state's memory on silicon;
+  - the console and flashing unaffected;
+  - current;
+* ROADMAP V1 exit 16 and the milestone's status.
+
+**Deps.** STARK-1206, 1207.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

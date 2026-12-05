@@ -608,7 +608,58 @@ not merely disabled.
 * Only tags and devices we own are identified. An ID is shown on the screen and saved to the card
   on a confirmed press, never logged.
 * No key recovery, cloning, emulation or writing (SECURITY_SCOPE §3).
-* USB-HID, the third V2 family, waits for its own ADR (ADR-0034 decision 1).
+* USB-HID, the third V2 family, waits for its own ADR (ADR-0034 decision 1); that is ADR-0036.
+
+---
+
+## V2 — USB-HID on our own, consenting machines (ADR-0025, ADR-0036)
+
+**Goal:** type the user's own scripts into a computer the user owns, as a USB keyboard on the native
+USB port, and only as a deliberate, confirmed and visible action. Nothing types at boot or on a plug,
+and nothing is covert.
+
+**Scope:**
+* A boot-protocol HID keyboard on GPIO 19/20 (the DevKitC's "USB" connector). The console stays on
+  UART0.
+* `espressif/esp_tinyusb` over TinyUSB (Apache-2.0 / MIT), behind one transport seam,
+  `stark_usb_transport`.
+* Honest descriptors: Espressif's VID and "STARK ONE". One keyboard interface only: no storage,
+  serial, mouse or vendor channel.
+* Pure, host-tested cores in `stark_hid`:
+  - the `stark-hid v1` script parser;
+  - the US key map, from the HID Usage Tables;
+  - the runner;
+  - `hid_policy`, with the fixed limits of ADR-0036 §4.
+* The app: a script list from `scripts/hid/` on the card, a confirmation screen, a running screen
+  with abort, and a run record to `logs/` without the typed text.
+
+**Exit criteria:**
+1. The parser, the key map, the runner and the policy are host-tested against an independent
+   reference, with no ESP-IDF dependency. Every limit is refused at its boundary, and an abort always
+   ends with a keys-up report.
+2. On a USB test image, a run, an abort, an unplug, a refused script and a missing card run in the
+   emulator against a **fake host**. The fake host receives the reports and decodes them to the same
+   hash as the script's text.
+3. The app arms the keyboard only on the user's action, types only after a confirmation that names
+   the script, shows the run while it types, and records it on the card. It never prints the typed
+   text to the console.
+4. `check_hid_policy.py` holds in CI: the stack is called only from its seam, there is one keyboard
+   interface and no third-party VID, nothing on a boot path reaches the install, and the limits
+   match ADR-0036.
+5. The production image links the stack and still boots with at least 200 000 bytes of internal RAM
+   free. Enumeration on real hosts, typing accuracy, abort latency and the armed state's memory are
+   a V1-style HIL step (`docs/bringup/v1-hid.md`). Everything above is software and emulator work.
+
+**Tasks:** STARK-1200 … STARK-1208 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-05
+(STARK-1200).
+
+**Guardrails (SECURITY_SCOPE §4.8):**
+* Our own, consenting machines only.
+* One run per confirmation, with no loops, repeats, schedules or autorun.
+* The fixed limits, which are not settings.
+* Visible while typing; any key aborts.
+* No bundled or fetched payloads, and no compatibility with an existing payload language.
+* Never covert: no impersonated keyboard and no hidden channel.
 
 ---
 

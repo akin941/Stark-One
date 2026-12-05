@@ -57,6 +57,11 @@ architecture, own module standard, own PCB, own enclosure.
 >   with a fake transport.
 > * **What is left for V1.** Real tags, the coil, the 1-Wire timing and the card are V1 gates
 >   (`docs/bringup/v1-lf.md`, ROADMAP V1 exit 15).
+>
+> **V2 USB-HID: opened (2026-12-05; STARK-1200, ADR-0036).** A keyboard on the native USB port
+> that types the user's own scripts into the user's own computer. It is armed only from its app,
+> needs a confirmation for each run, is visible while it types and runs under fixed limits
+> (SECURITY_SCOPE §4.8).
 
 ## Documents
 

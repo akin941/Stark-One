@@ -98,6 +98,20 @@ tasks:
    refused on a Sub-GHz module, so it cannot bypass guardrail 3), one confirmed transaction
    at a time. Bench tools never bypass another owner's policy.
 7. **Test vectors come from our own hardware** and are documented as such.
+8. **USB-HID output (ADR-0036).** The keyboard is armed only from its app, never at boot or on a
+   plug, and a host's enumeration never starts typing. The limits are fixed constants, not
+   settings:
+   * the user's own scripts from the card, `stark-hid v1`, with none bundled or fetched;
+   * at most 4 096 bytes, 256 lines and 2 048 keystrokes;
+   * a `DELAY` of 10 s at most, and 120 s for the whole run;
+   * one report every 10 ms at most;
+   * one run per confirmation, which names the script, its counts, the duration and the layout.
+
+   While a run types, the screen and the status LED show it. Any key, an unplug or a suspend
+   aborts it, and the abort sends a keys-up report. The device carries honest descriptors
+   (Espressif's VID, "STARK ONE") and has one keyboard interface: no storage, serial, mouse or
+   vendor channel. The console and the card record log counts, hashes and the outcome, never the
+   typed text.
 
 ## 5. Legal note
 
