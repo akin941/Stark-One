@@ -683,6 +683,46 @@ and nothing is covert.
 
 ---
 
+## V2 — power management, part 1 (ADR-0038)
+
+**Goal:** spend less power without the user ever losing a keypress or the sight of what the device
+is doing. The screen dims and then turns off when idle. Visible work keeps it on. Automatic light
+sleep is enabled if the timing-sensitive paths prove it harmless in the emulator.
+
+**Scope:**
+* A pure, host-tested idle policy, `stark_power`, with three states (ACTIVE, DIM at 20 %, OFF) and
+  a counted hold.
+* One "Screen off" setting: Off, 1, 2, 5 or 10 min, 2 min by default, dimming at half the time.
+* A UI key filter. On a dark screen, the waking key is consumed; on a dimmed one, it is delivered.
+* The hold is taken while an app's worker runs.
+* An evaluation of automatic light sleep (DFS, tickless idle, PM locks) across every scene and
+  soak.
+
+**Exit criteria:**
+1. The idle policy is host-tested over every transition, the hold, a setting change and the
+   clock's wrap. No ESP-IDF header.
+2. In the emulator:
+   * the screen dims and turns off on time;
+   * a key wakes it, and is consumed only from OFF;
+   * a running worker (a HID run, an LF read, a save) holds the screen on;
+   * the setting persists.
+3. Every earlier scene and soak stays green with the default setting. The 200 000 B floor holds.
+4. Light sleep is decided on evidence: either enabled with every gate green, or left off with an
+   ADR-0038 addendum that records why.
+5. Backlight current at each level, sleep current and wake latency are a V1-style HIL step
+   (`docs/bringup/v1-power.md`). The battery waits for the V1 parts (ADR-0038 §6).
+
+**Tasks:** STARK-1300 … STARK-1305 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-05
+(STARK-1300).
+
+**Guardrails:**
+* A dark screen never acts on a key.
+* Visible work is never darkened.
+* No simulator conditional (ADR-0010).
+* The internal-RAM floor is not lowered.
+
+---
+
 ## Sequencing notes (deviations and rationale)
 
 1. **Storage (V0.2) before the radios.** Every radio milestone wants to save captures

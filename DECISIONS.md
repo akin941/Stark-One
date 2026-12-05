@@ -3083,3 +3083,88 @@ contract to the transport task.
 **Revisit trigger:** esp-emu gaining a USB OTG model, or a second USB interface (ADR-0036's
 revisit).
 
+
+## ADR-0038 — Power management, first part: an idle policy for the backlight, a hold for visible work, light sleep evaluated in the emulator, the battery deferred to the V1 parts
+
+**Status:** accepted (2026-12-05), STARK-1300. The three V2 feature families are complete
+(ADR-0027, ADR-0034, ADR-0036). ROADMAP's V2 candidate scope lists power management first: backlight
+dimming, light sleep between inputs, and a battery SoC with a runtime estimate. The owner delegated
+product decisions. This ADR takes what can be built and verified now and defers what cannot.
+
+**Context.**
+* **The backlight.** The panel's backlight is the largest steady load the firmware controls:
+  60–100 mA at full brightness (HARDWARE §3.1). It is already a PWM channel
+  (`stark_display_set_backlight`) with a brightness setting.
+* **No battery yet.** The DevKit has no cell, charger or gauge. HARDWARE.md names a "TP4056-class
+  charger + gauge" for V1, but no part is chosen. A driver for an unchosen part would be guesswork.
+* **No measurable sleep.** ESP-IDF's automatic light sleep (`CONFIG_PM_ENABLE`, DFS and tickless
+  idle) changes timing everywhere: input, RMT, LEDC, the radios, USB. esp-emu may or may not
+  model it, and it has no current to measure. ADR-0010 forbids a simulator conditional, so
+  whatever the firmware does, the emulator runs too.
+* **The key that wakes the screen.** On a dark screen, a key the user presses to see it must not
+  also act on whatever is under it. That matters most on a confirmation dialog (SECURITY_SCOPE
+  §4.2, ADR-0036's confirmation).
+* **The scenes.** The longest gap between two key presses in today's emulator scenes is 52 s
+  (`v05-soak`).
+
+**Decision.**
+1. **The idle policy is a pure core: `components/stark_power`, `power_idle`, host-tested.** It has
+   three states:
+   * **ACTIVE:** the brightness setting.
+   * **DIM:** 20 % (or the setting, if lower).
+   * **OFF:** backlight 0.
+
+   Every key event resets the idle timer. The policy states the backlight level, and nothing
+   else.
+2. **One new setting, "Screen off", in place of two timeouts.** The choices are Off, 1, 2, 5 and
+   10 min, with 2 min the default. The screen dims at half the time, so 60 s by default. That is
+   longer than any gap in the scenes, and a dimmed screen still acts on keys normally.
+3. **Only a dark screen swallows the waking key.** A key pressed while OFF wakes the screen and is
+   consumed: it never reaches the UI (`power: wake (key consumed)`). A key while DIM wakes the
+   screen and is delivered as usual, since the screen was visible. The UI gets a key filter that
+   the composition root installs, so stark_ui does not depend on stark_power.
+4. **Visible work holds the screen on.** While an app's worker runs, the policy is held ACTIVE:
+   * a HID run, which must be visible (ADR-0036 §4);
+   * an LF read;
+   * a Wi-Fi/BLE scan;
+   * a save, a capture or a transmit.
+
+   The hold is counted and released when the worker returns. The composition root wires it, so
+   stark_app does not call stark_power.
+5. **Light sleep is evaluated, not assumed.** A task enables automatic light sleep with DFS and
+   tickless idle in the one firmware, then runs every emulator scene and soak:
+   * if every gate holds, it stays, with the radios and USB holding their PM locks while active;
+   * if any timing gate breaks, it stays off, and an addendum records the evidence and defers it
+     to the V1 current measurements.
+
+   Either way, sleep current is a V1 measurement.
+6. **The battery is deferred to the V1 parts task.** The gauge or ADC divider, the cell and the
+   charger are chosen with the PCB (ROADMAP "V1 hardware"). The SoC and runtime estimate, its
+   status-bar glyph and its capability come then, against a real part, as their own tasks.
+7. **Logging.** The log carries `power: dim`, `power: off`, `power: wake (key consumed)`,
+   `power: wake`, `power: hold n=<k>` and `power: release n=<k>`. Memory is gated as everywhere:
+   the floor is not lowered.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Two settings (dim after, off after) | More menu for little gain; one choice with dim at half keeps the Settings app small |
+| Swallowing the waking key also when dimmed | The screen is visible when dimmed; eating a key there surprises the user and breaks scenes whose gaps exceed the dim time |
+| Delivering the waking key when the screen is off | A key the user cannot see the effect of could confirm a dialog (a transmit, a HID run) |
+| A battery driver for an assumed part now | Guesswork against the "measure the real load profile" rule (ROADMAP sequencing note 5) |
+| Deep sleep on idle | It is a reboot: it loses the running app and needs a wake source design (V1 PCB) |
+| A simulator-only setting to keep the emulator awake | ADR-0010: no simulator conditionals |
+
+**Consequences.**
+* ROADMAP gains "V2 — power management, part 1", and V1 gains exit 17 when the checklist is
+  written.
+* TASKS opens STARK-1301 … STARK-1305.
+* `stark_settings` gains a fifth setting, so the `settings: loaded` line and the Settings app's rows
+  change in their scenes.
+* No code behaviour changes in this ADR's own change set.
+
+**Revisit trigger:**
+* The V1 parts task choosing the battery parts.
+* Light sleep's evaluation outcome (an addendum here).
+* A user report that 20 % dim is too dark or too bright.
