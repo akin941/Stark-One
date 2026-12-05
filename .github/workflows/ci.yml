@@ -107,6 +107,8 @@ jobs:
         run: python3 scripts/gen_lf_vectors.py --check
       - name: 1-Wire vectors are current (STARK-1103)
         run: python3 scripts/gen_onewire_vectors.py --check
+      - name: USB-HID key map vectors are current (STARK-1201)
+        run: python3 scripts/gen_hid_vectors.py --check
 
       - name: Script unit tests (emulator harness, Wokwi gate)
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
