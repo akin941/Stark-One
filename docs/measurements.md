@@ -589,6 +589,16 @@ claimed**: every in-app figure below comes from the LF test image's fakes.
 **The run.** `hello.txt`, 25 keys, runs in 490 ms: 50 reports at the 10 ms period, the last one a
 release. The fake host's stream hash equals the service's (0xeb8e85c5).
 
+### V2 USB-HID exit criteria — evidence (ROADMAP.md "V2 — USB-HID on our own, consenting machines", ADR-0036, ADR-0037)
+
+| Exit | Evidence | State |
+| --- | --- | --- |
+| 1. The key map, parser, runner and policy are host-tested against an independent reference; every limit is refused at its boundary; an abort always ends with a keys-up report | `test_hid_keymap` (7 tests), `test_hid_script` (9), `test_hid_run` (9: an abort at every millisecond, a sink failure at every report), `test_hid_session` (12), `test_hid_record` (5); `scripts/gen_hid_vectors.py` | ✅ software |
+| 2. A run, an abort, an unplug, a refused script and a missing card run in the emulator against a fake host, which decodes the reports to the script's hash | `usb/v12-hid-run` (0xeb8e85c5 on both sides), `-abort`, `-unplug` (0xd0cb8885, the first 20 characters), `-suspend`, `-refused`, `-nocard`; the soak `soak/v12-soak` (three passes, root heap Δ 96 B, `hid-stop` spread 0 B, `hid_0001`…`hid_0003` read back) | ✅ emulator (USB test image) |
+| 3. Armed only on the user's action; types only after a confirmation that names the script; visible while typing; recorded on the card; no typed text on the console | the scenes above, with the seed's marker forbidden in every one; `v12-hid-refused` (arm and disarm with no run: `reports=0`); `v12-usb-boot` (nothing installs at boot) | ✅ emulator |
+| 4. `check_hid_policy.py` holds in CI | `check.sh` `hid-policy`, 17 unit tests | ✅ software |
+| 5. Production links the stack and keeps ≥ 200 000 B; real hosts, accuracy, latency and armed memory are HIL | `v0-boot` `int_min` 207 540, `v12-hid-prod` 205 832; ROADMAP V1 exit 16, `docs/bringup/v1-hid.md` (22 blank checks) | ✅ boot floor; **UNVERIFIED** on hardware |
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the
