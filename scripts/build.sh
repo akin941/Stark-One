@@ -5,7 +5,7 @@
 # Also writes build/merged-binary.bin (idf.py merge-bin): the single flash
 # image the esp-emulator tier runs (scripts/test_emu.sh, docs/VALIDATION.md).
 #
-# Usage:  scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf]
+# Usage:  scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf | --emu-usb]
 #
 #   --docker       Build inside the pinned espressif/idf Docker image.
 #   --emu-storage  Build the emulator storage test image instead
@@ -14,6 +14,8 @@
 #                  (test/emu/radio_image, ADR-0032) into build/emu-radio/.
 #   --emu-lf       Build the emulator LF test image instead
 #                  (test/emu/lf_image, ADR-0035) into build/emu-lf/.
+#   --emu-usb      Build the emulator USB test image instead
+#                  (test/emu/usb_image, ADR-0037) into build/emu-usb/.
 #
 set -euo pipefail
 
@@ -24,6 +26,7 @@ USE_DOCKER=false
 EMU_STORAGE=false
 EMU_RADIO=false
 EMU_LF=false
+EMU_USB=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -39,8 +42,11 @@ for arg in "$@"; do
         --emu-lf)
             EMU_LF=true
             ;;
+        --emu-usb)
+            EMU_USB=true
+            ;;
         *)
-            echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf]" >&2
+            echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf | --emu-usb]" >&2
             exit 2
             ;;
     esac
@@ -49,11 +55,11 @@ done
 cd "$PROJECT_ROOT"
 
 picked=0
-for f in "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF"; do
+for f in "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF" "$EMU_USB"; do
     [[ "$f" == "true" ]] && picked=$((picked + 1))
 done
 if [[ "$picked" -gt 1 ]]; then
-    echo "ERROR: --emu-storage, --emu-radio and --emu-lf build different images; pick one" >&2
+    echo "ERROR: --emu-storage, --emu-radio, --emu-lf and --emu-usb build different images; pick one" >&2
     exit 2
 fi
 
@@ -85,6 +91,11 @@ if [[ "$EMU_LF" == "true" ]]; then
     IDF_ARGS=(-C "$ROOT_IN/test/emu/lf_image" -B "$ROOT_IN/build/emu-lf"
               -D "SDKCONFIG=$ROOT_IN/build/emu-lf/sdkconfig")
     OUT="build/emu-lf/stark-one-emu-lf.elf, build/emu-lf/merged-binary.bin"
+fi
+if [[ "$EMU_USB" == "true" ]]; then
+    IDF_ARGS=(-C "$ROOT_IN/test/emu/usb_image" -B "$ROOT_IN/build/emu-usb"
+              -D "SDKCONFIG=$ROOT_IN/build/emu-usb/sdkconfig")
+    OUT="build/emu-usb/stark-one-emu-usb.elf, build/emu-usb/merged-binary.bin"
 fi
 
 if [[ "$USE_DOCKER" == "true" ]]; then

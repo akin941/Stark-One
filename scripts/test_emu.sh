@@ -4,7 +4,7 @@
 # on the built firmware, locally or in CI, with no account and no quota
 # (docs/VALIDATION.md, ADR-0017).
 #
-# Usage:  scripts/test_emu.sh [--image storage|radio|lf] [scenario.toml ...]
+# Usage:  scripts/test_emu.sh [--image storage|radio|lf|usb] [scenario.toml ...]
 #
 # Needs build/merged-binary.bin and build/stark-one.elf:
 #   scripts/build.sh --docker   (also writes the merged image)
@@ -14,7 +14,9 @@
 #   test image (ADR-0032): scripts/build.sh --docker --emu-radio
 #   (build/emu-radio/; default scenarios test/emu/radio/*.toml); with --image lf, the LF
 #   test image (ADR-0035): scripts/build.sh --docker --emu-lf (build/emu-lf/; default
-#   scenarios test/emu/lf/*.toml)
+#   scenarios test/emu/lf/*.toml); with --image usb, the USB test image (ADR-0037):
+#   scripts/build.sh --docker --emu-usb (build/emu-usb/; default scenarios
+#   test/emu/usb/*.toml)
 # Runs scripts/test_emu.py inside the pinned espressif/idf image (it provides
 # the Xtensa GDB) with the pinned, SHA-256-verified Linux esp-emu build for
 # this machine's architecture (scripts/install_esp_emu.sh). Logs:
@@ -57,7 +59,13 @@ if [[ "${1:-}" == "--image" ]]; then
             ELF=build/emu-lf/stark-one-emu-lf.elf
             BUILD_HINT="scripts/build.sh --docker --emu-lf"
             ;;
-        *) echo "ERROR: --image production|storage|radio|lf" >&2; exit 2 ;;
+        usb)
+            IMAGE=usb
+            FIRMWARE=build/emu-usb/merged-binary.bin
+            ELF=build/emu-usb/stark-one-emu-usb.elf
+            BUILD_HINT="scripts/build.sh --docker --emu-usb"
+            ;;
+        *) echo "ERROR: --image production|storage|radio|lf|usb" >&2; exit 2 ;;
     esac
     shift 2
 fi

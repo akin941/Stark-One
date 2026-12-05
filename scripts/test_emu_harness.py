@@ -121,7 +121,7 @@ class Scenarios(unittest.TestCase):
             # storage-image scenarios live in test/emu/storage/ (or soak/),
             # and nothing in storage/ runs on the production image
             image = s.get("image", "production")
-            if f.parent.name in ("storage", "radio", "lf"):
+            if f.parent.name in ("storage", "radio", "lf", "usb"):
                 self.assertEqual(image, f.parent.name, f)
             elif f.parent.name != "soak":
                 self.assertEqual(image, "production", f)

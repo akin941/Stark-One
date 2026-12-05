@@ -56,6 +56,7 @@ grep -rlE '#include[ ]+[<"](driver/|esp_|freertos/|hal/|soc/|nvs|sdmmc|esp_priva
 | Lab tools: service + I²C/UART transports | `stark_lab/stark_lab.c`, `stark_lab_transport/lab_transport_i2c.c`, `stark_lab_transport/lab_transport_uart.c` |
 | Wi-Fi analysis service + esp_wifi promiscuous port (receive-only, lazy) | `stark_wifi/stark_wifi.c`, `stark_wifi_transport/wifi_transport.c` |
 | BLE analysis service + NimBLE observer port (receive-only, lazy) | `stark_ble/stark_ble.c`, `stark_ble_transport/ble_transport.c` |
+| USB-HID keyboard port: `espressif/esp_tinyusb` `==3.0.1` (Apache-2.0, carrying TinyUSB, MIT), one boot-keyboard interface, installed only when the HID app arms it (ADR-0036, STARK-1204) | `stark_usb_transport/usb_transport_hw.c` |
 | Composition root, settings appliers, target self-test | `main/stark_main.c`, `main/settings_apply.c`, `main/selftest_target.c` |
 | About / Hello apps (firmware description) | `apps/app_about/app_about.c`, `apps/app_hello/app_hello.c` |
 
@@ -68,7 +69,8 @@ dissector, its survey/analysis step and the survey file's lines (`wifi_log`), an
 STARK-1001…1004, 1008, ADR-0027; the `stark_lf` 125 kHz Manchester demodulator, EM4100
 decoder, HID Prox FSK decoder, LF module-owner decision (`lf_mod`), the read and scan sessions
 (`lf_session`) and the read file (`lf_log`), and the `stark_onewire`
-CRC-8, ROM search and DS18B20 core, STARK-1101…1104, ADR-0034/0035), the UI model, `stark_gfx`,
+CRC-8, ROM search and DS18B20 core, STARK-1101…1104, ADR-0034/0035; the `stark_hid` US key map,
+boot-keyboard reports, `stark-hid v1` parser, output policy and runner, STARK-1201…1203, ADR-0036), the UI model, `stark_gfx`,
 `stark_input_core`, the event model, `stark_err`, and each service's pure logic that receives
 its hardware by **injected transport** (`test/fake/*` in tests, the real port on the device).
 These include no ESP-IDF header and are tested on the host under ASan/UBSan. The seam is the

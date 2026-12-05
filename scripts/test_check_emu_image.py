@@ -345,5 +345,95 @@ class LfContract(unittest.TestCase):
         self.assertEqual(len(check(prod + fat + "x, data, fat, , 1M,\n")), 1)
 
 
+def usb_desc(build_dir, usb_dir, medium_dir, lf_dir):
+    tusb = build_dir.rsplit("/build", 1)[0] + "/managed_components/espressif__esp_tinyusb"
+    return {
+        "build_dir": build_dir,
+        "build_components": ["stark_ui", "stark_usb_transport", "stark_storage_medium",
+                             "stark_lf_transport", "espressif__esp_tinyusb", "main", ""],
+        "build_component_info": {
+            "stark_ui": comp(REPO + "/components/stark_ui", [REPO + "/components/stark_ui/a.c"]),
+            "stark_usb_transport": comp(usb_dir, [usb_dir + "/u.c"]),
+            "stark_storage_medium": comp(medium_dir, [medium_dir + "/s.c"]),
+            "stark_lf_transport": comp(lf_dir, [lf_dir + "/l.c"]),
+            "espressif__esp_tinyusb": comp(tusb, [tusb + "/tinyusb.c"]),
+            "main": comp(REPO + "/main", [build_dir + "/gen.c"]),
+        },
+    }
+
+
+USB = chk.contract("usb")["dirs"]
+UPROD = usb_desc("/p/build", REPO + "/components/stark_usb_transport",
+                 REPO + "/components/stark_storage_medium", REPO + "/components/stark_lf_transport")
+UEMU = usb_desc("/p/test/emu/usb_image/build",
+                REPO + "/test/emu/usb_image/components/stark_usb_transport",
+                REPO + "/test/emu/storage_image/components/stark_storage_medium",
+                REPO + "/components/stark_lf_transport")
+
+
+class UsbContract(unittest.TestCase):
+    """ADR-0037: the USB image has its own allowlist of exactly two."""
+
+    def test_exactly_the_usb_transport_and_medium(self):
+        self.assertEqual(chk.contract("usb")["names"],
+                         ("stark_usb_transport", "stark_storage_medium"))
+        self.assertEqual(chk.compare_components(UPROD, UEMU, REPO, "usb"), [])
+
+    def test_medium_comes_from_the_storage_image_dir(self):
+        self.assertEqual(USB["stark_storage_medium"],
+                         "test/emu/storage_image/components/stark_storage_medium")
+        self.assertEqual(USB["stark_usb_transport"],
+                         "test/emu/usb_image/components/stark_usb_transport")
+
+    def test_usb_transport_not_substituted(self):
+        emu = copy.deepcopy(UEMU)
+        emu["build_component_info"]["stark_usb_transport"] = copy.deepcopy(
+            UPROD["build_component_info"]["stark_usb_transport"])
+        msg = " ".join(chk.compare_components(UPROD, emu, REPO, "usb"))
+        self.assertIn("stark_usb_transport not substituted", msg)
+
+    def test_the_stack_must_be_in_both(self):
+        emu = copy.deepcopy(UEMU)
+        emu["build_components"].remove("espressif__esp_tinyusb")
+        del emu["build_component_info"]["espressif__esp_tinyusb"]
+        msg = " ".join(chk.compare_components(UPROD, emu, REPO, "usb"))
+        self.assertIn("component sets differ", msg)
+
+    def test_an_lf_substitute_is_refused_in_the_usb_image(self):
+        emu = copy.deepcopy(UEMU)
+        d = REPO + "/test/emu/lf_image/components/stark_lf_transport"
+        emu["build_component_info"]["stark_lf_transport"] = comp(d, [d + "/l.c"])
+        msg = " ".join(chk.compare_components(UPROD, emu, REPO, "usb"))
+        self.assertIn("stark_lf_transport comes from", msg)
+
+    def test_a_third_name_is_refused(self):
+        listed = chk.USB_SUBSTITUTED
+        try:
+            chk.USB_SUBSTITUTED = listed + ("stark_lf_transport",)
+            msg = " ".join(chk.compare_components(UPROD, UEMU, REPO, "usb"))
+        finally:
+            chk.USB_SUBSTITUTED = listed
+        self.assertIn("ADR-0037 allows at most 2", msg)
+
+    def test_other_contracts_unchanged(self):
+        self.assertEqual(len(chk.contract("storage")["names"]), 5)
+        self.assertEqual(len(chk.contract("radio")["names"]), 3)
+        self.assertEqual(len(chk.contract("lf")["names"]), 3)
+        for image in ("storage", "radio", "lf"):
+            self.assertNotIn("stark_usb_transport", chk.contract(image)["names"])
+
+    def test_usb_partitions_add_exactly_emufat(self):
+        c = chk.contract("usb")
+        prod = "nvs, data, nvs, , 24K,\n"
+        fat = "emufat, data, fat, , 1M,\n"
+
+        def check(emu):
+            return chk.compare_partitions(prod, emu, c["extra_partitions"], c["extra_names"])
+
+        self.assertEqual(check(prod + fat), [])
+        self.assertEqual(len(check(prod)), 1)
+        self.assertEqual(len(check(prod + fat + "x, data, fat, , 1M,\n")), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
