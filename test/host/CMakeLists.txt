@@ -628,6 +628,17 @@ foreach(lf_test em4100 hid_prox)
     add_test(NAME stark_${lf_test}_tests COMMAND run_${lf_test}_tests)
 endforeach()
 
+# stark_onewire's pure 1-Wire core (STARK-1103, ADR-0034) over the modelled bus
+# test/fake/fake_onewire.c, against scripts/gen_onewire_vectors.py.
+add_executable(run_onewire_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_onewire.c
+    ${STARK_COMPONENTS}/stark_onewire/onewire.c ${CMAKE_CURRENT_SOURCE_DIR}/../fake/fake_onewire.c)
+target_include_directories(run_onewire_tests PRIVATE ${STARK_COMPONENTS}/stark_onewire/include
+    ${STARK_COMPONENTS}/stark_err/include ${CMAKE_CURRENT_SOURCE_DIR}/../fake)
+target_compile_options(run_onewire_tests PRIVATE ${OUR_C_FLAGS})
+target_link_options(run_onewire_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVERAGE_FLAGS})
+target_link_libraries(run_onewire_tests PRIVATE unity)
+add_test(NAME stark_onewire_tests COMMAND run_onewire_tests)
+
 # stark_ble's pure advertising-PDU dissector (STARK-1002, ADR-0027) against
 # spec-derived vectors. Only the pure core; stark_err.c is not needed (enum only).
 set(BLE_INCLUDES ${STARK_COMPONENTS}/stark_ble/include)
