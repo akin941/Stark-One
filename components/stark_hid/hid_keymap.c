@@ -146,3 +146,19 @@ bool hid_keymap_name(const char *name, size_t len, uint8_t *usage, uint8_t *mod)
     }
     return false;
 }
+
+bool hid_keymap_char(uint8_t mods, uint8_t usage, char *out)
+{
+    if (mods != 0u && mods != HID_MOD_SHIFT) {
+        return false;
+    }
+    for (unsigned c = 0x20u; c <= 0x7Eu; c++) {
+        hid_key_t k;
+        if (hid_keymap_ascii((char)c, &k) && k.usage == usage &&
+            k.shift == (mods == HID_MOD_SHIFT)) {
+            *out = (char)c;
+            return true;
+        }
+    }
+    return false;
+}

@@ -38,7 +38,6 @@ LAYERS = {
     "stark_gfx": 2,
     # The 1-Wire protocol core (STARK-1103, ADR-0034): all-pure until STARK-1105.
     "stark_onewire": 2,
-    "stark_hid": 2,  # the USB-HID key map and reports (STARK-1201, ADR-0036)
     "stark_event": 3,  # L2 core + L3 port
     "stark_input": 3,  # L2 core + L3 service
     "stark_display": 3,
@@ -74,6 +73,9 @@ LAYERS = {
     # The LF lab module (STARK-1101…1104, ADR-0034/0035): L2 pure decoders and owner decision +
     # the L3 binding stark_lf.c, the module's one owner.
     "stark_lf": 3,
+    # The USB-HID cores (STARK-1201…1205, ADR-0036) and the L3 binding stark_hid.c, the USB
+    # stack's one owner.
+    "stark_hid": 3,
     # The LF module's wires: carrier, envelope and 1-Wire from the claimed lease, so classed
     # with its consumer like the CC1101's transport.
     "stark_lf_transport": 3,
@@ -108,7 +110,7 @@ SIDEWAYS = {
     ("stark_lab_transport", "stark_module"),  # the pin guard reads the table (STARK-0701)
 }
 
-PURE = {"stark_err", "stark_gfx", "stark_onewire", "stark_hid"}
+PURE = {"stark_err", "stark_gfx", "stark_onewire"}
 
 KEYWORDS = {"SRCS", "SRC_DIRS", "EXCLUDE_SRCS", "INCLUDE_DIRS", "PRIV_INCLUDE_DIRS",
             "REQUIRES", "PRIV_REQUIRES", "LDFRAGMENTS", "REQUIRED_IDF_TARGETS",

@@ -32,3 +32,7 @@ bool hid_keymap_ascii(char c, hid_key_t *out);
  * modifier (CTRL, SHIFT, ALT, GUI). A key sets *usage and clears *mod; a modifier sets *mod to
  * its bit and clears *usage. False for anything else, outputs untouched. */
 bool hid_keymap_name(const char *name, size_t len, uint8_t *usage, uint8_t *mod);
+
+/* The reverse of hid_keymap_ascii(): the printable character a press of `usage` with `mods`
+ * types (mods 0 or HID_MOD_SHIFT only). False, *out untouched, for anything else. */
+bool hid_keymap_char(uint8_t mods, uint8_t usage, char *out);

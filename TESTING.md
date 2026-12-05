@@ -250,6 +250,12 @@ that milestone before a scenario depends on them.
 | V2 | `test_hid_script.c` (host; `scripts/gen_hid_vectors.py`) | STARK-1202: the `stark-hid v1` parser and the output policy. 46 scripts are checked against an independent regular-expression reference: valid ones step by step, with counts and the duration estimate; every error kind with its line (header, unknown command (including REPEAT, LOOP, WHILE, INCLUDE, GOTO and STRING), argument, byte, combination, delay, long line). Each ADR-0036 §4 limit (4 096 bytes, 256 lines, 2 048 keystrokes, a 10 000 ms delay, a 120 000 ms run) is accepted at its value and refused one past it. A step-array overflow is refused as lines |
 | V2 | `test_hid_run.c` (host; `scripts/gen_hid_vectors.py`) | STARK-1203, the runner:
 | V2 | `usb/v12-usb-boot.toml` (USB test image); `scripts/test_check_emu_image.py` `UsbContract` (8 tests) | STARK-1204: the USB image boots with the fake host linked in and nothing installs the stack (no `emu-usb:` line), with internal RAM ≥ 200 000 at boot. The image's two-name contract (ADR-0037): the fake from its own directory, the medium from the storage image's, the stack present in both builds, a third name refused, and the other contracts unchanged |
+| V2 | `test_hid_session.c` (host) | STARK-1205: the HID session over a fake port.
+* Every transition, with arming sending no report.
+* Refused: arming without an accepted script, loading while armed, confirming without a host, starting unconfirmed, a confirmation lost with the host, and a second run on one confirmation.
+* Each end (done, a key at every millisecond, an unplug and a suspend at many points, a disarm) leaves the keys released, the LED off and the stack uninstalled.
+* The expected stream hash equals an independent host decode built from the generated US table.
+* The console lines never carry the script's text. |
 * four report sequences with their times against the reference;
 * every accepted vector paced at ≥ 10 ms, with presses and releases alternating;
 * an abort at every millisecond of a run, ending with exactly one release within one period (a delay cut short);
