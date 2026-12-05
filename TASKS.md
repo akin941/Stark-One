@@ -7339,6 +7339,29 @@ The console carries the type, bit counts and a hash, never an ID or a ROM code.
 
 **Deps.** STARK-1105.
 
+**As built (2026-12-05).**
+* **Screens.** `apps/app_lf` (title "RFID/1-Wire", category Lab, gated on `STARK_CAP_LF125`). Home
+  is "Read tag", "Tag", "1-Wire scan", "Devices" and "Save to card".
+* **Worker.** Reads, scans and saves run one at a time on the app worker (`lf_work.c`).
+* **The card file.** It comes from the pure `lf_log.c` (`test_lf_log.c`, 6 tests). The format is
+  docs/lf-format.md. The file is written atomically and read back with length and FNV-1a hash
+  compared.
+* **The console** carries the tag kind, bit and frame counts, device counts and families, never an
+  ID or a ROM code. The scenes forbid the vectors' IDs.
+* **Launcher.** The new launcher row sorts between NFC and SPI. On every image without the module
+  it is dimmed and skipped by the walks, so no key schedule changed. The later rows' logged index
+  moved by one, and the registry line now lists 20 apps: 23 scenario files updated mechanically,
+  and nothing else in them.
+* **Scenes on the LF image.** These include STARK-1105's AC 1:
+  * `v11-lf-read`: EM4100, HID and an empty field.
+  * `v11-lf-onewire`: a DS18B20 and a DS1990A, the list and both details, and a line held low.
+  * `v11-lf-save`: `lf_0001`, `lf_0002`, then refused without a card.
+  * `v11-lf-pulled`: the module pulled mid-read, handled when the read ends.
+* **The medium's mount transient** at boot puts the LF image's all-time minimum at about
+  198 800 B. The free heap stays at about 207 200 B. The floor stays at 200 000. ADR-0035's
+  addendum records the scoped harness key that gates `int` everywhere and `int_min` at boot, and
+  that fails on any new low after the mount.
+
 ## STARK-1107 — read-only gate for the LF/1-Wire family
 
 **Goal.** A `scripts/check_lf_ro.py`, like `check_radio_rx.py`:

@@ -49,7 +49,7 @@ presses = [
     { key = "BACK", at_ms = 14900, hold_ms = 60 },  # leave the app
 ]
 expect = [
-    'menu: sel=18 "UART"',
+    'menu: sel=19 "UART"',
     "uartapp: log on",
     "lab: uart open 115200 8N1",
     "uartapp: monitor 115200 8N1",

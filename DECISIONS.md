@@ -2843,3 +2843,24 @@ transport task, and amends one ADR-0034 detail on purpose.
 
 **Revisit trigger:** a second module that wants `MOD_CS` as a GPIO (then a wiring bit of its own
 may pay), or the V1 parts task moving the 1-Wire line.
+
+**Addendum (STARK-1106): the medium's mount transient on the LF image.**
+* **What happens.** On the LF test image the emulated card (the storage image's flash-FAT medium,
+  with wear levelling) takes about 9 KB of internal RAM while it mounts at boot, and gives it back.
+  The all-time minimum (`int_min`) after that mount is about 198 800 bytes, while the free internal
+  heap (`int`) stays at about 207 200.
+* **Why it is not the app.** The transient happens before any LF code runs (the first stark_diag
+  line after `storage: mounted` already shows it). The radio image has the same transient but a
+  larger heap, because its radio libraries are fakes, so it never showed.
+* **The production image is not affected.** In the emulator it has no card. A real microSD's
+  mount transient is a V1 measurement, alongside the radios' (ADR-0031 §7).
+* **The new harness key.** The 200 000-byte floor is not lowered. `scripts/test_emu.py` gains a
+  scoped key, `mem_medium_transient = "<why>"`, refused on the production image. With it:
+  * `int` stays gated at every `diag: mem` point.
+  * `int_min` is gated at the `boot` point, which comes before the mount.
+  * After boot, `int_min` must not move at all: a lower value at any later point fails as a new
+    low, not the medium's transient. Six unit tests pin each of these rules.
+* **Limitation.** A new low by the app between the transient and the floor would not show in
+  `int_min`. The app's sessions allocate nothing: their buffers are static, the read scratch is in
+  PSRAM, and the worker's stack is the app manager's.
+

@@ -538,6 +538,12 @@ int_big=155648 dma=203384` (−192 B against STARK-1103; nothing is allocated or
 image 1 305 840 B (0x13ecb0, +1 424 B), 0 warnings. The LF test image boots with int_min 209 204;
 its figures are that image's only.
 
+**STARK-1106 (the RFID/1-Wire app).** Production boot `int=210024 int_min=209952` (−1 052 B against
+STARK-1105: the app and its static state; gate ≥ 200 000); PSRAM free at boot 32 768 B lower (the
+read's 8 192-edge scratch, `linker.lf`). Production 27/27, the changed storage scenes 9/9, radio 6/6,
+LF 7/7. On the LF test image `int` stays at 207 200 B through every read, scan and save; its all-time
+minimum after boot (198 816 B) is the flash-FAT test medium's mount transient (ADR-0035 addendum).
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

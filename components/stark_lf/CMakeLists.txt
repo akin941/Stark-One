@@ -10,6 +10,7 @@ idf_component_register(
         "hid_prox.c"
         "lf_mod.c"
         "lf_session.c"
+        "lf_log.c"
         "stark_lf.c"
     INCLUDE_DIRS
         "include"
