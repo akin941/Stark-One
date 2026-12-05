@@ -35,6 +35,8 @@
 #               image's own fakes; check_emu_image.py --image lf proves its three-name contract.
 #   esp-emulator-lf — test/emu/lf/*.toml on that image (STARK-1104…): the LF module claimed,
 #               its bits confirmed and withdrawn, and the internal-RAM floor of that image.
+#   esp-emulator-power — test/emu/power/*.toml on the production image (STARK-1302…): the
+#               screen dims, turns off and wakes, and the waking key on a dark screen is consumed.
 #   emu-usb-image — builds the emulator USB test image (ADR-0037): the USB transport replaced
 #               by a fake host and the storage medium by the storage image's;
 #               check_emu_image.py --image usb proves its two-name contract.
@@ -239,6 +241,33 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: stark-one-emu-logs
+          path: build/emu/
+          if-no-files-found: ignore
+
+  esp-emulator-power:
+    name: esp-emulator-power
+    needs: firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download firmware
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-firmware
+          path: build
+
+      # The power scenes idle for minutes of emulated time (ADR-0038), about 1/7 of real speed:
+      # a job of their own, beside the production scenes, keeps both short.
+      - name: scripts/test_emu.sh test/emu/power/*.toml
+        run: scripts/test_emu.sh test/emu/power/*.toml
+
+      - name: Upload power emulator logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-power-logs
           path: build/emu/
           if-no-files-found: ignore
 

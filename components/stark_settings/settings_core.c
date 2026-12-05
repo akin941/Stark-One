@@ -7,6 +7,7 @@
 static const char *const k_volume[] = {"Off", "Low", "Medium", "High"};
 static const char *const k_repeat[] = {"Slow", "Normal", "Fast"};
 static const char *const k_loglvl[] = {"Error", "Warn", "Info", "Debug"};
+static const char *const k_scroff[] = {"Off", "1 min", "2 min", "5 min", "10 min"};
 
 /* The only place a setting is defined (TASKS.md STARK-0204). */
 static const stark_setting_desc_t k_desc[STARK_SET_COUNT] = {
@@ -14,6 +15,7 @@ static const stark_setting_desc_t k_desc[STARK_SET_COUNT] = {
     [STARK_SET_VOLUME] = {"volume", "volume", 0, 3, 1, 3, k_volume},
     [STARK_SET_REPEAT] = {"repeat", "repeat", 0, 2, 1, 1, k_repeat},
     [STARK_SET_LOG_LEVEL] = {"loglvl", "loglvl", 0, 3, 1, 2, k_loglvl},
+    [STARK_SET_SCREEN_OFF] = {"scroff", "scroff", 0, 4, 1, 2, k_scroff},
 };
 
 const stark_setting_desc_t *settings_desc(stark_setting_t key)

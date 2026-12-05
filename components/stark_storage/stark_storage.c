@@ -36,6 +36,7 @@ static atomic_bool s_req_eject;
 static atomic_bool s_req_mount;
 static atomic_bool s_io_error;
 static uint32_t s_next_flush_ms; /* storage task only */
+static bool s_was_mounted;       /* storage task only */
 static portMUX_TYPE s_space_lock = portMUX_INITIALIZER_UNLOCKED;
 static stark_medium_space_t s_space; /* cached at mount, under s_space_lock */
 
@@ -193,6 +194,15 @@ static void storage_task(void *arg)
             run(STORAGE_IN_IO_ERROR, STARK_OK);
         }
         run(STORAGE_IN_TICK, STARK_OK);
+        /* NOTE: a fresh mount flushes the lines buffered since boot at once, not a whole flush
+         * period later: they reach the card sooner, and the card's first write (wear levelling
+         * takes a sector buffer for it) is not left to fall on the diagnostics' periodic heap
+         * sample, which is on the same 10 s period (found by STARK-1302's soaks). */
+        bool mounted = s_core.state == STARK_STORAGE_MOUNTED;
+        if (mounted && !s_was_mounted) {
+            s_next_flush_ms = now_ms();
+        }
+        s_was_mounted = mounted;
         uint32_t wait = storage_core_wait_ms(&s_core, now_ms());
         uint32_t to_flush = s_next_flush_ms - now_ms();
         if (s_core.state == STARK_STORAGE_MOUNTED && (int32_t)to_flush >= 0 && to_flush < wait) {

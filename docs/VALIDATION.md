@@ -635,6 +635,21 @@ Not a V0.x prerequisite. When the breadboard exists (ROADMAP "V1 prototype"):
   radios' internal heap at start and under simultaneous scanning (≥ 200 000 B), PSRAM
   task stacks under flash writes, RF, coexistence, timing and power.
 
+
+---
+
+### 3.14 V2 — power management, part 1 (ADR-0038)
+
+The idle policy is pure and host-tested (STARK-1301). On the production image the service dims and
+turns the backlight off, and the waking key on a dark screen is consumed (STARK-1302). esp-emu
+draws the panel but has no backlight current, so the levels show only as log lines.
+
+| Stage | Production image | Physical HIL (V1) |
+| --- | --- | --- |
+| ACTIVE → DIM → OFF on time; a key from OFF consumed, from DIM delivered | ✅ `power/v13-power-idle`, `v13-power-dim`; to the millisecond in `test_power_idle` | **UNVERIFIED** — backlight current at 100 %, 20 %, 0 |
+| "Screen off" set, committed, applied; Off never dims | ✅ `power/v13-power-setting`, `test_ui_settings` | — |
+| Every earlier scene unchanged under the default (2 min; the longest key gap is 52 s) | ✅ the full production set, the soaks | — |
+
 ---
 
 ## 5. Running it

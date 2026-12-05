@@ -165,7 +165,7 @@ static void test_run_all_runs_the_automated_checks_then_walks_the_operator_throu
     TEST_ASSERT_TRUE(ui_port_log_contains("selftest: ram pass 32768 B"));
     TEST_ASSERT_TRUE(
         ui_port_log_contains("selftest: flash pass 4 MB, image 556784 B, sha 1a2b3c4d"));
-    TEST_ASSERT_TRUE(ui_port_log_contains("selftest: settings pass 4 settings valid, from nvs"));
+    TEST_ASSERT_TRUE(ui_port_log_contains("selftest: settings pass 5 settings valid, from nvs"));
     TEST_ASSERT_TRUE(ui_port_log_contains("selftest: storage skip no card"));
     TEST_ASSERT_TRUE(ui_port_log_contains("selftest: module bus pass table agrees with probes"));
     TEST_ASSERT_TRUE(ui_port_log_contains("selftest: events and stacks pass drops 0"));

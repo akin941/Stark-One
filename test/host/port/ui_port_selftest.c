@@ -70,7 +70,7 @@ void ui_port_selftest_reset(void)
     memset(s_runs, 0, sizeof s_runs);
     ui_port_selftest_outcome(0, ST_PASS, "32768 B");
     ui_port_selftest_outcome(1, ST_PASS, "4 MB, image 556784 B, sha 1a2b3c4d");
-    ui_port_selftest_outcome(2, ST_PASS, "4 settings valid, from nvs");
+    ui_port_selftest_outcome(2, ST_PASS, "5 settings valid, from nvs");
     ui_port_selftest_outcome(3, ST_SKIP, "no card");
     ui_port_selftest_outcome(4, ST_PASS, "table agrees with probes, 2 slots");
     ui_port_selftest_outcome(5, ST_PASS, "drops 0, 9 tasks, min stack 612 B");

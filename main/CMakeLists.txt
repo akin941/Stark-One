@@ -58,6 +58,7 @@ idf_component_register(
         stark_module
         stark_module_transport
         stark_nfc
+        stark_power
         stark_settings
         stark_storage
         stark_subghz
