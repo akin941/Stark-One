@@ -7815,6 +7815,19 @@ for the state machine over a fake transport.
 
 **Deps.** STARK-1206, 1207.
 
+**As built (2026-12-05).**
+* **The soak.** `test/emu/soak/v12-soak.toml` runs on the USB image as CI soak matrix entry `v12`.
+  Its three passes each open the app, type hello.txt and save the record, end long.txt early (an
+  abort key in passes 1 and 2, an unplug in pass 3) and leave. It passed first time:
+  * root heap Δ 96 B;
+  * `int` ≥ 209 236 at 28 points;
+  * `hid-stop` spread 0 B;
+  * `hid_0001` … `hid_0003` written and read back.
+* **The checklist.** `docs/bringup/v1-hid.md` has 22 blank checks, and ROADMAP V1 exit 16 points
+  at it.
+* **The record.** Measurements carry "V2 USB-HID exit criteria". ROADMAP and README carry the
+  status. No firmware change.
+
 ---
 
 ## Task hygiene rules for the implementing agent

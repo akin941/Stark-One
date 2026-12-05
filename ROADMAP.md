@@ -441,6 +441,17 @@ simulated milestones (ADR-0011):
     EM4100 tag and HID card read with their range; our own DS18B20 against a reference and our own
     iButton's contact; hot-plug; the read file on a real card; coexistence, current, heap and
     stacks. The procedure is `docs/bringup/v1-lf.md` (25 blank checks, written by STARK-1108).
+16. **Deferred V2 USB-HID gates** (ADR-0036 §7, ADR-0037). The checks:
+    * enumeration as one boot keyboard with Espressif's VID and no serial, on our own Linux,
+      macOS and Windows machines;
+    * nothing typed at boot, on a plug, or on arming;
+    * typing accuracy at the 10 ms period in a text editor;
+    * the abort key's latency, and the keys-up report on an unplug, a suspend and an abort;
+    * the console and flashing unaffected while armed;
+    * the record on a real card;
+    * the armed state's memory, the TinyUSB task's stack and current.
+
+    The procedure is `docs/bringup/v1-hid.md` (22 blank checks, written by STARK-1208).
 
 ---
 
@@ -650,8 +661,17 @@ and nothing is covert.
    free. Enumeration on real hosts, typing accuracy, abort latency and the armed state's memory are
    a V1-style HIL step (`docs/bringup/v1-hid.md`). Everything above is software and emulator work.
 
-**Tasks:** STARK-1200 … STARK-1208 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-05
-(STARK-1200).
+**Tasks:** STARK-1200 … STARK-1208 in [TASKS.md](TASKS.md).
+
+**Status: complete (software / emulator-verified), 2026-12-05.**
+* Exits 1–4 are met in software. The evidence is in docs/measurements.md, "V2 USB-HID exit
+  criteria".
+* Exit 5:
+  * **Met in software:** the production boot with the stack linked is 207 540 B, above the floor.
+  * **Not claimed:** the rest is ROADMAP V1 exit 16 and `docs/bringup/v1-hid.md` (22 blank
+    checks). No USB host has seen the firmware.
+* ADR-0037 sets the USB test image's contract. The ADR-0036 addendum records the launcher
+  placement, the no-heap rule for the app, and why the real install cannot run in esp-emu.
 
 **Guardrails (SECURITY_SCOPE §4.8):**
 * Our own, consenting machines only.
