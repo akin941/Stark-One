@@ -650,13 +650,16 @@ target_link_libraries(run_onewire_tests PRIVATE unity)
 add_test(NAME stark_onewire_tests COMMAND run_onewire_tests)
 
 # stark_hid's pure USB-HID core (STARK-1201/1202, ADR-0036): the US key map, boot-keyboard
-# reports, the stark-hid v1 parser and the output policy, against scripts/gen_hid_vectors.py.
+# reports, the stark-hid v1 parser, the output policy and the runner (STARK-1203), against
+# scripts/gen_hid_vectors.py.
 set(HID_INCLUDES ${STARK_COMPONENTS}/stark_hid/include ${CMAKE_CURRENT_SOURCE_DIR}/../fake)
 set(HID_SRC_hid_keymap ${STARK_COMPONENTS}/stark_hid/hid_keymap.c
     ${STARK_COMPONENTS}/stark_hid/hid_report.c)
 set(HID_SRC_hid_script ${STARK_COMPONENTS}/stark_hid/hid_script.c
     ${STARK_COMPONENTS}/stark_hid/hid_policy.c ${STARK_COMPONENTS}/stark_hid/hid_keymap.c)
-foreach(hid_test hid_keymap hid_script)
+set(HID_SRC_hid_run ${STARK_COMPONENTS}/stark_hid/hid_run.c ${HID_SRC_hid_script}
+    ${STARK_COMPONENTS}/stark_hid/hid_report.c)
+foreach(hid_test hid_keymap hid_script hid_run)
     add_executable(run_${hid_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${hid_test}.c
         ${HID_SRC_${hid_test}})
     target_include_directories(run_${hid_test}_tests PRIVATE ${HID_INCLUDES})
