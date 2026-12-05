@@ -20,6 +20,8 @@ typedef enum {
     STARK_SET_VOLUME,     /* 0 Off, 1 Low, 2 Medium, 3 High (default) */
     STARK_SET_REPEAT,     /* key repeat: 0 Slow, 1 Normal (default), 2 Fast */
     STARK_SET_LOG_LEVEL,  /* 0 Error, 1 Warn, 2 Info (default), 3 Debug */
+    STARK_SET_SCREEN_OFF, /* 0 Off, 1 = 1 min, 2 = 2 min (default), 3 = 5 min, 4 = 10 min (ADR-0038)
+                           */
     STARK_SET_COUNT
 } stark_setting_t;
 

@@ -7921,6 +7921,39 @@ pass 114/114. No firmware caller yet.
 
 **Deps.** STARK-1301.
 
+**As built (2026-12-05).**
+* **The service.** `components/stark_power/stark_power.c` becomes L3, with sideways edges to
+  `stark_event`, `stark_display`, `stark_input` and `stark_settings`.
+* **The UI hooks.** `stark_ui_set_hooks(key_filter, frame)` is set by `main`. The filter sees
+  every key event before the chords and the screens. The frame hook runs once per UI frame and
+  advances the policy.
+* **The waking key.** A key on a dark screen starts swallowing: every event of that key is
+  consumed until its RELEASE, so neither its SHORT nor its LONG reaches anything.
+* **The setting.** `STARK_SET_SCREEN_OFF` ("scroff": Off, 1, 2, 5, 10 min; default 2). It is a
+  row in the Settings app, before "Restore defaults", and `settings_apply.c` sends it and the
+  brightness to `stark_power_settings_changed()`.
+* **Logging.** The `settings: loaded` line is unchanged. The new setting is logged as
+  `power: screen off after <n> min` (or `never`).
+* **The scenes.** `test/emu/power/v13-power-idle`, `-dim` and `-setting` run in a CI job of their
+  own, `esp-emulator-power`. They idle for minutes of emulated time, at about 1/7 of real speed,
+  so each has `wall_limit_s = 2400`.
+* **Tests changed.**
+  * `test_ui_settings`: a new golden hash for the five-row screen (rendered and inspected), the
+    Screen off row stepped, `committed n=3`.
+  * The self-test's evidence: "5 settings valid".
+  * `v02-settings-persist` and `v02-soak`: Restore defaults is now row 5.
+* **Measured.** Production boot `int_min` 207 508 with the service linked (−32 B).
+* **A finding in storage.** The storage image's `v02-soak` and `v05-soak` failed `heap_delta_max`
+  (4 004 B) on every run. Cause:
+  * the log's first flush to the card comes one flush period (10 s) after the mount;
+  * the card's first write takes a wear-levelling sector buffer for a moment;
+  * the power service's few milliseconds at boot moved that write onto the diagnostics'
+    periodic heap sample, which is on the same 10 s period, so the sample recorded the moment's
+    low.
+
+  The storage task now flushes at once on a mount. The lines reach the card sooner, the soaks'
+  heap Δ is 0, and no gate changed.
+
 ## STARK-1303 — visible work holds the screen on
 
 **Goal.** While an app's worker runs, the power service holds the policy, and it releases the hold

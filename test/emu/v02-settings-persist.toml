@@ -45,7 +45,7 @@ expect = [
     "settings: applied brightness=80",
     "settings: applied volume=2",
     "app: start settings",
-    'menu: sel=4 "Restore defaults"',
+    'menu: sel=5 "Restore defaults"',
     'dialog: open "Restore defaults?"',
     "dialog: ok",
     "settings: brightness=100",

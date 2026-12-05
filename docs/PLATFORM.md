@@ -58,6 +58,7 @@ grep -rlE '#include[ ]+[<"](driver/|esp_|freertos/|hal/|soc/|nvs|sdmmc|esp_priva
 | BLE analysis service + NimBLE observer port (receive-only, lazy) | `stark_ble/stark_ble.c`, `stark_ble_transport/ble_transport.c` |
 | USB-HID keyboard port: `espressif/esp_tinyusb` `==3.0.1` (Apache-2.0, carrying TinyUSB, MIT), one boot-keyboard interface, installed only when the HID app arms it (ADR-0036, STARK-1204) | `stark_usb_transport/usb_transport_hw.c` |
 | USB-HID service: the stack's one owner, the run on an app worker, the status LED held on while typing (STARK-1205) | `stark_hid/stark_hid.c` |
+| Power service: the backlight's idle level, the waking-key filter (STARK-1302, ADR-0038) | `stark_power/stark_power.c` |
 | Composition root, settings appliers, target self-test | `main/stark_main.c`, `main/settings_apply.c`, `main/selftest_target.c` |
 | About / Hello apps (firmware description) | `apps/app_about/app_about.c`, `apps/app_hello/app_hello.c` |
 

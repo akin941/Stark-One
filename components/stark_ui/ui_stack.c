@@ -181,12 +181,24 @@ stark_err_t stark_ui_pop_to_root(void)
 
 /* ---- events ----------------------------------------------------------- */
 
+static stark_ui_key_filter_fn s_key_filter;
+static stark_ui_frame_fn s_frame;
+
+void stark_ui_set_hooks(stark_ui_key_filter_fn key_filter, stark_ui_frame_fn frame)
+{
+    s_key_filter = key_filter;
+    s_frame = frame;
+}
+
 static void on_bus_event(const stark_event_t *e, void *ctx)
 {
     (void)ctx;
     stark_screen_t *t = top();
     if (t == NULL) {
         return;
+    }
+    if (e->type == STARK_EVT_KEY && s_key_filter != NULL && s_key_filter(e)) {
+        return; /* consumed before any screen or global chord sees it (ADR-0038 §3) */
     }
     /* Global navigation first, before any screen can consume it
      * (ARCHITECTURE §6.7): OK+BACK is reserved for a future soft reset, and
@@ -270,6 +282,9 @@ void stark_ui_tick(void)
         return;
     }
     uint64_t start_us = stark_hal_now_us();
+    if (s_frame != NULL) {
+        s_frame();
+    }
     (void)stark_event_dispatch(UINT32_MAX);
 
     stark_screen_t *screen = top();

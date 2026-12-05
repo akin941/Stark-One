@@ -21,6 +21,7 @@
 #include "settings_apply.h"
 #include "storage_ui.h"
 #include "module_bridge.h"
+#include "stark_power.h"
 #include "selftest_target.h"
 #include "stark_app.h"
 #include "app_registry.h"
@@ -132,6 +133,13 @@ void app_main(void)
     }
     if (err != STARK_OK) {
         stark_panic("ui init", err);
+    }
+    /* Not boot-critical: without it the backlight simply stays at the brightness setting. The
+     * UI's hooks are the power service's (ADR-0038): a dark screen's waking key is consumed. */
+    if (stark_power_init() == STARK_OK) {
+        stark_ui_set_hooks(stark_power_key_filter, stark_power_frame);
+    } else {
+        STARK_LOGE("boot", "power init failed");
     }
     if (xTaskCreatePinnedToCore(stark_ui_task, "stark_ui", 6 * 1024, NULL, 5, NULL, 1) != pdPASS) {
         stark_panic("ui task", STARK_ERR_NO_MEM);

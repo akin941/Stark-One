@@ -18,6 +18,7 @@ static const ui_menu_item_t k_items[] = {
     [STARK_SET_VOLUME] = {.label = "Volume"},
     [STARK_SET_REPEAT] = {.label = "Key repeat"},
     [STARK_SET_LOG_LEVEL] = {.label = "Log level"},
+    [STARK_SET_SCREEN_OFF] = {.label = "Screen off"},
     [ROW_RESTORE] = {.label = "Restore defaults"},
 };
 static ui_menu_t s_menu;
