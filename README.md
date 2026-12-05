@@ -45,6 +45,18 @@ architecture, own module standard, own PCB, own enclosure.
 > radio, so the app path runs on a radio test image with fake transports; real scanning, the real
 > stacks' memory, PSRAM stacks under flash writes and RF are V1 gates (`docs/bringup/v1-radio.md`,
 > ROADMAP V1 exit 14).
+>
+> **V2 RFID/1-Wire: complete (software / emulator-verified, 2026-12-05; STARK-1100 … 1108,
+> ADR-0034, ADR-0035).**
+> * **What it does.** An LF lab module reads our own 125 kHz EM4100 tags and HID Prox cards,
+>   scans its 1-Wire bus for iButtons and DS18B20 thermometers, and saves a read to the card
+>   (`docs/lf-format.md`).
+> * **Read-only by construction.** The firmware cannot emulate, clone or write a tag or a device,
+>   and `scripts/check_lf_ro.py` fails CI if that changes.
+> * **How it was tested.** esp-emu has no coil and no bus, so the path runs on an LF test image
+>   with a fake transport.
+> * **What is left for V1.** Real tags, the coil, the 1-Wire timing and the card are V1 gates
+>   (`docs/bringup/v1-lf.md`, ROADMAP V1 exit 15).
 
 ## Documents
 

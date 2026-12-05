@@ -434,6 +434,13 @@ simulated milestones (ADR-0011):
     reference; busy air and full tables; coexistence; the survey file on a real card and a pull
     during a save; stack peaks, current draw and the enclosure. The procedure is
     `docs/bringup/v1-radio.md` (25 blank checks, written by STARK-1009).
+15. **Deferred V2 RFID/1-Wire gates** (ADR-0034 §6, ADR-0035): the LF module's descriptor and claim
+    on the board; no field outside a read, and a steady 125 kHz carrier inside one; the envelope
+    into RMT and the comparator threshold; 1-Wire levels and slot timing on a logic analyser;
+    nothing but the six read and convert commands on the bus, and a field never modulated; our own
+    EM4100 tag and HID card read with their range; our own DS18B20 against a reference and our own
+    iButton's contact; hot-plug; the read file on a real card; coexistence, current, heap and
+    stacks. The procedure is `docs/bringup/v1-lf.md` (25 blank checks, written by STARK-1108).
 
 ---
 
@@ -585,8 +592,16 @@ not merely disabled.
 5. Coil coupling, read range, the comparator, 1-Wire timing and real tags and devices are a
    V1-style HIL step and are deferred. Everything above is software and emulator work.
 
-**Tasks:** STARK-1100 … STARK-1108 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-04
-(STARK-1100).
+**Tasks:** STARK-1100 … STARK-1108 in [TASKS.md](TASKS.md).
+
+**Status: complete (software / emulator-verified), 2026-12-05.**
+* Exits 1–4 are met in software. The evidence is in docs/measurements.md, "V2 RFID/1-Wire exit
+  criteria".
+* Exit 5 is ROADMAP V1 exit 15 and `docs/bringup/v1-lf.md` (25 blank checks). None of it is
+  claimed: no tag, coil or 1-Wire device has been in front of the firmware.
+* ADR-0035 amended ADR-0034's module caps to `0x318` and gave one service ownership of the module.
+* Its addendum records how the memory floor is applied on the LF test image; the floor is
+  unchanged.
 
 **Guardrails:**
 * Read and identify only.

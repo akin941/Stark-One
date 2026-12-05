@@ -544,6 +544,28 @@ read's 8 192-edge scratch, `linker.lf`). Production 27/27, the changed storage s
 LF 7/7. On the LF test image `int` stays at 207 200 B through every read, scan and save; its all-time
 minimum after boot (198 816 B) is the flash-FAT test medium's mount transient (ADR-0035 addendum).
 
+### V2 RFID/1-Wire exit criteria — evidence (ROADMAP.md "V2 — 125 kHz RFID and 1-Wire", ADR-0034, ADR-0035)
+
+V2 RFID/1-Wire completion is **software / emulator verified** (STARK-1108, 2026-12-05). The physical
+half (exit 5) is ROADMAP V1 exit 15 and `docs/bringup/v1-lf.md` (25 blank checks). It is **not
+claimed**: every in-app figure below comes from the LF test image's fakes.
+
+| # | Criterion | Software evidence | Physical evidence |
+| --- | --- | --- | --- |
+| 1 | EM4100, HID FSK and 1-Wire cores against spec-derived vectors, with jitter and both polarities, against an independent reference, no ESP-IDF dependency | `test_em4100` (57 vectors, every single-bit flip, every prefix), `test_hid_prox` (35 vectors; the two decoders refuse each other's), `test_onewire` (CRC-8 against the application note, searches over buses of 1–8, 32 scratchpads, all 256 command bytes); `gen_lf_vectors.py` / `gen_onewire_vectors.py` references agree before writing; `check_layers.py` green; clang-tidy clean | — (pure code) |
+| 2 | A tag read and a 1-Wire search against a fake transport, in the emulator | `lf/v11-lf-read` (EM4100, HID, empty field), `v11-lf-onewire` (DS18B20 + DS1990A, a held line), `v11-lf-module`, `v11-lf-line-low`, `v11-lf-open-fails`, `v11-lf-pulled`; `test_lf_session`, `test_lf_mod` | Open: checks 1–8, 10–20 |
+| 3 | Tag type and ID, devices and a temperature in the app; reads saved to `logs/` on the card, read back and matching, never on the console | `lf/v11-lf-save` (`lf_0001`, `lf_0002`, refused without a card), `test_lf_log`; **`soak/v11-soak`**: three passes of open, EM4100 read, HID read, scan, save and leave, with the module pulled and plugged back between passes 2 and 3 — `lf_0001` … `lf_0003`, 203 B each, read back matching; root heap 207 296 → 207 200 B (Δ 96 B); 19 `diag: mem` points, `int` ≥ 207 200 at every one; `lf-stop` spread 0 B over 3 stops; the vectors' IDs and ROM fragments forbidden on the console | Open: checks 21–22 |
+| 4 | No emulate, clone, tag-write or 1-Wire memory-write primitive; the bits gate the app and are confirmed only by the module's driver | **`scripts/check_lf_ro.py`** in `check.sh` every CI run (15 unit tests); `app_lf.caps_required = STARK_CAP_LF125`, confirmed by `stark_lf` on the claim (`test_lf_mod`, `v11-lf-module`) | Open: check 9 |
+| 5 | Physical validation deferred | — | `docs/bringup/v1-lf.md`, all 25 |
+
+**Closing figures (STARK-1108; no firmware changed since STARK-1106):**
+* Production boot internal free is 210 024 B (`int_min` 209 952; gate ≥ 200 000; PSRAM not
+  counted). The LF read's 32 KB scratch is in PSRAM. The image is 0 warnings.
+* The LF test image's all-time minimum after its boot (198 816 B) is the flash-FAT test medium's
+  mount transient (ADR-0035 addendum). Its free heap never falls below 207 200 B in any scene or
+  in the soak.
+* A real microSD's mount transient is a V1 measurement.
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the
