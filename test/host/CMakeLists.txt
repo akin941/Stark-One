@@ -673,6 +673,15 @@ foreach(hid_test hid_keymap hid_script hid_run hid_session hid_record)
     add_test(NAME stark_${hid_test}_tests COMMAND run_${hid_test}_tests)
 endforeach()
 
+# stark_power's idle policy (STARK-1301, ADR-0038).
+add_executable(run_power_idle_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_power_idle.c
+    ${STARK_COMPONENTS}/stark_power/power_idle.c)
+target_include_directories(run_power_idle_tests PRIVATE ${STARK_COMPONENTS}/stark_power/include)
+target_compile_options(run_power_idle_tests PRIVATE ${OUR_C_FLAGS})
+target_link_options(run_power_idle_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVERAGE_FLAGS})
+target_link_libraries(run_power_idle_tests PRIVATE unity)
+add_test(NAME stark_power_idle_tests COMMAND run_power_idle_tests)
+
 # stark_ble's pure advertising-PDU dissector (STARK-1002, ADR-0027) against
 # spec-derived vectors. Only the pure core; stark_err.c is not needed (enum only).
 set(BLE_INCLUDES ${STARK_COMPONENTS}/stark_ble/include)

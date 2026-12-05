@@ -38,6 +38,7 @@ LAYERS = {
     "stark_gfx": 2,
     # The 1-Wire protocol core (STARK-1103, ADR-0034): all-pure until STARK-1105.
     "stark_onewire": 2,
+    "stark_power": 2,  # the backlight's idle policy (STARK-1301, ADR-0038)
     "stark_event": 3,  # L2 core + L3 port
     "stark_input": 3,  # L2 core + L3 service
     "stark_display": 3,
@@ -110,7 +111,7 @@ SIDEWAYS = {
     ("stark_lab_transport", "stark_module"),  # the pin guard reads the table (STARK-0701)
 }
 
-PURE = {"stark_err", "stark_gfx", "stark_onewire"}
+PURE = {"stark_err", "stark_gfx", "stark_onewire", "stark_power"}
 
 KEYWORDS = {"SRCS", "SRC_DIRS", "EXCLUDE_SRCS", "INCLUDE_DIRS", "PRIV_INCLUDE_DIRS",
             "REQUIRES", "PRIV_REQUIRES", "LDFRAGMENTS", "REQUIRED_IDF_TARGETS",
