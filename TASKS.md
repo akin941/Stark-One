@@ -7200,6 +7200,21 @@ real card at bring-up (STARK-1108's checklist). Production image unchanged in si
 **Deps.** None. **Security.** The command table is the read-only rule's first half (ADR-0034 §4).
 **Physical HIL.** None.
 
+**As built (2026-12-05).** One source, `components/stark_onewire/onewire.c` (L2, all-pure), in
+place of the four planned files; the bus is three callbacks (`ow_bus_t`). The only byte writer is
+static: commands go through `ow_command()` (the six-entry table, `STARK_ERR_NOT_SUPPORTED` and
+nothing on the wire otherwise) and `ow_match_rom()` (0x55 and the address). A code with family 0
+is invalid even with a matching CRC, so a line held low (all zeros) is an error, not a device; the
+DS18B20 decode also checks the configuration register's fixed bits for the same reason, and returns
+the temperature in sixteenths of a degree (exact), masking the undefined low bits per resolution.
+The modelled bus is `test/fake/fake_onewire.{c,h}` (wired-AND search, Match/Skip ROM, Convert T,
+Read Scratchpad, a command log), which STARK-1104's fake transport will drive. Vectors:
+`scripts/gen_onewire_vectors.py` (CRC by plain polynomial long division, checked against the
+application-note example; search order by sorting) — 10 codes on five buses (1, 2, 3 and 8
+devices, and two codes one serial bit apart: two codes cannot differ only in their CRC byte's
+last bit and both be valid, so AC 1's "last bit" is the serial's last), 32 scratchpads from -55 C to
++125 C at every resolution. `test_onewire.c`: 9 tests, the command table over all 256 bytes.
+
 ## STARK-1104 — LF lab module: descriptor, capability bits, transport seam, fake, LF test image
 
 **Goal.**
