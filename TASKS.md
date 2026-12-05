@@ -7374,6 +7374,20 @@ The check runs in `check.sh` with unit tests.
 
 **Deps.** STARK-1104.
 
+**As built (2026-12-05).** `scripts/check_lf_ro.py` (in `check.sh` as `lf-read-only`, 15 unit tests in
+`scripts/test_check_lf_ro.py`). It checks:
+* The forbidden-identifier rule (emulate, clone, spoof, T5577, EM4305, tag writes and replays)
+  applies to the family's code: `stark_lf`, `stark_lf_transport`, `stark_onewire` and `app_lf`. The
+  NFC app's NDEF write to our own tags is a separate scope row (ADR-0020); the first run flagged
+  it, so the rule was narrowed to the family.
+* Every `stark_lf_transport_*` call outside the transport is in `stark_lf.c`.
+* The transport's bit writer is called once, from the `ow_bus_t` write adapter. This is the
+  enforcement STARK-1104's AC 3 deferred here.
+* The carrier (`stark_hal_pwm_square`) is called only in the transport.
+* The transport header names no send, modulate or write function but that writer.
+* `stark_onewire`'s `write_byte` is static, and `ow_command_allowed()` admits exactly the six
+  commands, resolved through their `#define`s.
+
 ## STARK-1108 — V2 RFID/1-Wire exit: soak, measurements, V1 LF checklist
 
 **Goal.** The STARK-0708/STARK-1009 pattern:
