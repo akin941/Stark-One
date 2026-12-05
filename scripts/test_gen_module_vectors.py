@@ -71,6 +71,7 @@ class EepromImages(unittest.TestCase):
         # Decoded with struct and binascii's CRC-CCITT, not with gen's encoder.
         want = {"cc1101_module": (0x0A01, 1, 0x38, b"CC1101 433 MHz"),
                 "spi_breakout": (0x0B01, 1, 0x08, b"SPI breakout"),
+                "lf_module": (0x0C01, 1, 0x318, b"LF 125k 1-Wire"),
                 "nfc_carrier": (0x0101, 2, 0x04, b"NFC carrier")}
         for path in gen.emit(self.dir, list(want)):
             label = path.stem.split("_", 1)[1]

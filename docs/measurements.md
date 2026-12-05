@@ -531,6 +531,13 @@ image's fake transports, never from the real radio stacks (ADR-0031 §7).
 211 364 B (`int_min` 211 292; gate ≥ 200 000; PSRAM not counted), image 1 304 352 B (69 % of the
 partition free), 0 build warnings. The real stacks' run-time memory is UNVERIFIED (checks 1-6).
 
+### V2 RFID/1-Wire (STARK-1104, ADR-0035)
+
+Production boot with the LF module's code linked: `diag: mem boot int=211172 int_min=211100
+int_big=155648 dma=203384` (−192 B against STARK-1103; nothing is allocated or started at boot),
+image 1 305 840 B (0x13ecb0, +1 424 B), 0 warnings. The LF test image boots with int_min 209 204;
+its figures are that image's only.
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

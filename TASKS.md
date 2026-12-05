@@ -7251,13 +7251,44 @@ test_check_emu_image.py,test_emu.py,test_emu_harness.py}`, `.github/workflows/ci
 
 **Deps.** STARK-1101, 1103. **Physical HIL.** As ADR-0034 §6.
 
+**As built (2026-12-05).** The planning point is ADR-0035, which also settles two findings:
+* **The descriptor.** It declares `0x318` (with `MOD_SPI`), because a lease carries `MOD_CS`
+  only for a module that declares it. `module_desc_caps_supported()` requires both wiring bits
+  for `LF125`/`ONEWIRE`, as for a radio, and both bits are exclusive.
+* **One owner.** `stark_lf` owns the module for both halves (a slot has one owner). The owner
+  decision is pure and host-tested (`lf_mod.c`, `test_lf_mod.c`). `stark_lf.c` binds it, and
+  `main/module_bridge.c` calls `stark_lf_refresh()` on every `STARK_SYS_MODULE`, on the UI task,
+  with no task of its own.
+
+The transport may not touch pins itself (`check.sh gpio-centralized`), so `stark_hal` gains two
+generic primitives:
+* `stark_hal_pwm_square()`: a 50 % square wave at the widest resolution the clock allows, because
+  10 bits cannot reach 125 kHz; LEDC channel 3.
+* `stark_hal_od_config()` / `stark_hal_od_slot()`: an open-drain line and one timed slot with
+  interrupts off. The 1-Wire reset, read and write slots are built from it.
+
+The transport's bit-level 1-Wire write is the bus timing; which bytes go on the wire is the
+`stark_onewire` command table's decision, and STARK-1107's guard keeps every other caller out
+(AC 3's "accepts only the table" is enforced there, not in the transport type).
+
+The fake transport replays `fake_lf_vectors.h` and drives `test/fake/fake_onewire.c`, with six
+scenes on `emu_lf_scene`. Catalogue entry 35 is `lf_module`.
+
+Measured:
+* Production boot `diag: mem boot int=211172 int_min=211100` (−192 B against STARK-1103's
+  211 364; gate ≥ 200 000), with nothing allocated at boot; the image is 0x13ecb0 (+1 424 B).
+* The LF image boots with int_min 209 204.
+* Scenes 3/3; `check_emu_image --image lf` OK. The radio and storage images were rebuilt, their
+  checks pass, and `v0-boot`, four storage module and lab scenes, and `v10-radio-capture` pass.
+
 ## STARK-1105 — LF and 1-Wire services (L3)
 
 **Goal.**
 * `stark_lf` service: a read session that turns the carrier on, collects edge lists for up to 2 s,
   runs both decoders and posts `STARK_SYS_LF_TAG` with type, bits and agreement, then turns the
   carrier off. The carrier is never on outside a session.
-* `stark_onewire` service: search, read ROM, and DS18B20 convert and read. Results go out as events.
+* The 1-Wire half in the same service (ADR-0035 §2: one owner per slot): search, read ROM, and
+  DS18B20 convert and read through `stark_onewire`. Results go out as events.
 
 Both services are lazy, like the Wi-Fi/BLE services (ADR-0028), with nothing started at boot.
 

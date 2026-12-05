@@ -8,6 +8,7 @@
 #include "stark_event.h"
 #include "stark_ir.h"
 #include "stark_lab.h"
+#include "stark_lf.h"
 #include "stark_module.h"
 #include "stark_nfc.h"
 #include "stark_subghz.h"
@@ -31,6 +32,8 @@ static void on_system(const stark_event_t *e, void *ctx)
     } else if (e->system.id == STARK_SYS_SUBGHZ && e->system.arg == STARK_SUBGHZ_EVT_MODULE) {
         confirm_subghz();
     } else if (e->system.id == STARK_SYS_MODULE) {
+        /* The LF module's owner claims or lets go first, so its bits are settled (ADR-0035 §2). */
+        stark_lf_refresh();
         stark_app_set_caps(stark_module_caps());
         /* A slot's pins are on offer to the lab only while it reads empty (STARK-0701). */
         stark_lab_refresh();

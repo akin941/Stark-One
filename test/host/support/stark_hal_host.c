@@ -309,6 +309,31 @@ stark_err_t stark_hal_pwm_init(int pin, uint32_t hz, uint8_t channel)
     return STARK_OK;
 }
 
+/* STARK-1104: recorded like stark_hal_pwm_init (the square wave is a PWM at 50 %). */
+stark_err_t stark_hal_pwm_square(int pin, uint32_t hz, uint8_t channel)
+{
+    if (hz == 0u) {
+        return STARK_ERR_INVALID_ARG;
+    }
+    return stark_hal_pwm_init(pin, hz, channel);
+}
+
+/* STARK-1104: the open-drain slots have no host bus model behind them (the 1-Wire core is
+ * tested over test/fake/fake_onewire.c instead): the line reads released. */
+stark_err_t stark_hal_od_config(int pin)
+{
+    return (pin >= 0 && pin < MAX_GPIO) ? STARK_OK : STARK_ERR_INVALID_ARG;
+}
+
+bool stark_hal_od_slot(int pin, uint32_t low_us, uint32_t sample_us, uint32_t slot_us)
+{
+    (void)pin;
+    (void)low_us;
+    (void)sample_us;
+    (void)slot_us;
+    return true;
+}
+
 stark_err_t stark_hal_pwm_set_freq(uint8_t channel, uint32_t hz)
 {
     g_pwm_set_freq_call.called = true;

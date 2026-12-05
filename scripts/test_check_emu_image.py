@@ -256,5 +256,94 @@ class RadioContract(unittest.TestCase):
             chk.contract("wokwi")
 
 
+def lf_desc(build_dir, lf_dir, module_dir, medium_dir, nfc_dir):
+    return {
+        "build_dir": build_dir,
+        "build_components": ["stark_ui", "stark_lf_transport", "stark_module_transport",
+                             "stark_storage_medium", "stark_nfc_transport", "main", ""],
+        "build_component_info": {
+            "stark_ui": comp(REPO + "/components/stark_ui", [REPO + "/components/stark_ui/a.c"]),
+            "stark_lf_transport": comp(lf_dir, [lf_dir + "/l.c"]),
+            "stark_module_transport": comp(module_dir, [module_dir + "/m.c"]),
+            "stark_storage_medium": comp(medium_dir, [medium_dir + "/s.c"]),
+            "stark_nfc_transport": comp(nfc_dir, [nfc_dir + "/t.c"]),
+            "main": comp(REPO + "/main", [build_dir + "/gen.c"]),
+        },
+    }
+
+
+LF = chk.contract("lf")["dirs"]
+LPROD = lf_desc("/p/build", REPO + "/components/stark_lf_transport",
+                REPO + "/components/stark_module_transport",
+                REPO + "/components/stark_storage_medium",
+                REPO + "/components/stark_nfc_transport")
+LEMU = lf_desc("/p/build/emu-lf", REPO + "/test/emu/lf_image/components/stark_lf_transport",
+               REPO + "/test/emu/storage_image/components/stark_module_transport",
+               REPO + "/test/emu/storage_image/components/stark_storage_medium",
+               REPO + "/components/stark_nfc_transport")
+
+
+class LfContract(unittest.TestCase):
+    """ADR-0035: the LF image has its own allowlist of exactly three."""
+
+    def test_exactly_the_lf_transport_module_and_medium(self):
+        self.assertEqual(chk.contract("lf")["names"],
+                         ("stark_lf_transport", "stark_module_transport", "stark_storage_medium"))
+        self.assertEqual(chk.compare_components(LPROD, LEMU, REPO, "lf"), [])
+
+    def test_module_and_medium_come_from_the_storage_image_dirs(self):
+        self.assertEqual(LF["stark_module_transport"],
+                         "test/emu/storage_image/components/stark_module_transport")
+        self.assertEqual(LF["stark_storage_medium"],
+                         "test/emu/storage_image/components/stark_storage_medium")
+        self.assertEqual(LF["stark_lf_transport"], "test/emu/lf_image/components/stark_lf_transport")
+        emu = copy.deepcopy(LEMU)
+        d = REPO + "/test/emu/lf_image/components/stark_module_transport"
+        emu["build_component_info"]["stark_module_transport"] = comp(d, [d + "/m.c"])
+        msg = " ".join(chk.compare_components(LPROD, emu, REPO, "lf"))
+        self.assertIn("stark_module_transport not substituted", msg)
+
+    def test_lf_transport_not_substituted(self):
+        emu = copy.deepcopy(LEMU)
+        emu["build_component_info"]["stark_lf_transport"] = copy.deepcopy(
+            LPROD["build_component_info"]["stark_lf_transport"])
+        msg = " ".join(chk.compare_components(LPROD, emu, REPO, "lf"))
+        self.assertIn("stark_lf_transport not substituted", msg)
+
+    def test_a_storage_substitute_is_refused_in_the_lf_image(self):
+        emu = copy.deepcopy(LEMU)
+        d = REPO + "/test/emu/storage_image/components/stark_nfc_transport"
+        emu["build_component_info"]["stark_nfc_transport"] = comp(d, [d + "/t.c"])
+        msg = " ".join(chk.compare_components(LPROD, emu, REPO, "lf"))
+        self.assertIn("stark_nfc_transport comes from", msg)
+
+    def test_a_fourth_name_is_refused(self):
+        listed = chk.LF_SUBSTITUTED
+        try:
+            chk.LF_SUBSTITUTED = listed + ("stark_nfc_transport",)
+            msg = " ".join(chk.compare_components(LPROD, LEMU, REPO, "lf"))
+        finally:
+            chk.LF_SUBSTITUTED = listed
+        self.assertIn("ADR-0035 allows at most 3", msg)
+
+    def test_other_contracts_unchanged(self):
+        self.assertEqual(len(chk.contract("storage")["names"]), 5)
+        self.assertEqual(len(chk.contract("radio")["names"]), 3)
+        self.assertNotIn("stark_lf_transport", chk.contract("radio")["names"])
+        self.assertNotIn("stark_lf_transport", chk.contract("storage")["names"])
+
+    def test_lf_partitions_add_exactly_emufat(self):
+        c = chk.contract("lf")
+        prod = "nvs, data, nvs, , 24K,\n"
+        fat = "emufat, data, fat, , 1M,\n"
+
+        def check(emu):
+            return chk.compare_partitions(prod, emu, c["extra_partitions"], c["extra_names"])
+
+        self.assertEqual(check(prod + fat), [])
+        self.assertEqual(len(check(prod)), 1)
+        self.assertEqual(len(check(prod + fat + "x, data, fat, , 1M,\n")), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

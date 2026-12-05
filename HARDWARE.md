@@ -290,6 +290,16 @@ CC1101. After chip select the CC1101 pulls `MISO` low when its crystal is stable
 (`CHIP_RDYn`); the firmware does not yet wait for that edge, so the module's real reset
 and start-up timing is a V1 measurement (`docs/bringup/v1-subghz.md`, STARK-0606).
 
+**The LF lab module (ADR-0034, ADR-0035, STARK-1104).** Slot 0's EEPROM declares `LF125 |
+ONEWIRE | MOD_SPI | MOD_IRQ` (`0x318`, id `0x0C01`). `MOD_IRQ0` drives the 125 kHz carrier
+(LEDC channel 3, a steady 50 % square wave into the module's coil driver, on only during a read);
+`MOD_IRQ1` takes the envelope comparator's output into an RMT receive channel; `MOD_CS` is the
+1-Wire data line, open drain, with the module's 4.7 kΩ pull-up (`MOD_SPI` here means only that the
+module uses its chip-select line: nothing attaches it to SPI2). Read-only: no tag is emulated or
+written, and only read and convert commands reach the 1-Wire bus. The coil, driver, detector and
+comparator values are a V1 parts task; until then this is the wiring the firmware assumes, checked at
+bring-up.
+
 All 25 usable GPIOs are already allocated (§1, §2), and the connector has no presence
 pin. `MOD_EN` and the lines of a second wired slot are open until the V1 board. IR stays
 onboard on its own pins; the PN532 is a bus device at 0x24 with no EEPROM of its own.

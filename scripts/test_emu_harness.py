@@ -121,7 +121,7 @@ class Scenarios(unittest.TestCase):
             # storage-image scenarios live in test/emu/storage/ (or soak/),
             # and nothing in storage/ runs on the production image
             image = s.get("image", "production")
-            if f.parent.name in ("storage", "radio"):
+            if f.parent.name in ("storage", "radio", "lf"):
                 self.assertEqual(image, f.parent.name, f)
             elif f.parent.name != "soak":
                 self.assertEqual(image, "production", f)
@@ -159,6 +159,23 @@ class Pokes(unittest.TestCase):
         with self.assertRaises(SystemExit):  # nor a radio fake's in the storage image
             emu.gdb_script({"name": "t", "end_ms": 900, "image": "storage",
                             "pokes": [{"at_ms": 1, "var": "emu_ble_scene", "value": 1}]}, 1)
+
+    def test_lf_pokes_only_on_the_lf_image(self):
+        ok = emu.gdb_script({"name": "t", "end_ms": 900, "image": "lf",
+                             "pokes": [{"at_ms": 1, "var": "emu_lf_scene", "value": 1}]}, 1)
+        self.assertIn("set var emu_lf_scene = 1", ok)
+        ok = emu.gdb_script({"name": "t", "end_ms": 900, "image": "lf",
+                             "pokes": [{"at_ms": 1, "var": "emu_mod_slot0", "value": 35}]}, 1)
+        self.assertIn("set var emu_mod_slot0 = 35", ok)
+        self.assertEqual(emu.POKE_VARS["lf"],
+                         ("emu_lf_scene", "emu_mod_slot0", "emu_mod_slot1", "emu_mod_fault",
+                          "emu_medium_present", "emu_medium_formatted"))
+        with self.assertRaises(SystemExit):  # a radio fake's switch is not in the LF image
+            emu.gdb_script({"name": "t", "end_ms": 900, "image": "lf",
+                            "pokes": [{"at_ms": 1, "var": "emu_wifi_scene", "value": 1}]}, 1)
+        with self.assertRaises(SystemExit):  # nor the LF fake's in the storage image
+            emu.gdb_script({"name": "t", "end_ms": 900, "image": "storage",
+                            "pokes": [{"at_ms": 1, "var": "emu_lf_scene", "value": 1}]}, 1)
 
     def test_unknown_variable(self):
         with self.assertRaises(SystemExit):

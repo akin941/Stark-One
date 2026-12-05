@@ -161,6 +161,31 @@ static void test_subghz_without_both_wires_is_unsupported(void)
     TEST_ASSERT_TRUE(entry(0).unsupported);
 }
 
+/* STARK-1104: the LF lab module (catalogue entry 35) is known, supported, declares 0x318, and
+ * its two function bits become effective only on its driver's word (ADR-0035 §2). */
+static void test_lf_module_declared_is_not_effective(void)
+{
+    fit(A0, FAKE_MODULE_LF_MODULE);
+    ticks(2);
+    TEST_ASSERT_EQUAL(STARK_MODULE_KNOWN, entry(0).state);
+    TEST_ASSERT_FALSE(entry(0).unsupported);
+    TEST_ASSERT_EQUAL_HEX32(0x318u, entry(0).declared);
+    TEST_ASSERT_EQUAL_HEX32(0, module_core_caps(&s_c));
+    TEST_ASSERT_TRUE(module_core_confirm(&s_c, STARK_CAP_LF125 | STARK_CAP_ONEWIRE, true));
+    TEST_ASSERT_EQUAL_HEX32(STARK_CAP_LF125 | STARK_CAP_ONEWIRE, module_core_caps(&s_c));
+}
+
+static void test_lf_module_is_exclusive(void)
+{
+    module_core_confirm(&s_c, STARK_CAP_LF125 | STARK_CAP_ONEWIRE, true);
+    fit(A0, FAKE_MODULE_LF_MODULE);
+    fit(A1, FAKE_MODULE_LF_MODULE);
+    ticks(2);
+    TEST_ASSERT_EQUAL(STARK_MODULE_CONFLICT, entry(0).state);
+    TEST_ASSERT_EQUAL(STARK_MODULE_CONFLICT, entry(1).state);
+    TEST_ASSERT_EQUAL_HEX32(0, module_core_caps(&s_c) & (STARK_CAP_LF125 | STARK_CAP_ONEWIRE));
+}
+
 static void test_subghz_is_exclusive(void)
 {
     module_core_confirm(&s_c, STARK_CAP_SUBGHZ | STARK_CAP_IR_TX, true);
@@ -428,6 +453,8 @@ int main(void)
     RUN_TEST(test_wiring_and_unknown_bits_never_effective);
     RUN_TEST(test_subghz_declared_is_not_effective);
     RUN_TEST(test_subghz_without_both_wires_is_unsupported);
+    RUN_TEST(test_lf_module_declared_is_not_effective);
+    RUN_TEST(test_lf_module_is_exclusive);
     RUN_TEST(test_subghz_is_exclusive);
     RUN_TEST(test_removal_debounced);
     RUN_TEST(test_replacement);

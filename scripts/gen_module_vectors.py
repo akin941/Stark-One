@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "test/fake/fake_module_catalog.h"
 
 CAP_IR_TX, CAP_IR_RX, CAP_NFC, CAP_MOD_SPI, CAP_MOD_IRQ, CAP_SUBGHZ = 1, 2, 4, 8, 16, 32
+CAP_LF125, CAP_ONEWIRE = 0x100, 0x200
 
 
 def crc16(data):
@@ -101,6 +102,11 @@ def entries():
     # function bit (descriptor 0x00000008).
     out.append(("spi_breakout", encode(0x0B01, 1, CAP_MOD_SPI, "SPI breakout"), ok, 0x0B01, 1,
                 CAP_MOD_SPI, "SPI breakout", True))
+    # Appended by STARK-1104 (ADR-0034/0035): the LF lab module, 125 kHz reader and 1-Wire,
+    # with both wiring bits (descriptor 0x00000318).
+    lf_caps = CAP_LF125 | CAP_ONEWIRE | CAP_MOD_SPI | CAP_MOD_IRQ
+    out.append(("lf_module", encode(0x0C01, 1, lf_caps, "LF 125k 1-Wire"), ok, 0x0C01, 1,
+                lf_caps, "LF 125k 1-Wire", True))
     return out
 
 
