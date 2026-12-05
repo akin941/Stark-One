@@ -581,7 +581,20 @@ The physical rows are the V1 HIL gates for this family: ROADMAP V1 exit 14 and
 
 ---
 
-## 4. Hardware-in-the-loop (future tier, V1 prototype)
+### 3.12 V2 — 125 kHz RFID and 1-Wire (ADR-0034, ADR-0035)
+
+esp-emu has no coil and no 1-Wire line. The decoders and the 1-Wire protocol are pure and
+host-tested against spec-derived vectors with independent Python references (STARK-1101…1103);
+the module's ownership is host-tested (`test_lf_mod.c`) and runs in the emulator on the LF test
+image, whose LF transport is a fake replaying the same vectors and a modelled bus (ADR-0035 §3).
+
+| Stage | Production image | LF test image (fakes) | Physical HIL (V1) |
+| --- | --- | --- | --- |
+| Boot, internal RAM ≥ 200 000 with the LF code linked | ✅ every production scene (`heap_min`, `mem_min` on `diag: mem boot`) | ✅ (that image) | re-measure |
+| The module claimed, LF125/ONEWIRE confirmed and withdrawn with it; a line held low; an open that fails (STARK-1104) | — no module in production scenes | ✅ `lf/v11-lf-module`, `v11-lf-line-low`, `v11-lf-open-fails` | a real module, hot-plugged |
+| Carrier, envelope and 1-Wire timing on real pins | — | — (the fake has none) | **UNVERIFIED** — STARK-1108's checklist |
+
+
 
 Not a V0.x prerequisite. When the breadboard exists (ROADMAP "V1 prototype"):
 

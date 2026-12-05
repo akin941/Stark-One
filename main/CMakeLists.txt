@@ -54,6 +54,7 @@ idf_component_register(
         stark_input
         stark_ir
         stark_lab
+        stark_lf
         stark_module
         stark_module_transport
         stark_nfc

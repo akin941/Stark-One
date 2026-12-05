@@ -92,9 +92,11 @@ bool module_desc_caps_supported(uint32_t caps)
     if ((caps & STARK_CAP_NFC) != 0 && (caps & STARK_CAP_MOD_SPI) != 0) {
         return false;
     }
-    /* A radio on a slot needs its chip select and both data lines (ADR-0022 §2). */
+    /* A radio on a slot needs its chip select and both data lines (ADR-0022 §2); so does the LF
+     * lab module: carrier and envelope on the IRQ lines, 1-Wire on MOD_CS (ADR-0035 §1). */
     const uint32_t wiring = STARK_CAP_MOD_SPI | STARK_CAP_MOD_IRQ;
-    return (caps & STARK_CAP_SUBGHZ) == 0 || (caps & wiring) == wiring;
+    const uint32_t needs_all = STARK_CAP_SUBGHZ | STARK_CAP_LF125 | STARK_CAP_ONEWIRE;
+    return (caps & needs_all) == 0 || (caps & wiring) == wiring;
 }
 
 const char *module_desc_result_str(module_desc_result_t r)

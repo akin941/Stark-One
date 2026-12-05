@@ -5,13 +5,15 @@
 # Also writes build/merged-binary.bin (idf.py merge-bin): the single flash
 # image the esp-emulator tier runs (scripts/test_emu.sh, docs/VALIDATION.md).
 #
-# Usage:  scripts/build.sh [--docker] [--emu-storage | --emu-radio]
+# Usage:  scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf]
 #
 #   --docker       Build inside the pinned espressif/idf Docker image.
 #   --emu-storage  Build the emulator storage test image instead
 #                  (test/emu/storage_image, ADR-0018) into build/emu-storage/.
 #   --emu-radio    Build the emulator radio test image instead
 #                  (test/emu/radio_image, ADR-0032) into build/emu-radio/.
+#   --emu-lf       Build the emulator LF test image instead
+#                  (test/emu/lf_image, ADR-0035) into build/emu-lf/.
 #
 set -euo pipefail
 
@@ -21,6 +23,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 USE_DOCKER=false
 EMU_STORAGE=false
 EMU_RADIO=false
+EMU_LF=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -33,8 +36,11 @@ for arg in "$@"; do
         --emu-radio)
             EMU_RADIO=true
             ;;
+        --emu-lf)
+            EMU_LF=true
+            ;;
         *)
-            echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio]" >&2
+            echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf]" >&2
             exit 2
             ;;
     esac
@@ -42,8 +48,12 @@ done
 
 cd "$PROJECT_ROOT"
 
-if [[ "$EMU_STORAGE" == "true" && "$EMU_RADIO" == "true" ]]; then
-    echo "ERROR: --emu-storage and --emu-radio build different images; pick one" >&2
+picked=0
+for f in "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF"; do
+    [[ "$f" == "true" ]] && picked=$((picked + 1))
+done
+if [[ "$picked" -gt 1 ]]; then
+    echo "ERROR: --emu-storage, --emu-radio and --emu-lf build different images; pick one" >&2
     exit 2
 fi
 
@@ -70,6 +80,11 @@ if [[ "$EMU_RADIO" == "true" ]]; then
     IDF_ARGS=(-C "$ROOT_IN/test/emu/radio_image" -B "$ROOT_IN/build/emu-radio"
               -D "SDKCONFIG=$ROOT_IN/build/emu-radio/sdkconfig")
     OUT="build/emu-radio/stark-one-emu-radio.elf, build/emu-radio/merged-binary.bin"
+fi
+if [[ "$EMU_LF" == "true" ]]; then
+    IDF_ARGS=(-C "$ROOT_IN/test/emu/lf_image" -B "$ROOT_IN/build/emu-lf"
+              -D "SDKCONFIG=$ROOT_IN/build/emu-lf/sdkconfig")
+    OUT="build/emu-lf/stark-one-emu-lf.elf, build/emu-lf/merged-binary.bin"
 fi
 
 if [[ "$USE_DOCKER" == "true" ]]; then

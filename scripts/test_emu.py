@@ -86,15 +86,17 @@ firmware with the storage medium replaced by internal-flash FAT, whose
 scenarios live in test/emu/storage/; "radio" is the radio test image
 build/emu-radio/ — the same firmware with the Wi-Fi and BLE transports replaced
 by fakes and the storage medium by the storage image's own flash-FAT substitute
-(ADR-0032, ADR-0033), whose scenarios live in test/emu/radio/. A scenario run
+(ADR-0032, ADR-0033), whose scenarios live in test/emu/radio/; "lf" is the LF test
+image build/emu-lf/ — the LF module transport, the module EEPROM transport and the medium
+replaced (ADR-0035), whose scenarios live in test/emu/lf/. A scenario run
 against another image fails. Memory figures from a test image are integration
 evidence for that image only, never for production (ADR-0031 §6).
 
 Usage:
-  test_emu.py [--image production|storage|radio] [--emu PATH] [--gdb PATH]
+  test_emu.py [--image production|storage|radio|lf] [--emu PATH] [--gdb PATH]
               [--firmware BIN] [--elf ELF] [--log-dir DIR] [scenario.toml ...]
               (default: test/emu/*.toml, test/emu/storage/*.toml or
-              test/emu/radio/*.toml)
+              test/emu/radio/*.toml or test/emu/lf/*.toml)
 
 Exit status: 0 when every scenario passes, 1 otherwise, 2 on a setup error.
 """
@@ -124,6 +126,8 @@ IMAGES = {
                 "build/emu-storage/stark-one-emu-storage.elf", "test/emu/storage/*.toml"),
     "radio": ("build/emu-radio/merged-binary.bin",
               "build/emu-radio/stark-one-emu-radio.elf", "test/emu/radio/*.toml"),
+    "lf": ("build/emu-lf/merged-binary.bin",
+           "build/emu-lf/stark-one-emu-lf.elf", "test/emu/lf/*.toml"),
 }
 
 
@@ -156,7 +160,11 @@ STORAGE_POKE_VARS = (
 # The radio test image's fakes (ADR-0032): nothing else can be poked there.
 RADIO_POKE_VARS = ("emu_wifi_scene", "emu_ble_scene",  # the radio fakes (ADR-0032)
                    "emu_medium_present", "emu_medium_formatted")  # its medium (ADR-0033)
-POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS}
+# The LF test image's fakes (ADR-0035): its transport, the module's 24C02 and the medium.
+LF_POKE_VARS = ("emu_lf_scene",  # the fake LF transport
+                "emu_mod_slot0", "emu_mod_slot1", "emu_mod_fault",  # the fake 24C02's
+                "emu_medium_present", "emu_medium_formatted")  # the medium's
+POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS, "lf": LF_POKE_VARS}
 
 
 def control_shell(port, command):
@@ -173,7 +181,7 @@ def gdb_script(scenario, port, control_port=0):
     control = [c for c in scenario.get("control", []) if c["command"] != "reset"]
     image = scenario.get("image", "production")
     if pokes and image not in POKE_VARS:
-        raise SystemExit("%s: pokes need a test image (storage or radio)" % scenario["name"])
+        raise SystemExit("%s: pokes need a test image (storage, radio or lf)" % scenario["name"])
     out = [
         "set pagination off",
         "set confirm off",

@@ -19,7 +19,7 @@ typedef struct {
     bool supported;
 } fake_module_entry_t;
 
-#define FAKE_MODULE_COUNT 34
+#define FAKE_MODULE_COUNT 35
 
 #define FAKE_MODULE_NFC_CARRIER 1 /* 1-based: the emu_mod_slot pokes */
 #define FAKE_MODULE_SPI_IRQ 2 /* 1-based: the emu_mod_slot pokes */
@@ -55,6 +55,7 @@ typedef struct {
 #define FAKE_MODULE_CC1101_MODULE 32 /* 1-based: the emu_mod_slot pokes */
 #define FAKE_MODULE_UNKNOWN_BIT_6 33 /* 1-based: the emu_mod_slot pokes */
 #define FAKE_MODULE_SPI_BREAKOUT 34 /* 1-based: the emu_mod_slot pokes */
+#define FAKE_MODULE_LF_MODULE 35 /* 1-based: the emu_mod_slot pokes */
 
 static const fake_module_entry_t k_fake_modules[FAKE_MODULE_COUNT] = {
     {"nfc_carrier",
@@ -227,4 +228,9 @@ static const fake_module_entry_t k_fake_modules[FAKE_MODULE_COUNT] = {
       0x53, 0x50, 0x49, 0x20, 0x62, 0x72, 0x65, 0x61, 0x6B, 0x6F, 0x75, 0x74,
       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4A, 0x55},
      MODULE_DESC_OK, 0x0B01, 1, 0x00000008u, "SPI breakout", true},
+    {"lf_module",
+     {0x53, 0x4D, 0x01, 0x00, 0x01, 0x0C, 0x01, 0x00, 0x18, 0x03, 0x00, 0x00,
+      0x4C, 0x46, 0x20, 0x31, 0x32, 0x35, 0x6B, 0x20, 0x31, 0x2D, 0x57, 0x69,
+      0x72, 0x65, 0x00, 0x00, 0x00, 0x00, 0x78, 0x95},
+     MODULE_DESC_OK, 0x0C01, 1, 0x00000318u, "LF 125k 1-Wire", true},
 };

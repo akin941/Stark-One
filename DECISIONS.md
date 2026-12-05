@@ -2765,3 +2765,81 @@ the main board before V1, and the module bus (ADR-0021) exists for this kind of 
   password-protected T5577. Reading it would need key material, and that is evaluated against §3
   before it becomes a task.
 * A request to write our own tags, which needs its own ADR against §3.
+
+**Amended by ADR-0035 (STARK-1104):** the module declares `0x318` (with `MOD_SPI`, so its lease
+carries `MOD_CS`), and one service, `stark_lf`, owns the module for both halves.
+
+## ADR-0035 — The LF lab module: its wiring bits, one owner for both halves, and an LF test image with three substitutions
+
+**Status:** accepted (2026-12-05), during STARK-1104. It settles three points ADR-0034 left to the
+transport task, and amends one ADR-0034 detail on purpose.
+
+**Context.** Three findings came out of building the seam:
+* **The descriptor caps.** `stark_module_claim()` gives a driver `MOD_CS` only when the descriptor
+  declares `STARK_CAP_MOD_SPI`, and `MOD_IRQ0/1` only with `STARK_CAP_MOD_IRQ` (ADR-0021 §6).
+  ADR-0034 §2 planned the LF module with `MOD_IRQ` alone and its 1-Wire line on `MOD_CS`. As
+  planned, that module could not lease the line it needs.
+* **Ownership.** A slot has one owner at a time (`STARK_ERR_BUSY` for a second claim). ADR-0034
+  planned two services, `stark_lf` and `stark_onewire`, on one module. Both cannot hold its lease.
+* **The emulator.** The scenes need the module present, so the module bus's fake 24C02 is
+  required. They need the fake LF transport, and a save needs the card. Those are three
+  substitutions, and every existing image's contract is closed by name (ADR-0023, ADR-0032,
+  ADR-0033).
+
+**Decision.**
+1. **The LF module declares `LF125 | ONEWIRE | MOD_SPI | MOD_IRQ` (`0x318`).** `MOD_SPI` is a
+   wiring bit, so it says the module uses its `MOD_CS` line. For this module that line is the 1-Wire
+   data line, an open-drain GPIO. The transport never attaches it to SPI2, so the shared bus never
+   selects it.
+   * The SPI probe already refuses any slot whose descriptor has a function bit (STARK-0706), so
+     the lab cannot talk SPI to it either.
+   * `module_desc_caps_supported()` gains the rule a radio has: `LF125` or `ONEWIRE` needs both
+     wiring bits.
+   * `LF125` and `ONEWIRE` join the exclusive set, like `SUBGHZ`: slot 0 is the only slot that
+     wires all three lines.
+   * This amends ADR-0034 §2's caps value (`0x310` becomes `0x318`) and nothing else.
+2. **One owner: `stark_lf` holds the lease and serves both halves.**
+   * The slot is claimed, the transport opened (GPIO only: the 1-Wire line released high) and the
+     bits confirmed from the UI task, on every `STARK_SYS_MODULE` change (`stark_lf_refresh()`,
+     called by `main/module_bridge.c` beside `stark_lab_refresh()`).
+   * Confirmation is synchronous: `LF125` when the claim and the open succeed, `ONEWIRE` when the
+     line also reads high at idle. It allocates nothing and starts no task. The carrier, the RMT
+     channel and any read session start only when an app asks (STARK-1105).
+   * `stark_onewire` stays a pure core that `stark_lf` drives through `ow_bus_t`.
+   * The transport's bit-level 1-Wire write exists only for that adapter. STARK-1107's guard
+     enforces that nothing else calls it.
+   * This replaces ADR-0034's two services with one; the pure cores are unchanged.
+3. **An LF test image with exactly three substitutions**, built like the radio image (ADR-0032):
+   * `stark_lf_transport` from `test/emu/lf_image/components`: a fake that replays the generated
+     edge lists and drives the modelled 1-Wire bus (`test/fake/fake_onewire.c`), chosen by a poke.
+   * `stark_module_transport` and `stark_storage_medium`, built **by name** from the storage
+     image's own directories, as ADR-0033 did for the medium. One source per fake, so nothing
+     drifts.
+
+   The partition table adds only the medium's `emufat` row. `scripts/check_emu_image.py` gets an
+   `lf` contract with those three names and that one row, and fails on anything else. The storage
+   image's five, and the radio image's three, stay as they are.
+4. **The memory gate is the same.** Internal RAM ≥ 200 000 bytes at every `diag: mem` point in the
+   LF scenes; that image's figures only. The production image gains code but no task, no boot
+   allocation and no boot-time I/O, and its boot heap is re-measured.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| A new wiring bit for "MOD_CS as GPIO" | A fourth claim kind in `stark_module` and the catalogue for one module; `MOD_SPI` already means "uses the slot's chip-select line" to the claim, and nothing attaches SPI without a driver asking |
+| 1-Wire on `MOD_IRQ1` and the envelope on `MOD_CS` | RMT receive needs an input-capable pin either way, but `MOD_CS` is the line the lab hands out first; keeping the analogue path on the IRQ pins matches the CC1101's wiring and the planned module |
+| Two services sharing the lease | `stark_module` has one owner per slot by design (ADR-0021 §6); a shared lease would need a new arbitration rule for one module |
+| A task of its own for the LF watcher | Internal RAM: the boot heap is 11 kB above the floor (211 364 B). A claim and a GPIO read on the UI task cost no stack of their own |
+| Put the LF fake in the storage or radio image | Their contracts are closed by name; a family image keeps each allowlist small and auditable (ADR-0034 §6) |
+
+**Consequences.**
+* `stark_caps.h` gains bits 8 and 9. `module_desc.c` gains the wiring rule, and `module_core.c`
+  the exclusivity.
+* The catalogue (`scripts/gen_module_vectors.py`) appends entry 35, `lf_module`.
+* `stark_lf` becomes L3 (its pure cores stay pure).
+* There is a new image, `test/emu/lf_image`, with a build option (`scripts/build.sh --emu-lf`), a
+  CI job and `test/emu/lf/*.toml` scenes.
+
+**Revisit trigger:** a second module that wants `MOD_CS` as a GPIO (then a wiring bit of its own
+may pay), or the V1 parts task moving the 1-Wire line.

@@ -416,3 +416,87 @@ stark_err_t stark_hal_pwm_stop(uint8_t channel)
 {
     return stark_err_from_esp(ledc_stop(LEDC_LOW_SPEED_MODE, (ledc_channel_t)channel, 0));
 }
+
+stark_err_t stark_hal_pwm_square(int pin, uint32_t hz, uint8_t channel)
+{
+    if (!STARK_HAL_GPIO_IN_RANGE(pin) || hz == 0u) {
+        return STARK_ERR_INVALID_ARG;
+    }
+    lab_release_output(pin); /* as stark_hal_pwm_init(): LEDC refuses a pad that was an output */
+    /* The widest resolution whose counter still fits the clock at hz: up to 10 bits. */
+    uint32_t bits = ledc_find_suitable_duty_resolution(80000000u, hz);
+    if (bits == 0u) {
+        return STARK_ERR_INVALID_ARG;
+    }
+    if (bits > 10u) {
+        bits = 10u;
+    }
+    ledc_timer_config_t timer_cfg = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = (ledc_timer_bit_t)bits,
+        .timer_num = (ledc_timer_t)channel,
+        .freq_hz = hz,
+        .clk_cfg = LEDC_USE_APB_CLK,
+    };
+    esp_err_t err = ledc_timer_config(&timer_cfg);
+    if (err != ESP_OK) {
+        return stark_err_from_esp(err);
+    }
+    ledc_channel_config_t ch_cfg = {
+        .gpio_num = pin,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = (ledc_channel_t)channel,
+        .intr_type = LEDC_INTR_DISABLE,
+        .timer_sel = (ledc_timer_t)channel,
+        .duty = 1u << (bits - 1u), /* half the period */
+        .hpoint = 0,
+    };
+    return stark_err_from_esp(ledc_channel_config(&ch_cfg));
+}
+
+/* ---- Open-drain timed slots (1-Wire) ------------------------------------ */
+
+static portMUX_TYPE s_od_mux = portMUX_INITIALIZER_UNLOCKED;
+
+stark_err_t stark_hal_od_config(int pin)
+{
+    if (!STARK_HAL_GPIO_IN_RANGE(pin)) {
+        return STARK_ERR_INVALID_ARG;
+    }
+    gpio_config_t cfg = {
+        .pin_bit_mask = 1ULL << pin,
+        .mode = GPIO_MODE_INPUT_OUTPUT_OD,
+        .pull_up_en = GPIO_PULLUP_ENABLE, /* the module's 4.7 k does the work; this is a backstop */
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    esp_err_t err = gpio_config(&cfg);
+    if (err != ESP_OK) {
+        return stark_err_from_esp(err);
+    }
+    return stark_err_from_esp(gpio_set_level(pin, 1));
+}
+
+bool stark_hal_od_slot(int pin, uint32_t low_us, uint32_t sample_us, uint32_t slot_us)
+{
+    if (!STARK_HAL_GPIO_IN_RANGE(pin) || slot_us > 1000u || low_us > slot_us ||
+        (sample_us != 0u && (sample_us <= low_us || sample_us > slot_us))) {
+        return true;
+    }
+    bool level = true;
+    portENTER_CRITICAL(&s_od_mux);
+    if (low_us > 0u) {
+        (void)gpio_set_level(pin, 0);
+        esp_rom_delay_us(low_us);
+        (void)gpio_set_level(pin, 1);
+    }
+    if (sample_us != 0u) {
+        esp_rom_delay_us(sample_us - low_us);
+        level = gpio_get_level(pin) != 0;
+        esp_rom_delay_us(slot_us - sample_us);
+    } else {
+        esp_rom_delay_us(slot_us - low_us);
+    }
+    portEXIT_CRITICAL(&s_od_mux);
+    return level;
+}

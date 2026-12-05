@@ -128,6 +128,8 @@ uint32_t stark_hal_tick_hz(void);
  *   channel 0 — buzzer   (components/stark_buzzer, not yet implemented)
  *   channel 1 — backlight (components/stark_display, not yet implemented)
  *   channel 2 — the lab's PWM output (stark_lab_transport, STARK-0702)
+ *   channel 3 — the LF module's 125 kHz carrier, timer 3, 8-bit (stark_lf_transport, STARK-1104;
+ *               configured there directly: 10 bits cannot reach 125 kHz)
  *
  * A caller that needs a different channel is free to pass one; nothing
  * here enforces this table. It exists so two future components don't
@@ -147,3 +149,23 @@ stark_err_t stark_hal_pwm_set_duty_pct(uint8_t channel, uint8_t pct);
  * by stark_hal_gpio_hiz(). Channel 2 is the lab's: nothing else may use it.
  */
 stark_err_t stark_hal_pwm_stop(uint8_t channel);
+
+/*
+ * A steady 50 % square wave of hz on pin, on LEDC channel/timer `channel`, at the widest duty
+ * resolution the clock allows for hz (STARK-1104: the LF module's 125 kHz carrier on channel 3,
+ * which 10 bits cannot reach). Stopped with stark_hal_pwm_stop(), the pad then released with
+ * stark_hal_gpio_hiz().
+ */
+stark_err_t stark_hal_pwm_square(int pin, uint32_t hz, uint8_t channel);
+
+/* ---- Open-drain timed slots (STARK-1104, 1-Wire) ------------------------
+ *
+ * stark_hal_od_config() makes pin an open-drain output with its input enabled, released (high
+ * through the pull-up). stark_hal_od_slot() is one bus slot: it pulls the line low for low_us,
+ * releases it, samples it sample_us after the slot began (0: no sample), and returns once
+ * slot_us have passed since the slot began, all with interrupts off on this core so the edges
+ * land where the protocol needs them. Returns the level sampled (true when sample_us is 0).
+ * low_us < sample_us <= slot_us <= 1000 unless sample_us is 0.
+ */
+stark_err_t stark_hal_od_config(int pin);
+bool stark_hal_od_slot(int pin, uint32_t low_us, uint32_t sample_us, uint32_t slot_us);

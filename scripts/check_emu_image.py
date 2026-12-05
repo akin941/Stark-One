@@ -14,6 +14,10 @@ STARK-0601) and the lab transport (ADR-0023 §2, STARK-0701: the fifth and last)
     and the storage medium (ADR-0033, STARK-1008) from the storage image's own
     directory (one source, two images); its partition table is production's plus
     the `emufat` row and nothing else.
+  lf (build/emu-lf, test/emu/lf_image) — three substitutions: the LF module transport
+    (ADR-0035, STARK-1104) from test/emu/lf_image/components/, and the module EEPROM
+    transport and the storage medium from the storage image's own directories; its
+    partition table is production's plus the `emufat` row and nothing else.
 
 
 Compares two finished builds:
@@ -30,7 +34,7 @@ Compares two finished builds:
     compared, comments ignored).
 
 Usage:
-  check_emu_image.py [--image storage|radio] [--prod build]
+  check_emu_image.py [--image storage|radio|lf] [--prod build]
                      [--emu build/emu-<image>]
                      [--prod-partitions partitions.csv]
                      [--emu-partitions test/emu/<image>_image/partitions.csv]
@@ -53,7 +57,12 @@ SUBSTITUTE_DIRS = {name: "test/emu/storage_image/components/" + name for name in
 RADIO_SUBSTITUTED = ("stark_wifi_transport", "stark_ble_transport", "stark_storage_medium")
 RADIO_MAX_SUBSTITUTIONS = 3
 RADIO_EXTRA_PARTITIONS = ("emufat",)  # ADR-0033 §2: the medium's volume, nothing else
-IMAGES = ("storage", "radio")
+# ADR-0035 §3: the LF test image's own allowlist. The LF transport from its own directory; the
+# module EEPROM transport and the storage medium by name from the storage image's directories.
+LF_SUBSTITUTED = ("stark_lf_transport", "stark_module_transport", "stark_storage_medium")
+LF_MAX_SUBSTITUTIONS = 3
+LF_EXTRA_PARTITIONS = ("emufat",)
+IMAGES = ("storage", "radio", "lf")
 
 
 def contract(image):
@@ -63,6 +72,9 @@ def contract(image):
     if image == "radio":
         names, cap, adr = RADIO_SUBSTITUTED, RADIO_MAX_SUBSTITUTIONS, "ADR-0032/ADR-0033"
         extra_names = RADIO_EXTRA_PARTITIONS
+    elif image == "lf":
+        names, cap, adr = LF_SUBSTITUTED, LF_MAX_SUBSTITUTIONS, "ADR-0035"
+        extra_names = LF_EXTRA_PARTITIONS
     elif image == "storage":
         names, cap, adr = SUBSTITUTED, MAX_SUBSTITUTIONS, "ADR-0023"
         extra_names = None  # any rows after production's (ADR-0018 §3)
@@ -72,6 +84,9 @@ def contract(image):
     dirs = {n: base + n for n in names}
     if image == "radio":
         dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]  # ADR-0033 §1
+    if image == "lf":  # ADR-0035 §3: one source per fake
+        dirs["stark_module_transport"] = SUBSTITUTE_DIRS["stark_module_transport"]
+        dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]
     return {"image": image, "names": tuple(names), "max": cap, "adr": adr, "dirs": dirs,
             "extra_partitions": True, "extra_names": extra_names}
 COMPARED_FIELDS = ("sources", "include_dirs", "reqs", "priv_reqs")

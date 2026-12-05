@@ -35,8 +35,6 @@ LAYERS = {
     "stark_nfc_transport": 1,  # the PN532's I2C port (ADR-0020 §2)
     "stark_module_transport": 1,  # ID EEPROMs' I2C port (ADR-0021 §6)
     "stark_gfx": 2,
-    # 125 kHz tag decoders (STARK-1101, ADR-0034): all-pure until STARK-1105 adds its service.
-    "stark_lf": 2,
     # The 1-Wire protocol core (STARK-1103, ADR-0034): all-pure until STARK-1105.
     "stark_onewire": 2,
     "stark_event": 3,  # L2 core + L3 port
@@ -71,6 +69,12 @@ LAYERS = {
     # The NimBLE observer port (STARK-1006, ADR-0029): the only NimBLE caller,
     # receive-only. A plain L1 hardware port.
     "stark_ble_transport": 1,
+    # The LF lab module (STARK-1101…1104, ADR-0034/0035): L2 pure decoders and owner decision +
+    # the L3 binding stark_lf.c, the module's one owner.
+    "stark_lf": 3,
+    # The LF module's wires: carrier, envelope and 1-Wire from the claimed lease, so classed
+    # with its consumer like the CC1101's transport.
+    "stark_lf_transport": 3,
     "stark_ui": 4,
     "stark_app": 4,
 }
@@ -93,13 +97,16 @@ SIDEWAYS = {
     ("stark_subghz", "stark_module"),  # claims the slot that declares a radio (STARK-0601)
     ("stark_subghz", "stark_subghz_transport"),  # the chip's wires (STARK-0601)
     ("stark_subghz_transport", "stark_module"),  # the claimed lease and SPI device (STARK-0601)
+    ("stark_lf", "stark_module"),  # claims the slot that declares LF125 (STARK-1104)
+    ("stark_lf", "stark_lf_transport"),  # the module's wires (STARK-1104)
+    ("stark_lf_transport", "stark_module"),  # the claimed lease (STARK-1104)
     ("stark_lab", "stark_event"),  # offer-change events (STARK-0701)
     ("stark_lab", "stark_module"),  # the module table decides which slot pins are on offer
     ("stark_lab", "stark_lab_transport"),  # the pads' wires (STARK-0701)
     ("stark_lab_transport", "stark_module"),  # the pin guard reads the table (STARK-0701)
 }
 
-PURE = {"stark_err", "stark_gfx", "stark_lf", "stark_onewire"}
+PURE = {"stark_err", "stark_gfx", "stark_onewire"}
 
 KEYWORDS = {"SRCS", "SRC_DIRS", "EXCLUDE_SRCS", "INCLUDE_DIRS", "PRIV_INCLUDE_DIRS",
             "REQUIRES", "PRIV_REQUIRES", "LDFRAGMENTS", "REQUIRED_IDF_TARGETS",
