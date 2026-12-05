@@ -28,12 +28,20 @@
 
 static esp_timer_handle_t s_timer;
 static unsigned s_tick;
+static volatile bool s_busy;
 
 static void heartbeat_cb(void *arg)
 {
     (void)arg;
     s_tick = (s_tick + 1) % STARK_LED_TICKS;
-    (void)gpio_set_level(stark_board_pins()->led_status, s_tick < STARK_LED_ON_TICKS ? 1 : 0);
+    bool on = s_busy || s_tick < STARK_LED_ON_TICKS;
+    (void)gpio_set_level(stark_board_pins()->led_status, on ? 1 : 0);
+}
+
+void stark_board_led_busy(bool on)
+{
+    s_busy = on;
+    (void)gpio_set_level(stark_board_pins()->led_status, on ? 1 : 0);
 }
 
 stark_err_t stark_board_heartbeat_start(void)

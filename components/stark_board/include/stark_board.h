@@ -5,6 +5,7 @@
  */
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "stark_err.h"
@@ -79,6 +80,12 @@ stark_err_t stark_board_init(void);
  * Logs nothing — the caller decides.
  */
 stark_err_t stark_board_heartbeat_start(void);
+
+/*
+ * Holds the status LED steadily on while `on` (the heartbeat resumes after). The USB-HID
+ * service sets it for the whole of a run, so typing is never invisible (ADR-0036 §4).
+ */
+void stark_board_led_busy(bool on);
 
 /*
  * Pure validation: rejects a pin map where two assigned (non -1) pins

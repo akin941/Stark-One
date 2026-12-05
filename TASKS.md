@@ -7643,11 +7643,36 @@ for the state machine over a fake transport.
 1. Host tests cover every transition, and refuse a run that was not confirmed, a second run on one
    confirmation, and a run when the host is not mounted.
    * *Moved here from STARK-1204:* the production image links the real stack through this
-     service, and `diag: mem boot` keeps `int` and `int_min` ≥ 200 000.
+     service, and `diag: mem boot` keeps `int` and `int_min` ≥ 200 000. *(Moved again, to
+     STARK-1206: see the As built.)*
 2. An abort from each source ends with a release report and the stack uninstalled.
 3. No log line contains script text. A test feeds a script with a marker and greps the captured log.
 
 **Deps.** STARK-1204.
+
+**As built (2026-12-05).**
+* **The pure part.** `hid_session.c` is the state machine over an injected port (install,
+  uninstall, host, send, busy LED). `hid_log.c` builds the console lines from counts, durations,
+  the hash and a reason only. `hid_keymap_char()` is the reverse key map. `hid_stream_add/_hash`
+  compute the stream a host decodes, by the fake host's rule (ADR-0037 §3), so a scene can compare
+  the two hashes.
+* **The L3 binding.** `stark_hid.c` provides load, arm, disarm, state, confirm, progress and run.
+  `stark_hid_run()` blocks on the app worker and ticks every 1 ms. The script copy and step list
+  (7 KB) are in PSRAM (`linker.lf`). `stark_board_led_busy()` holds the status LED on for the
+  whole run.
+* **Decisions:**
+  * A script is loaded only while idle and armed only once the policy accepted it.
+  * A confirmation needs a mounted host and is dropped if the host goes.
+  * `start` consumes the confirmation.
+  * Every end of a run uninstalls the stack.
+  * Disarming while running gives the release its period first.
+* **Plan correction.** The service has no caller until the app either, so the linker drops it;
+  the AC moved here from STARK-1204 moves on to STARK-1206. An uncommitted experiment kept the
+  whole path linked behind a never-true flag and measured production's boot:
+  * `int_min` 208 368 (−1 584 B against 209 952), heap 208 476;
+  * TinyUSB's `_usbd_dev` and `_hidd_itf`, and the service's session and lock, are internal;
+    `s_script` and `s_steps` are in PSRAM (0x3c14…).
+* **Tests.** `test_hid_session.c` has 11 tests. Host tests 112/112.
 
 ## STARK-1206 — the HID app: scripts, confirm, run, record
 
@@ -7677,7 +7702,9 @@ for the state machine over a fake transport.
    * the record saved and read back.
 2. Nothing types before the confirmation, and arming alone sends no report: the fake host counts
    0.
-   * *Moved here from STARK-1204:*
+   * *Moved here from STARK-1204/1205:*
+     * the production image links the stack through the app, and `diag: mem boot` keeps `int`
+       and `int_min` ≥ 200 000;
      * the fake host is seen mounting and unmounting;
      * arming on the production image in esp-emu is recorded, and a failure shows as an in-app
        status, never a crash.
