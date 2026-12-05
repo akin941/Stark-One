@@ -23,8 +23,8 @@ presses = [
 expect = [
     "nfc: no module (Not found)",
     "module: caps 0x00000003",
-    'menu: sel=21 "Modules"',
+    'menu: sel=22 "Modules"',
     'menu: sel=14 "IR"',
-    'menu: sel=21 "Modules"',
+    'menu: sel=22 "Modules"',
 ]
 forbid = ['menu: sel=15 "NFC"', "app: start nfc", "nfc: field on", "nfc: tag", "nfcapp: confirm"]

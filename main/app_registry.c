@@ -25,6 +25,7 @@ const stark_app_t *const stark_apps[] = {
     &app_ir,
     &app_subghz,
     &app_wifi,
+    &app_lf,
     &app_modules,
     &app_storage,
     &app_settings,

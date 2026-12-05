@@ -44,6 +44,11 @@ Scenario files (test/emu/*.toml):
                                         # int_min=<n> ...` line (ADR-0031) must read
                                         # int and int_min >= mem_min (internal RAM
                                         # only — PSRAM never counts)
+  mem_medium_transient = "<why>"        # optional, test images only (ADR-0035 addendum):
+                                        # int_min is gated at the `boot` point only, int at
+                                        # every point; after boot the all-time minimum is the
+                                        # flash-FAT test medium's mount transient, and it must
+                                        # not move again (no new low at any later point)
   mem_points = [ "boot", "wifi-open" ]  # optional; each `diag: mem <when>` point
                                         # must appear at least once
   stable_re = [ { re = 'diag: mem wifi-stop int=([0-9]+)', min_count = 3,
@@ -433,13 +438,27 @@ def check_memory(scenario, log):
         floor = int(scenario["mem_min"])
         if not points:
             failures.append("mem_min needs `diag: mem` lines, found none")
+        transient = scenario.get("mem_medium_transient")
+        if transient is not None and scenario.get("image", "production") == "production":
+            failures.append("mem_medium_transient is for the test images' flash-FAT medium only")
+            transient = None
         for when, free, low in points:
-            if free < floor or low < floor:
+            gated_low = transient is None or when == "boot"
+            if free < floor or (gated_low and low < floor):
                 failures.append("diag: mem %s int=%d int_min=%d is below %d"
                                 % (when, free, low, floor))
-        if points:
+        later = [p[2] for p in points if p[0] != "boot"]
+        if transient is not None and later and max(later) != min(later):
+            failures.append("int_min moved after the medium's mount: %s (a new low, not the "
+                            "medium's transient)" % sorted(set(later)))
+        if points and transient is None:
             print("    diag: mem %d points, lowest int_min=%d (>= %d)"
                   % (len(points), min(p[2] for p in points), floor))
+        elif points:
+            print("    diag: mem %d points, lowest int=%d (>= %d); boot int_min=%s; int_min after "
+                  "the medium's mount %s, unchanged (%s)"
+                  % (len(points), min(p[1] for p in points), floor,
+                     [p[2] for p in points if p[0] == "boot"], sorted(set(later)), transient))
     seen = {p[0] for p in points}
     for want in scenario.get("mem_points", []):
         if want not in seen:

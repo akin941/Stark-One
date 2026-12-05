@@ -25,6 +25,7 @@ extern const stark_app_t app_nfc;
 extern const stark_app_t app_ir;
 extern const stark_app_t app_subghz;
 extern const stark_app_t app_wifi;
+extern const stark_app_t app_lf;
 extern const stark_app_t app_modules;
 extern const stark_app_t app_storage;
 extern const stark_app_t app_settings;

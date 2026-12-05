@@ -626,7 +626,9 @@ set(LF_SRC_lf_session ${STARK_COMPONENTS}/stark_lf/lf_session.c
     ${STARK_COMPONENTS}/stark_lf/em4100.c ${STARK_COMPONENTS}/stark_lf/hid_prox.c
     ${STARK_COMPONENTS}/stark_lf/lf_demod.c ${STARK_COMPONENTS}/stark_onewire/onewire.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../fake/fake_onewire.c)
-foreach(lf_test em4100 hid_prox lf_mod lf_session)
+# STARK-1106: the LF read file's lines, names and checksum.
+set(LF_SRC_lf_log ${STARK_COMPONENTS}/stark_lf/lf_log.c ${STARK_COMPONENTS}/stark_onewire/onewire.c)
+foreach(lf_test em4100 hid_prox lf_mod lf_session lf_log)
     add_executable(run_${lf_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${lf_test}.c
         ${LF_SRC_${lf_test}})
     target_include_directories(run_${lf_test}_tests PRIVATE ${LF_INCLUDES})

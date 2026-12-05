@@ -592,6 +592,8 @@ image, whose LF transport is a fake replaying the same vectors and a modelled bu
 | --- | --- | --- | --- |
 | Boot, internal RAM ≥ 200 000 with the LF code linked | ✅ every production scene (`heap_min`, `mem_min` on `diag: mem boot`) | ✅ (that image) | re-measure |
 | The module claimed, LF125/ONEWIRE confirmed and withdrawn with it; a line held low; an open that fails (STARK-1104) | — no module in production scenes | ✅ `lf/v11-lf-module`, `v11-lf-line-low`, `v11-lf-open-fails` | a real module, hot-plugged |
+| Read EM4100 and HID, an empty field; 1-Wire scan and temperatures; the save read back; the module pulled mid-read (STARK-1105/1106) | — | ✅ `lf/v11-lf-read`, `v11-lf-onewire`, `v11-lf-save`, `v11-lf-pulled`; every line of the file host-tested (`test_lf_log`), the sessions too (`test_lf_session`) | **UNVERIFIED** — real tags, a real bus, a real card |
+| Internal RAM ≥ 200 000 at every point of the app | — | ✅ `int` at every point; `int_min` at boot (the flash-FAT medium's mount transient after it, ADR-0035 addendum) | re-measure with a real card |
 | Carrier, envelope and 1-Wire timing on real pins | — | — (the fake has none) | **UNVERIFIED** — STARK-1108's checklist |
 
 

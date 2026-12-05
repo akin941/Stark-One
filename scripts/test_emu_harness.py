@@ -127,6 +127,44 @@ class Scenarios(unittest.TestCase):
                 self.assertEqual(image, "production", f)
 
 
+class MediumTransient(unittest.TestCase):
+    """ADR-0035 addendum: after boot, a test image's all-time minimum may be the flash-FAT
+    medium's mount transient; int stays gated everywhere and int_min may not move again."""
+    LOG = ("diag: mem boot int=208128 int_min=208056 x\n"
+           "diag: mem lf-open int=207200 int_min=198816 x\n"
+           "diag: mem lf-read int=207200 int_min=198816 x\n")
+
+    def scen(self, **kw):
+        s = {"name": "t", "image": "lf", "mem_min": 200000}
+        s.update(kw)
+        return s
+
+    def test_without_the_key_int_min_is_gated(self):
+        self.assertTrue(emu.check_memory(self.scen(), self.LOG))
+
+    def test_with_the_key_only_boot_int_min_and_every_int(self):
+        self.assertEqual(emu.check_memory(self.scen(mem_medium_transient="mount"), self.LOG), [])
+
+    def test_a_new_low_after_the_mount_fails(self):
+        log = self.LOG + "diag: mem lf-stop int=207200 int_min=198000 x\n"
+        msg = " ".join(emu.check_memory(self.scen(mem_medium_transient="mount"), log))
+        self.assertIn("int_min moved after the medium's mount", msg)
+
+    def test_int_below_the_floor_still_fails(self):
+        log = self.LOG + "diag: mem lf-stop int=199000 int_min=198816 x\n"
+        self.assertTrue(emu.check_memory(self.scen(mem_medium_transient="mount"), log))
+
+    def test_boot_int_min_still_gated(self):
+        log = "diag: mem boot int=208128 int_min=199000 x\n"
+        self.assertTrue(emu.check_memory(self.scen(mem_medium_transient="mount"), log))
+
+    def test_not_on_the_production_image(self):
+        s = self.scen(mem_medium_transient="mount")
+        s["image"] = "production"
+        msg = " ".join(emu.check_memory(s, self.LOG))
+        self.assertIn("test images' flash-FAT medium only", msg)
+
+
 class Pokes(unittest.TestCase):
     def test_poke_fires_once(self):
         s = emu.gdb_script({"name": "t", "end_ms": 900, "image": "storage",
