@@ -2864,3 +2864,139 @@ may pay), or the V1 parts task moving the 1-Wire line.
   `int_min`. The app's sessions allocate nothing: their buffers are static, the read scratch is in
   PSRAM, and the worker's stack is the app manager's.
 
+
+## ADR-0036 — USB-HID: a keyboard on the native USB port, armed only from its app, typing our own scripts under a fixed output policy; the third V2 family
+
+**Status:** accepted (2026-12-05), STARK-1200. ADR-0025 decision 3 accepted USB-HID as a V2 family,
+and ADR-0034 decision 1 deferred it to an ADR of its own. That ADR has to settle the USB pins against
+the console, the USB stack under the ADR-0025 licence rule, and an output policy as strict as Sub-GHz
+transmit. The owner delegated product decisions. This ADR extends ADR-0025, ADR-0028 and ADR-0030
+and reverses none of them.
+
+**Context.**
+* **The output.** USB-HID types keystrokes into a computer. Unlike every family before it, the
+  output acts on another machine. SECURITY_SCOPE §2 admits it only "on a host we own and consent
+  to", and only as "a deliberate, confirmed action; not covert, not an access-control bypass". §3
+  excludes covert operation, and §4 guardrails 2, 4 and 5 (confirm, no loops, logged) were written
+  for transmit.
+* **The pins.** The ESP32-S3's USB OTG peripheral uses GPIO 19/20, which HARDWARE.md reserves as USB
+  D−/D+. The console is UART0 on GPIO 43/44, through the DevKitC's "UART" connector
+  (`CONFIG_ESP_CONSOLE_UART_DEFAULT`, no secondary console). The "USB" connector reaches 19/20 and
+  today carries only the USB-Serial-JTAG controller, which the firmware does not use. HID therefore
+  costs no pin and takes nothing from the console or from flashing.
+* **The emulator.** esp-emu 0.44.0 models no USB OTG device, so the enumeration and the reports on a
+  real bus can only be checked at HIL.
+
+**Decision.**
+1. **USB-HID is the third V2 family and opens now.** It is a boot-protocol keyboard on the native USB
+   port (GPIO 19/20, the DevKitC's "USB" connector). The console stays on UART0. Flashing and the
+   monitor are unchanged. While HID is armed, the USB-Serial-JTAG controller is off the PHY (no JTAG
+   over that port), and it is not restored before the next reset. That is acceptable, because the
+   firmware never uses it.
+2. **The stack: `espressif/esp_tinyusb` over TinyUSB, from the component registry.** Both are
+   permissive (Apache-2.0 and MIT), so ADR-0025 decision 4 is satisfied without a GPL fallback. The
+   version is pinned in `dependencies.lock` by the task that adds it (STARK-1204), and the licences
+   are recorded in PLATFORM.md.
+   * **One interface: a HID keyboard.** It uses the boot-protocol 8-byte report (modifiers, a
+     reserved byte, six keys). There is no mouse, consumer-control, mass-storage, CDC or vendor
+     interface: nothing that could carry data back from the host or present a drive.
+   * **Honest descriptors.** The descriptors carry Espressif's VID (0x303A) with the PID the stack
+     assigns to a TinyUSB HID device, and "STARK ONE" as the manufacturer and product strings.
+     Another vendor's VID/PID or product name (posing as a known keyboard) is never used: that would
+     be the covert operation §3 excludes.
+3. **Armed only from its app; nothing at boot or on a plug.** The USB stack is installed only when
+   the user arms HID in the HID app, and uninstalled when the app leaves the armed state. This is
+   the lazy bring-up of ADR-0028. Nothing in a boot path, a settings path or a plug event can install
+   it, and enumeration by a host never starts typing.
+   * **Order of a run:** arm, the host enumerates, the user confirms the run, the script types, the
+     device disarms.
+   * **No capability bit**, for the reasons ADR-0030 gave for the onboard radios. The app is always
+     listed, and a stack that fails to come up shows as an in-app status.
+4. **The output policy: fixed constants in a pure `hid_policy`, not settings** (like
+   `subghz_txpolicy.c`). The values are:
+
+   | Limit | Value |
+   | --- | --- |
+   | Script size | 4 096 bytes, 256 lines at most |
+   | Keystrokes per run | 2 048 at most |
+   | One `DELAY` | 10 000 ms at most |
+   | Whole run, delays included | 120 s at most |
+   | Typing rate | one report every 10 ms at most (≤ 50 keys/s) |
+
+   Further rules:
+   * **One run per confirmation**, with no repeat, loop or scheduled start (guardrail 4).
+   * **The confirmation screen** names the script, its line and keystroke counts, the estimated
+     duration and the keyboard layout. It also states "Only on a computer you own" (guardrail 2).
+   * **While running,** the screen shows the line in progress and the status LED is on: the run is
+     visible, never covert.
+   * **Aborting.** Any key aborts within one report period, and so does a host unplug or suspend. An
+     abort sends an all-keys-up report first, so no key is left held on the host.
+   * **Refusals.** A script over any limit is refused before arming, with the reason. Each refusal is
+     logged (`hid: run refused: <reason>`).
+5. **Our own script format, `stark-hid v1`.**
+   * **The format.** Plain text starting `# stark-hid v1`, with the commands `TEXT <rest of line>`,
+     `ENTER`, `TAB`, `KEY <combo>` (for example `KEY CTRL+ALT+T`), `DELAY <ms>` and `#` comments.
+     `TEXT` takes printable ASCII typed through a US layout table, and anything else is a parse error
+     with a line number. Other layouts wait for a revisit.
+   * **No compatibility with an existing payload language.** That is deliberate: no third-party
+     payload collection runs here unread.
+   * **The user's own scripts only.** Scripts are read from the user's card, `scripts/hid/*.txt`.
+     The firmware bundles none and fetches none over a network (§3: no bundled third-party
+     payloads).
+   * **The parser, the key map and the runner are pure** (`components/stark_hid`) and host-tested.
+     The key map is derived from the USB HID Usage Tables (keyboard page 0x07).
+6. **Logging: what ran, never what was typed.**
+   * **Console.** The console carries counts, durations, a script hash and the outcome
+     (`hid: run done keys=N ms=M`, `hid: run aborted line=N (key)`), never the typed text, because
+     a script may hold the user's own secrets.
+   * **Card.** A run can be recorded on the card as `logs/hid_NNNN.txt`: the script's file name,
+     size, FNV-1a hash, counts and outcome, without its content. It is written and read back like
+     the LF and Wi-Fi records (guardrail 5).
+7. **Emulator-verified, physical at HIL.**
+   * **The transport seam.** `stark_usb_transport` is the only code that calls the USB stack. A
+     test-only fake models a host that enumerates, receives the reports, decodes them through its own
+     US table, and can unplug or suspend. It logs `emu-usb:` lines with a count and a hash of what it
+     received, never the text.
+   * **A test image of its own.** It follows ADR-0032, with its contract written by STARK-1204:
+     `stark_usb_transport` and `stark_storage_medium` substituted by name, and the other images'
+     contracts kept closed.
+   * **The production image.** It links the real stack and must still boot with at least
+     200 000 bytes of internal RAM free. The armed state's real memory is UNVERIFIED in the emulator
+     and is measured on silicon.
+   * **HIL work.** Enumeration on our own Linux, macOS and Windows machines, typing accuracy, abort
+     latency and the absence of typing at boot or on a plug are the V1 checklist
+     (`docs/bringup/v1-hid.md`).
+8. **A CI guard, `check_hid_policy.py`.** It checks that:
+   * the USB stack is called only in `stark_usb_transport`, and that transport only from
+     `stark_hid`'s owner;
+   * no interface other than the keyboard appears, and no third-party VID is used;
+   * nothing on a boot or event path reaches the install;
+   * the policy constants match this ADR.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Ducky Script compatibility | It would make third-party payload collections run unread; our format is small, host-testable and ours (decision 5) |
+| A composite device (HID + mass storage or CDC) | A drive or a data channel to the host goes beyond "type a script" and is how covert exfiltration tools are built (§3) |
+| A mouse or consumer-control interface | Nothing needs it yet; each interface is more surface. A revisit, not a default |
+| Bluetooth HID (BLE keyboard) | It types over the air into whatever host pairs. That is harder to see and to consent to than a cable, and it turns the receive-only BLE family (ADR-0027) into a transmitter |
+| Typing on plug-in or at boot ("autorun") | Covert by design; decision 3 forbids it |
+| Bundled example payloads | §3 (no bundled third-party payloads); test scripts live only in the test image's seed |
+| Moving the console to the native USB port | It would make HID and the console fight over one connector; UART0 stays the console |
+| Our own USB device stack | Thousands of lines of protocol for no gain over a permissive, maintained stack |
+
+**Consequences.**
+* ROADMAP gains "V2 — USB-HID (own, consenting machines)", and V1 gains exit 16 when the checklist
+  is written (STARK-1208).
+* TASKS opens STARK-1201 … STARK-1208. The pure cores come first.
+* SECURITY_SCOPE §4 gains guardrail 8 (USB-HID output), which states decisions 3, 4 and 6. The §2
+  row already admits the family.
+* `dependencies.lock` gains `esp_tinyusb` and `tinyusb` with STARK-1204, not here.
+* No code behaviour changes in this ADR's own change set.
+
+**Revisit trigger:**
+* A request for a layout other than US.
+* esp-emu gaining a USB OTG model, which would let the real stack run in the emulator.
+* A request for a mouse or another interface.
+* A finding at HIL that 10 ms per report is too fast for a host.
