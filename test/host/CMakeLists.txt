@@ -649,6 +649,21 @@ target_link_options(run_onewire_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVER
 target_link_libraries(run_onewire_tests PRIVATE unity)
 add_test(NAME stark_onewire_tests COMMAND run_onewire_tests)
 
+# stark_hid's pure USB-HID core (STARK-1201, ADR-0036): the US key map and boot-keyboard
+# reports, against scripts/gen_hid_vectors.py.
+set(HID_INCLUDES ${STARK_COMPONENTS}/stark_hid/include ${CMAKE_CURRENT_SOURCE_DIR}/../fake)
+set(HID_SRC_hid_keymap ${STARK_COMPONENTS}/stark_hid/hid_keymap.c
+    ${STARK_COMPONENTS}/stark_hid/hid_report.c)
+foreach(hid_test hid_keymap)
+    add_executable(run_${hid_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${hid_test}.c
+        ${HID_SRC_${hid_test}})
+    target_include_directories(run_${hid_test}_tests PRIVATE ${HID_INCLUDES})
+    target_compile_options(run_${hid_test}_tests PRIVATE ${OUR_C_FLAGS})
+    target_link_options(run_${hid_test}_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVERAGE_FLAGS})
+    target_link_libraries(run_${hid_test}_tests PRIVATE unity)
+    add_test(NAME stark_${hid_test}_tests COMMAND run_${hid_test}_tests)
+endforeach()
+
 # stark_ble's pure advertising-PDU dissector (STARK-1002, ADR-0027) against
 # spec-derived vectors. Only the pure core; stark_err.c is not needed (enum only).
 set(BLE_INCLUDES ${STARK_COMPONENTS}/stark_ble/include)

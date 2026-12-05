@@ -7474,6 +7474,18 @@ milestone), `TASKS.md` (this section).
 
 **Deps.** STARK-1200.
 
+**As built (2026-12-05).**
+* `components/stark_hid` (L2, pure): `hid_keymap.c` and `hid_report.c`.
+* **How the two sides differ.** The firmware looks up by character: letters and digits are computed
+  from their usage ranges, and punctuation is a table of (character, usage, shift).
+  `scripts/gen_hid_vectors.py` builds the map the other way round, from the Usage Tables' rows
+  (usage, unshifted legend, shifted legend). It checks that every printable character comes from
+  exactly one key.
+* **Key names.** A single letter or digit names its key without Shift, so `KEY CTRL+C` works.
+  Names are matched by length, not by a NUL, so the parser can pass a slice of a line.
+* **Tests.** `test_hid_keymap.c` has 7 tests. The vectors' `--check` runs in CI lint.
+* No firmware caller yet; the build links nothing new.
+
 ## STARK-1202 — `stark-hid v1` script parser and the output policy (pure, host-tested)
 
 **Goal.**
