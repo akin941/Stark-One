@@ -7555,6 +7555,17 @@ on a report sink. The pacing is one report per period, from an injected clock. I
 
 **Deps.** STARK-1202.
 
+**As built (2026-12-05).**
+* **Code.** `hid_run.c` in `components/stark_hid`: `hid_run_start`, `_poll`, `_wait_ms`, `_abort`.
+  Each poll does at most one thing: a press, a release, or the start of a delay.
+* **Decisions the plan left open:**
+  * An abort is paced too: its release goes at once if a report is due, or at the next due poll,
+    within one period. An abort during a `DELAY` cuts the delay short.
+  * A final `DELAY` is waited out before "done".
+  * After a sink failure the run attempts one release, then stops.
+* **Tests.** The reference adds the timed report sequences for four scripts. `test_hid_run.c` has
+  9 tests.
+
 ## STARK-1204 — USB transport seam, the real stack, the fake host and the USB test image
 
 **Goal.**

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-gen_hid_vectors.py — USB-HID keyboard and script vectors (TASKS.md STARK-1201, STARK-1202,
+gen_hid_vectors.py — USB-HID keyboard, script and run vectors (TASKS.md STARK-1201 … 1203,
 ADR-0036 §4-5) written as test/fake/fake_hid_vectors.h.
 
 SPEC-DERIVED. The rows below are transcribed from the USB HID Usage Tables, keyboard/keypad page
@@ -309,6 +309,60 @@ def render_scripts():
     return out
 
 
+# --- the runner's report sequence (STARK-1203) --------------------------------------------
+RUN_SCRIPTS = ["hello", "every command", "crlf", "header only"]
+MAX_REPORTS = 40
+
+
+def simulate(steps):
+    """Reports as (t_ms, mods, usage) when the runner is polled every millisecond from t = 0:
+    each keystroke is a press then, one period later, a release (0, 0); a report waits for the
+    period after the one before; a DELAY starts when it is reached and holds the next report for
+    its length."""
+    table = ascii_table()
+    t, out = 0, []
+    for st in steps:
+        if st[0] == "D":
+            t += st[2]
+            continue
+        keys = [(st[2], st[3])] if st[0] == "K" else [
+            (SHIFT_BIT if table[ord(c) - 0x20][1] else 0, table[ord(c) - 0x20][0])
+            for c in st[2]]
+        for mods, usage in keys:
+            out.append((t, mods, usage))
+            out.append((t + REPORT_MS, 0, 0))
+            t += 2 * REPORT_MS
+    return out
+
+
+def render_runs():
+    by_name = dict(SCRIPTS)
+    out = [
+        "typedef struct {",
+        "    uint32_t t_ms;",
+        "    uint8_t mods;",
+        "    uint8_t usage;",
+        "} fake_hid_report_at_t;",
+        "",
+        "typedef struct {",
+        "    const char *script_name; /* in k_hid_scripts */",
+        "    uint8_t n;",
+        "    fake_hid_report_at_t reports[%d];" % MAX_REPORTS,
+        "} fake_hid_run_vec_t;",
+        "",
+        "static const fake_hid_run_vec_t k_hid_runs[] = {",
+    ]
+    for name in RUN_SCRIPTS:
+        reps = simulate(parse(by_name[name])[2])
+        assert len(reps) <= MAX_REPORTS
+        body = ", ".join("{%d, 0x%02X, 0x%02X}" % r for r in reps) if reps else "{0}"
+        out.append("    {%s, %d, {%s}}," % (cstr(name), len(reps), body))
+    out.append("};")
+    out.append("#define FAKE_HID_RUNS (sizeof k_hid_runs / sizeof k_hid_runs[0])")
+    out.append("")
+    return out
+
+
 def render():
     table = ascii_table()
     out = [
@@ -366,6 +420,7 @@ def render():
     out.append("#define FAKE_HID_REPORTS (sizeof k_hid_reports / sizeof k_hid_reports[0])")
     out.append("")
     out += render_scripts()
+    out += render_runs()
     return "\n".join(out)
 
 
