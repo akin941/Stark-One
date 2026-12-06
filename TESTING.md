@@ -249,6 +249,7 @@ that milestone before a scenario depends on them.
 | V2 | `soak/v12-soak.toml` (USB test image, CI soak matrix `v12`) | STARK-1208: three passes, each of open, a whole hello.txt run (stream hash checked) and its record saved (`hid_0001`…`hid_0003`), long.txt ended by the abort key (passes 1–2) or an unplug (pass 3), and leave. The root heap within 1 kB (measured Δ 96 B), `int` ≥ 200 000 at all 28 `diag: mem` points with `int_min` the medium's transient, `hid-stop` spread 0 B, every run `last=up`, no script text on the console |
 | V2 | `test_power_idle.c` (host) | STARK-1301: the backlight's idle policy:
 | V2 | `power/v13-power-idle.toml`, `v13-power-dim.toml`, `v13-power-setting.toml` (production; CI job `esp-emulator-power`) | STARK-1302:
+| V2 | `usb/v13-power-hold.toml` (USB test image) | STARK-1303: a 70 s HID run (our own `slow.txt`), with no key pressed, holds the screen on: no dim between the run's start and its end, and the hold is released after. A run stopped by the app closing releases its hold. Every worker job holds and releases. |
 * untouched, the screen dims and turns off;
 * the first key on the dark screen is consumed (the launcher does not move, the next key moves it one row);
 * a key on the dimmed screen wakes and acts;

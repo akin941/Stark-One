@@ -44,7 +44,7 @@ presses = [
 expect = [
     'menu: sel=12 "HID Keyboard"',
     "app: start hid",
-    "hidapp: list n=8 (OK)",
+    "hidapp: list n=9 (OK)",
     "hidapp: pick script 4",
     "hid: script lines=4 keys=25 est=500ms hash=0xeb8e85c5",
     "hidapp: loaded (ok)",

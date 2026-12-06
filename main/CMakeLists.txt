@@ -33,6 +33,7 @@ idf_component_register(
         app_registry.c
         storage_ui.c
         module_bridge.c
+        power_bridge.c
         settings_apply.c
         selftest_checks.c
         selftest_export.c

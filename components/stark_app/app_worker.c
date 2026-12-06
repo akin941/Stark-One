@@ -13,6 +13,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
+#include "stark_event.h"
 #include "stark_log.h"
 
 #define WORKER_CORE 0 /* the UI task runs on core 1 (ARCHITECTURE §8) */
@@ -26,11 +27,24 @@ static atomic_bool s_stop;
 static stark_app_worker_fn s_fn;
 static void *s_ctx;
 static atomic_uint_least32_t s_join_timeouts;
+static atomic_bool s_busy; /* a start was announced and its end not yet */
+
+/* Announces the end of the worker once, whichever way it ended (returned or deleted). */
+static void announce_end(void)
+{
+    if (atomic_exchange(&s_busy, false)) {
+        stark_event_t e = {.type = STARK_EVT_SYSTEM};
+        e.system.id = STARK_SYS_APP_WORKER;
+        e.system.arg = 0;
+        (void)stark_event_publish(&e);
+    }
+}
 
 static void wrapper(void *arg)
 {
     (void)arg;
     s_fn(s_ctx);
+    announce_end();
     (void)xSemaphoreGive(s_done);
     vTaskSuspend(NULL); /* the joiner deletes a suspended task: safe to reuse */
 }
@@ -63,10 +77,22 @@ stark_err_t stark_app_worker_start(stark_app_worker_fn fn, void *ctx)
     atomic_store(&s_stop, false);
     s_fn = fn;
     s_ctx = ctx;
+    /* NOTE: the start is announced before the task exists, so a worker that returns at once
+     * still finds s_busy set and announces its end: exactly one end per start (the power
+     * service counts them, ADR-0038 §4). */
+    atomic_store(&s_busy, true);
+    stark_event_t e = {.type = STARK_EVT_SYSTEM};
+    e.system.id = STARK_SYS_APP_WORKER;
+    e.system.arg = 1;
+    (void)stark_event_publish(&e);
     s_task = xTaskCreateStaticPinnedToCore(
         wrapper, "app_worker", (uint32_t)(sizeof s_stack / sizeof s_stack[0]), NULL,
         CONFIG_STARK_APP_WORKER_PRIO, s_stack, &s_tcb, WORKER_CORE);
-    return s_task != NULL ? STARK_OK : STARK_ERR_NO_MEM;
+    if (s_task == NULL) {
+        announce_end();
+        return STARK_ERR_NO_MEM;
+    }
+    return STARK_OK;
 }
 
 bool stark_app_worker_should_stop(void)
@@ -106,6 +132,7 @@ void app_worker_join(const char *app_id)
         STARK_LOGE("app", "worker %s join timeout", app_id);
         vTaskDelete(s_task); /* a contract violation: the worker ignored should_stop */
         wait_state(eDeleted);
+        announce_end();
     }
     s_task = NULL;
 }

@@ -115,13 +115,14 @@ static bool start(hidapp_job_t job, const char *what)
         STARK_LOGI("hidapp", "%s refused (busy)", what);
         return false;
     }
+    /* NOTE: logged before the worker exists, so the worker's own lines never race it. */
+    STARK_LOGI("hidapp", "%s start", what);
     stark_err_t err = hidapp_start(job);
     if (err != STARK_OK) {
         STARK_LOGW("hidapp", "%s not started: %s", what, stark_err_str(err));
         alert("Not started", stark_err_str(err));
         return false;
     }
-    STARK_LOGI("hidapp", "%s start", what);
     repaint();
     return true;
 }
