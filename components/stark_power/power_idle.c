@@ -13,6 +13,8 @@ void power_idle_init(power_idle_t *p, uint32_t timeout_min, uint32_t now_ms)
     p->last_ms = now_ms;
     p->timeout_ms = timeout_min * MS_PER_MIN;
     p->holds = 0u;
+    p->swallow = POWER_NO_KEY;
+    p->swallow_long = false;
 }
 
 bool power_idle_key(power_idle_t *p, uint32_t now_ms)
@@ -21,6 +23,32 @@ bool power_idle_key(power_idle_t *p, uint32_t now_ms)
     p->state = POWER_ACTIVE;
     p->last_ms = now_ms;
     return consume;
+}
+
+bool power_idle_filter(power_idle_t *p, uint8_t key, power_key_action_t action, uint32_t now_ms)
+{
+    if (p->swallow != POWER_NO_KEY && key == p->swallow) {
+        if (action == POWER_KEY_LONG) {
+            p->swallow_long = true;
+        }
+        bool last = (action == POWER_KEY_SHORT) || (action == POWER_KEY_RELEASE && p->swallow_long);
+        if (last) {
+            p->swallow = POWER_NO_KEY;
+            p->swallow_long = false;
+        }
+        p->last_ms = now_ms;
+        return true;
+    }
+    if (!power_idle_key(p, now_ms)) {
+        return false;
+    }
+    /* The screen was dark: this press only wakes it. Its later events are consumed until the
+     * press ends; an event that already ends it (a SHORT, say) needs no swallow after it. */
+    if (action != POWER_KEY_SHORT) {
+        p->swallow = key;
+        p->swallow_long = (action == POWER_KEY_LONG);
+    }
+    return true;
 }
 
 power_state_t power_idle_tick(power_idle_t *p, uint32_t now_ms)

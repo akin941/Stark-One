@@ -609,6 +609,16 @@ release. The fake host's stream hash equals the service's (0xeb8e85c5).
 
 Light sleep stays off. It is revisited at V1, against the PCB's RAM budget and current.
 
+### V2 power part 1 exit criteria — evidence (ROADMAP.md "V2 — power management, part 1", ADR-0038)
+
+| Exit | Evidence | State |
+| --- | --- | --- |
+| 1. The idle policy is host-tested over every transition, the hold, a setting change and the wrap; no ESP-IDF header | `test_power_idle` (9 tests, the whole-press swallow included) | ✅ software |
+| 2. It dims and turns off on time; a key wakes it, consumed only from OFF; a running worker holds it on; the setting persists | `power/v13-power-idle`, `-dim`, `-setting`; `usb/v13-power-hold` (a 70 s run); the soak `soak/v13-soak` (three passes of a held worker, dim, off and a consumed OK, heap Δ 0 B) | ✅ emulator |
+| 3. Every earlier scene and soak green with the default; the floor holds | the full regression after STARK-1302 and STARK-1303 (every image, every soak); production boot `int_min` 207 508 B | ✅ emulator |
+| 4. Light sleep decided on evidence | ADR-0038 addendum: left off (−4 176 B internal; the storage test image at 196 792 B) | ✅ decided |
+| 5. Backlight current, timings and the waking key on hardware | ROADMAP V1 exit 17, `docs/bringup/v1-power.md` (14 blank checks) | **UNVERIFIED** on hardware |
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

@@ -109,6 +109,52 @@ static void test_clock_wrap(void)
     at(t0 + 60000u, POWER_OFF);
 }
 
+/* Runs one press's events through the filter and returns how many were consumed. */
+static unsigned press(uint8_t key, const power_key_action_t *ev, unsigned n, uint32_t t)
+{
+    unsigned eaten = 0u;
+    for (unsigned i = 0u; i < n; i++) {
+        eaten += power_idle_filter(&s_p, key, ev[i], t + i) ? 1u : 0u;
+    }
+    return eaten;
+}
+
+static void test_filter_swallows_a_whole_press(void)
+{
+    static const power_key_action_t k_short[] = {POWER_KEY_PRESS, POWER_KEY_RELEASE,
+                                                 POWER_KEY_SHORT};
+    static const power_key_action_t k_long[] = {POWER_KEY_PRESS,  POWER_KEY_REPEAT,
+                                                POWER_KEY_LONG,   POWER_KEY_REPEAT,
+                                                POWER_KEY_REPEAT, POWER_KEY_RELEASE};
+    /* A short press on a dark screen: PRESS, RELEASE and the SHORT that follows the release
+     * (the action a menu takes) are all consumed (STARK-1305's soak found the SHORT leaking). */
+    power_idle_init(&s_p, 1u, 0u);
+    at(MIN, POWER_OFF);
+    TEST_ASSERT_EQUAL_UINT(3u, press(4u, k_short, 3u, MIN));
+    TEST_ASSERT_EQUAL_UINT8(POWER_NO_KEY, s_p.swallow);
+    TEST_ASSERT_EQUAL_UINT(0u, press(4u, k_short, 3u, MIN + 10u)); /* the next press acts */
+
+    /* A long press, with repeats: everything up to its release. */
+    at(3u * MIN, POWER_OFF);
+    TEST_ASSERT_EQUAL_UINT(6u, press(0u, k_long, 6u, 3u * MIN));
+    TEST_ASSERT_EQUAL_UINT8(POWER_NO_KEY, s_p.swallow);
+    TEST_ASSERT_EQUAL_UINT(0u, press(0u, k_short, 3u, 3u * MIN + 10u));
+
+    /* Another key during the swallow is delivered (the screen is lit by then). */
+    at(5u * MIN, POWER_OFF);
+    TEST_ASSERT_TRUE(power_idle_filter(&s_p, 4u, POWER_KEY_PRESS, 5u * MIN));
+    TEST_ASSERT_FALSE(power_idle_filter(&s_p, 1u, POWER_KEY_PRESS, 5u * MIN + 1u));
+    TEST_ASSERT_TRUE(power_idle_filter(&s_p, 4u, POWER_KEY_RELEASE, 5u * MIN + 2u));
+    TEST_ASSERT_TRUE(power_idle_filter(&s_p, 4u, POWER_KEY_SHORT, 5u * MIN + 3u));
+    TEST_ASSERT_FALSE(power_idle_filter(&s_p, 4u, POWER_KEY_PRESS, 5u * MIN + 4u));
+
+    /* A dimmed screen consumes nothing. */
+    power_idle_init(&s_p, 1u, 0u);
+    at(MIN / 2u, POWER_DIM);
+    TEST_ASSERT_EQUAL_UINT(0u, press(4u, k_short, 3u, MIN / 2u));
+    TEST_ASSERT_EQUAL(POWER_ACTIVE, s_p.state);
+}
+
 static void test_strings(void)
 {
     TEST_ASSERT_EQUAL_STRING("active", power_state_str(POWER_ACTIVE));
@@ -127,6 +173,7 @@ int main(void)
     RUN_TEST(test_timeout_change_in_each_state);
     RUN_TEST(test_levels);
     RUN_TEST(test_clock_wrap);
+    RUN_TEST(test_filter_swallows_a_whole_press);
     RUN_TEST(test_strings);
     return UNITY_END();
 }

@@ -452,6 +452,18 @@ simulated milestones (ADR-0011):
     * the armed state's memory, the TinyUSB task's stack and current.
 
     The procedure is `docs/bringup/v1-hid.md` (22 blank checks, written by STARK-1208).
+17. **Deferred V2 power gates, part 1** (ADR-0038). The checks:
+    * dim and off on time;
+    * the backlight's current at each level;
+    * the waking key consumed on a dark screen, held keys and an open dialog included;
+    * wake latency;
+    * the hold during a HID run, a save and a scan;
+    * the setting's persistence;
+    * the idle current over an hour.
+
+    The procedure is `docs/bringup/v1-power.md` (14 blank checks, written by STARK-1305).
+    Automatic light sleep was left off (ADR-0038 addendum) and is revisited here, with the PCB's
+    RAM budget.
 
 ---
 
@@ -712,8 +724,16 @@ sleep is enabled if the timing-sensitive paths prove it harmless in the emulator
 5. Backlight current at each level, sleep current and wake latency are a V1-style HIL step
    (`docs/bringup/v1-power.md`). The battery waits for the V1 parts (ADR-0038 §6).
 
-**Tasks:** STARK-1300 … STARK-1305 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-05
-(STARK-1300).
+**Tasks:** STARK-1300 … STARK-1305 in [TASKS.md](TASKS.md).
+
+**Status: complete (software / emulator-verified), 2026-12-06.**
+* Exits 1–3 are met in software. The evidence is in docs/measurements.md, "V2 power part 1 exit
+  criteria".
+* Exit 4 is decided on evidence: light sleep is left off, because it costs 4 176 B of internal RAM
+  and the storage test image then falls below the floor (ADR-0038 addendum).
+* Exit 5 is ROADMAP V1 exit 17 and `docs/bringup/v1-power.md` (14 blank checks). None of it is
+  claimed.
+* The battery waits for the V1 parts.
 
 **Guardrails:**
 * A dark screen never acts on a key.

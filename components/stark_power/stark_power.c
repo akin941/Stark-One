@@ -9,14 +9,11 @@
 #include "stark_log.h"
 #include "stark_settings.h"
 
-#define NO_KEY 0xFFu
-
 static const uint8_t k_minutes[] = {0u, 1u, 2u, 5u, 10u}; /* STARK_SET_SCREEN_OFF's values */
 
 static power_idle_t s_idle;
 static bool s_ready;
 static power_state_t s_shown;
-static uint8_t s_swallow = NO_KEY; /* the key whose events are being consumed until release */
 
 static uint32_t now_ms(void)
 {
@@ -58,26 +55,35 @@ stark_err_t stark_power_init(void)
     return STARK_OK;
 }
 
+static power_key_action_t action_of(uint8_t a)
+{
+    switch (a) {
+        case STARK_KEY_PRESS:
+            return POWER_KEY_PRESS;
+        case STARK_KEY_RELEASE:
+            return POWER_KEY_RELEASE;
+        case STARK_KEY_REPEAT:
+            return POWER_KEY_REPEAT;
+        case STARK_KEY_LONG:
+            return POWER_KEY_LONG;
+        case STARK_KEY_SHORT:
+            return POWER_KEY_SHORT;
+        default:
+            return POWER_KEY_OTHER;
+    }
+}
+
 bool stark_power_key_filter(const stark_event_t *e)
 {
     if (!s_ready || e->type != STARK_EVT_KEY) {
         return false;
     }
-    if (s_swallow != NO_KEY && e->key.key == s_swallow) {
-        if (e->key.action == STARK_KEY_RELEASE) {
-            s_swallow = NO_KEY;
-        }
-        return true;
-    }
     power_state_t before = s_idle.state;
-    bool consume = power_idle_key(&s_idle, now_ms());
-    if (before != POWER_ACTIVE) {
+    bool swallowing = (s_idle.swallow != POWER_NO_KEY);
+    bool consume = power_idle_filter(&s_idle, e->key.key, action_of(e->key.action), now_ms());
+    if (!swallowing && before != POWER_ACTIVE) {
         STARK_LOGI("power", "%s", consume ? "wake (key consumed)" : "wake");
         show();
-    }
-    if (consume) {
-        /* The whole press is the waking gesture: its later events are eaten too. */
-        s_swallow = (e->key.action == STARK_KEY_RELEASE) ? NO_KEY : e->key.key;
     }
     return consume;
 }
