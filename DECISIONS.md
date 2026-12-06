@@ -3189,3 +3189,63 @@ product decisions. This ADR takes what can be built and verified now and defers 
   needs no sleep. Automatic light sleep is revisited at V1, with the PCB's real RAM budget and its
   current measurements: 4 KB more internal headroom, or a smaller storage test image, would allow
   it.
+
+## ADR-0039 — Host tools for the card's files: one stdlib-only Python package, read-only, held to the firmware by its own written files
+
+**Status:** accepted (2026-12-06), STARK-1400. ROADMAP's V2 candidate scope lists "capture file
+format tooling on the host". With the three feature families and power part 1 done, this is the
+remaining candidate that needs no hardware. The owner delegated product decisions.
+
+**Context.**
+* **What the firmware writes.** Text files on the user's card:
+  * IR captures (`captures/ir_NNNN.ir`, docs/ir-format.md);
+  * Sub-GHz captures (`captures/rf_NNNN.rf`, docs/subghz-format.md);
+  * NFC dumps (`captures/nfc_NNNN.nfc`, docs/nfc-format.md);
+  * the Wi-Fi/BLE survey (`logs/wifi_NNNN.txt`), the LF read (`logs/lf_NNNN.txt`) and the HID run
+    record (`logs/hid_NNNN.txt`);
+  * the user's own HID scripts (`/stark/scripts/*.txt`, docs/hid-format.md).
+
+  Each format is documented, and each firmware parser or writer is host-tested.
+* **What is missing.** Nothing reads them on a PC except a text editor: there is no check that a
+  file is valid before it goes on the card, and no export to a spreadsheet or JSON.
+* **The risk.** A second implementation of each format can drift from the firmware's.
+
+**Decision.**
+1. **One package, `tools/starkcard`.** Python 3.11 or later, standard library only, the same rule
+   as `scripts/`. Invoked as `python3 -m starkcard` from `tools/`:
+   * `check FILE…` (exit 1 on any invalid file);
+   * `show FILE`;
+   * `export --json FILE…`.
+
+   The format is recognised by its header line, never by the file name.
+2. **Read-only and local.** The tool parses and reports. It never transmits, never writes to a
+   device or a card, opens no network connection, and bundles no codes, keys or third-party data
+   (SECURITY_SCOPE §3: no bundled databases). The files it reads are the user's own.
+3. **The same grammar as the firmware.** Each parser follows its format document and the
+   firmware's own parser rules: strict where the firmware is strict (the rf and nfc files), and
+   tolerant where the firmware is tolerant (the ir file's unknown keys and comments). Its errors
+   name the line.
+4. **Held to the firmware by the firmware's own output.** A host-built C program writes one file of
+   each kind with the firmware's own pure writers: `lf_log`, `wifi_log`, `hid_record`, the ir and
+   rf writers and the NFC dump writer. A CTest runs `starkcard check` on them. If a writer changes
+   its format without the tool following, the host tests fail.
+5. **Documentation.** `docs/host-tools.md`, with a row in docs/DEVELOPMENT.md.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Bind the firmware's C parsers into Python (ctypes or a CPython extension) | A compiler on every user's PC, and the tool would only ever agree with itself; an independent reader held to the firmware's output catches more |
+| A GUI | More code than the formats deserve; JSON and the shell compose with any viewer |
+| Writing files back to the card, or converting to other tools' formats | Conversion into other tools' capture formats is how a code library starts (§3); the card is the device's |
+| Third-party packages (for example `click`, `pydantic`) | The repository's scripts are stdlib-only; one `python3` is all a user needs |
+
+**Consequences.**
+* ROADMAP gains "V2 — host tools for the card's files".
+* TASKS opens STARK-1401 … STARK-1404.
+* The CI host job runs the tool's unit tests through the existing `scripts/test_*.py` discovery,
+  and the fixture check through CTest.
+
+**Revisit trigger:**
+* A new card format, which comes with its parser in the same task.
+* A request for a format the firmware does not write.
