@@ -8015,6 +8015,23 @@ Then run every emulator scene and soak.
 
 **Deps.** STARK-1303.
 
+**As built (2026-12-06).** Outcome: **left off**, recorded in the ADR-0038 addendum. No
+configuration was committed.
+* **Production boot `int_min`:**
+  * 207 508 B before;
+  * 189 700 B with ESP-IDF's S3 sleep defaults (CPU power-down and cache-tag retention buffers),
+    17 808 B lower;
+  * 203 332 B with those two off, 4 176 B lower (the sleep code in IRAM).
+* **The storage test image:** 201 000 B before, 196 792 B with light sleep, which is below the
+  floor. The floor is not lowered, so light sleep stays off.
+* **Not reached:** the timing gates, because the memory gate failed first.
+* **Also found:** ESP-IDF's default GPIO isolation in sleep (`CONFIG_PM_SLP_DISABLE_GPIO`) would
+  float the outputs. Any later attempt must hold the backlight, the chip selects and the LED.
+* **Revisit at V1,** with the PCB's RAM budget and current measurements.
+* **A tooling note.** The production build keeps a generated `sdkconfig` at the repository root
+  (git-ignored). A change to `sdkconfig.defaults` that turns an option off reaches the build only
+  after that file is deleted.
+
 ## STARK-1305 — power part 1 exit: soak, measurements, V1 power checklist
 
 **Goal.**
