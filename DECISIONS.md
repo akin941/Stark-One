@@ -3169,3 +3169,23 @@ product decisions. This ADR takes what can be built and verified now and defers 
 * The V1 parts task choosing the battery parts.
 * Light sleep's evaluation outcome (an addendum here).
 * A user report that 20 % dim is too dark or too bright.
+
+**Addendum (STARK-1304): automatic light sleep is left off.**
+* **What was tried.** `CONFIG_PM_ENABLE` with FreeRTOS tickless idle, and `esp_pm_configure` at
+  boot (80–240 MHz DFS, `light_sleep_enable`), in the one firmware.
+* **What it costs in internal RAM.** The production boot's `int_min` was 207 508 B before:
+  * ESP-IDF's defaults for the S3, which power the CPU down in light sleep and keep its cache tags,
+    allocate their retention buffers: 189 700 B, 17 808 B lower and below the floor;
+  * with those two retentions off (the CPU and tags stay powered while asleep): 203 332 B, 4 176 B
+    lower, which is the sleep code ESP-IDF places in IRAM.
+* **Why it stays off.** The storage test image already had the thinnest margin (201 000 B,
+  STARK-1206). With light sleep it boots at 196 792 B, below the floor. The floor is not lowered,
+  and a test image is gated like production. The memory gate failed first, so the timing gates
+  (key repeat, IR, LF, Sub-GHz) were not reached.
+* **A second finding.** ESP-IDF's sleep configuration also enables GPIO isolation in sleep by
+  default (`CONFIG_PM_SLP_DISABLE_GPIO`). That would float the outputs (the backlight, chip
+  selects, the status LED) during a sleep. Any later attempt must hold those pins.
+* **The decision.** The configuration was not committed. The idle policy of part 1 stays and
+  needs no sleep. Automatic light sleep is revisited at V1, with the PCB's real RAM budget and its
+  current measurements: 4 KB more internal headroom, or a smaller storage test image, would allow
+  it.

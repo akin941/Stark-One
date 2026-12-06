@@ -599,6 +599,16 @@ release. The fake host's stream hash equals the service's (0xeb8e85c5).
 | 4. `check_hid_policy.py` holds in CI | `check.sh` `hid-policy`, 17 unit tests | ✅ software |
 | 5. Production links the stack and keeps ≥ 200 000 B; real hosts, accuracy, latency and armed memory are HIL | `v0-boot` `int_min` 207 540, `v12-hid-prod` 205 832; ROADMAP V1 exit 16, `docs/bringup/v1-hid.md` (22 blank checks) | ✅ boot floor; **UNVERIFIED** on hardware |
 
+### V2 power, part 1: light sleep's cost (STARK-1304, ADR-0038 addendum)
+
+| Configuration | Production `int_min` at boot | Storage test image heap at boot | Outcome |
+| --- | --- | --- | --- |
+| No PM (committed) | 207 508 B | 201 000 B | ✅ floor kept |
+| PM + tickless idle, ESP-IDF's S3 defaults (CPU power-down, cache-tag retention) | 189 700 B | — | ❌ below the floor |
+| PM + tickless idle, both retentions off | 203 332 B | 196 792 B | ❌ the storage image below the floor |
+
+Light sleep stays off. It is revisited at V1, against the PCB's RAM budget and current.
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the
