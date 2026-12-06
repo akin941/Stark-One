@@ -8066,6 +8066,91 @@ configuration was committed.
 
 ---
 
+# Host tools for the card's files (V2) — ADR-0039
+
+**Scope source:** [ROADMAP.md](ROADMAP.md) "V2 — host tools for the card's files" and
+[ADR-0039](DECISIONS.md). `tools/starkcard` is a stdlib-only, read-only Python package. It reads,
+checks and exports the card's files, and it is held to the firmware by files the firmware's own
+writers produce.
+
+## STARK-1400 — open the host-tools milestone (ADR-0039)
+
+**Goal.** Design the milestone before any code: the ADR, the ROADMAP milestone and this task
+breakdown. No code.
+
+**AC.**
+1. ADR-0039 names the package, the commands, the read-only rule, the grammar rule and the fixture
+   check.
+2. ROADMAP carries the milestone.
+3. TASKS lists STARK-1401 … 1404.
+
+**As built (2026-12-06).** As planned. No code.
+
+## STARK-1401 — the package and the log formats
+
+**Goal.** `tools/starkcard/` with the CLI (`check`, `show`, `export --json`), recognition by the
+header line, and parsers for the logs and scripts:
+* the LF read (docs/lf-format.md);
+* the Wi-Fi/BLE survey (docs/wifi-format.md);
+* the HID run record and the HID scripts (docs/hid-format.md, the policy limits included).
+
+**Files.** `tools/starkcard/**`, `scripts/test_starkcard.py`.
+
+**AC.**
+1. Each format's documented example parses to the expected fields.
+2. Each invalid form is refused with its line: a wrong header, a missing or unknown line, a bad
+   number, a missing `-- end --`, and over-long lines. For HID scripts these are the grammar
+   errors and every policy limit.
+3. `check` exits 0 for valid files and 1 for any invalid one, and `export --json` prints one object
+   per file.
+4. The package uses the standard library only, and its tests run in CI's script tests.
+
+**Deps.** STARK-1400.
+
+## STARK-1402 — the capture formats
+
+**Goal.** Parsers for the IR (`stark-ir 1`), Sub-GHz (`stark-subghz 1`) and NFC (`stark-nfc 1`)
+captures:
+* the rf and nfc files as strictly as `subghz_raw.c` and `nfc_dump.c` (sizes, order, ranges, sign
+  alternation, the page count and numbering);
+* the ir file as tolerantly as `ir_raw.c` (comments, unknown keys) with its ranges.
+
+**Files.** `tools/starkcard/**`, `scripts/test_starkcard.py`.
+
+**AC.**
+1. The documented examples parse.
+2. Every rejection the format documents is refused with its line.
+3. Same tooling rules as STARK-1401.
+
+**Deps.** STARK-1401.
+
+## STARK-1403 — fixtures written by the firmware's own writers
+
+**Goal.** `test/host/gen_card_fixtures.c` writes one file of each kind into the host build
+directory. It uses the firmware's pure writers: `lf_log`, `wifi_log`, `hid_record`, the ir and rf
+writers, and the NFC dump writer. A CTest then runs `python3 -m starkcard check` on them.
+
+**Files.** `test/host/gen_card_fixtures.c`, `test/host/CMakeLists.txt`.
+
+**AC.**
+1. The fixture test passes in the host test run (and so in CI).
+2. A deliberate change to one writer's header makes it fail. This is shown once, locally, and
+   recorded.
+
+**Deps.** STARK-1402.
+
+## STARK-1404 — host tools exit
+
+**Goal.**
+* `docs/host-tools.md`, covering the commands, the formats, the JSON shapes and the read-only
+  rule;
+* a row in docs/DEVELOPMENT.md;
+* README and ROADMAP status.
+
+**Deps.** STARK-1403.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

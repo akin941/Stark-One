@@ -743,6 +743,31 @@ sleep is enabled if the timing-sensitive paths prove it harmless in the emulator
 
 ---
 
+## V2 — host tools for the card's files (ADR-0039)
+
+**Goal:** read, check and export every file STARK ONE writes to the user's card, on a PC, with no
+dependency beyond Python, and never out of step with the firmware.
+
+**Scope:**
+* `tools/starkcard`, standard library only, with `check`, `show` and `export --json` over:
+  * the ir, rf and nfc captures;
+  * the Wi-Fi/BLE survey;
+  * the LF read;
+  * the HID run record and the HID scripts.
+* A CTest that checks one file of each kind written by the firmware's own pure writers.
+
+**Exit criteria:**
+1. Every format parses its documented example and the firmware-written fixture. Every invalid
+   form the format documents is refused with its line.
+2. The fixture check runs in CI, and a writer's change breaks it until the tool follows.
+3. The tool is read-only: no transmit, no device write, no network, no bundled data.
+4. `docs/host-tools.md` documents the commands and the exports.
+
+**Tasks:** STARK-1400 … STARK-1404 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-06
+(STARK-1400).
+
+---
+
 ## Sequencing notes (deviations and rationale)
 
 1. **Storage (V0.2) before the radios.** Every radio milestone wants to save captures
