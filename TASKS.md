@@ -8047,6 +8047,23 @@ configuration was committed.
 
 **Deps.** STARK-1304.
 
+**As built (2026-12-06).**
+* **The soak.** `test/emu/soak/v13-soak.toml` runs on production as CI soak matrix entry `v13`. It
+  sets "Screen off" to 1 min, then runs three passes. Each pass holds App Test's worker demo for
+  40 s with no key, leaves the app, idles 62 s through the dim and the off, and wakes the screen
+  with an OK. Root heap Δ 0 B.
+* **A defect it found.** A key that woke a dark screen had its PRESS and RELEASE consumed, but the
+  SHORT the input service emits after the release went through, so the OK opened App Test. A dark
+  screen acted on a key. `v13-power-idle` used DOWN, which acts on PRESS, so it missed this.
+  * **The fix.** The swallow moves into the pure core, as `power_idle_filter()`. It consumes every
+    event of the waking press until its SHORT, or until its RELEASE after a LONG.
+  * **The test.** `test_power_idle` covers a short, a long and a repeating press, another key
+    during the swallow, and the dim case.
+* **The checklist.** `docs/bringup/v1-power.md` has 14 blank checks: an OK over a dialog, a held
+  key, wake latency, backlight current at each level, and the idle current over an hour.
+* **The record.** ROADMAP gains V1 exit 17 and the milestone's status. Measurements carry "V2
+  power part 1 exit criteria", and README carries the status.
+
 ---
 
 ## Task hygiene rules for the implementing agent

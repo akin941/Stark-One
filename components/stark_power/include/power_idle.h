@@ -21,17 +21,38 @@ typedef enum {
     POWER_OFF,
 } power_state_t;
 
+/* A key event's kind, as the input service reports it (stark_input.h), for power_idle_filter. */
+typedef enum {
+    POWER_KEY_PRESS = 0,
+    POWER_KEY_RELEASE,
+    POWER_KEY_REPEAT,
+    POWER_KEY_LONG,
+    POWER_KEY_SHORT,
+    POWER_KEY_OTHER, /* a chord */
+} power_key_action_t;
+
+#define POWER_NO_KEY 0xFFu
+
 typedef struct {
     power_state_t state;
     uint32_t last_ms;    /* the last key, hold release or setting change */
     uint32_t timeout_ms; /* 0: never */
     uint32_t holds;
+    uint8_t swallow;   /* the key whose events are consumed (POWER_NO_KEY: none) */
+    bool swallow_long; /* that press has reached LONG: no SHORT will follow its release */
 } power_idle_t;
 
 void power_idle_init(power_idle_t *p, uint32_t timeout_min, uint32_t now_ms);
 
 /* A key event at now_ms. Returns true when the key must be consumed (the screen was OFF). */
 bool power_idle_key(power_idle_t *p, uint32_t now_ms);
+
+/* Every key event, in order (the UI's key filter). Returns true when it must be consumed: the
+ * first event of a key on a dark screen, and every later event of that same press. A press ends
+ * with RELEASE then SHORT, or with LONG ... RELEASE (stark_input.h); the swallow ends there, so
+ * neither the SHORT that follows a release nor a LONG ever reaches the UI. Other keys are
+ * unaffected (they wake the screen as power_idle_key does). */
+bool power_idle_filter(power_idle_t *p, uint8_t key, power_key_action_t action, uint32_t now_ms);
 
 /* Advances the state by the time. Returns the state after it. */
 power_state_t power_idle_tick(power_idle_t *p, uint32_t now_ms);

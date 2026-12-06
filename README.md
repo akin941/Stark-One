@@ -69,6 +69,17 @@ architecture, own module standard, own PCB, own enclosure.
 >   host is a fake.
 > * **What is left for V1.** Real hosts, typing accuracy and abort latency are V1 gates
 >   (`docs/bringup/v1-hid.md`, ROADMAP V1 exit 16).
+>
+> **V2 power management, part 1: complete (software / emulator-verified, 2026-12-06; STARK-1300 …
+> 1305, ADR-0038).**
+> * **The screen.** It dims, then turns off when idle (Settings → "Screen off", 2 min by
+>   default). The key that wakes a dark screen is consumed, so a dark screen never acts on a key.
+> * **Visible work.** A running app worker, such as a HID run, a save or a scan, holds the screen
+>   on.
+> * **Light sleep.** Automatic light sleep was evaluated and left off: its internal-RAM cost
+>   breaks the 200 kB floor on a test image.
+> * **What is left for V1.** The battery waits for the V1 parts. The backlight current and the
+>   timings on hardware are V1 gates (`docs/bringup/v1-power.md`, ROADMAP V1 exit 17).
 
 ## Documents
 

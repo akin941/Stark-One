@@ -250,6 +250,13 @@ that milestone before a scenario depends on them.
 | V2 | `test_power_idle.c` (host) | STARK-1301: the backlight's idle policy:
 | V2 | `power/v13-power-idle.toml`, `v13-power-dim.toml`, `v13-power-setting.toml` (production; CI job `esp-emulator-power`) | STARK-1302:
 | V2 | `usb/v13-power-hold.toml` (USB test image) | STARK-1303: a 70 s HID run (our own `slow.txt`), with no key pressed, holds the screen on: no dim between the run's start and its end, and the hold is released after. A run stopped by the app closing releases its hold. Every worker job holds and releases. |
+| V2 | `soak/v13-soak.toml` (production, CI soak matrix `v13`) | STARK-1305: "Screen off" set to 1 min, then three passes:
+* App Test's worker demo held 40 s with no key, and no dim while it runs;
+* the app left, so the worker is joined and its hold released;
+* 62 s idle, so the screen dims and turns off;
+* an OK on the dark screen only wakes it, and the next OK opens the app.
+
+The root heap Δ 0 B, `drops=0`. |
 * untouched, the screen dims and turns off;
 * the first key on the dark screen is consumed (the launcher does not move, the next key moves it one row);
 * a key on the dimmed screen wakes and acts;

@@ -649,6 +649,7 @@ draws the panel but has no backlight current, so the levels show only as log lin
 | ACTIVE → DIM → OFF on time; a key from OFF consumed, from DIM delivered | ✅ `power/v13-power-idle`, `v13-power-dim`; to the millisecond in `test_power_idle` | **UNVERIFIED** — backlight current at 100 %, 20 %, 0 |
 | "Screen off" set, committed, applied; Off never dims | ✅ `power/v13-power-setting`, `test_ui_settings` | — |
 | Visible work holds the screen on: a 70 s run never dims; a stopped app releases its hold (STARK-1303) | ✅ `usb/v13-power-hold` (USB test image) | **UNVERIFIED** — a HID run, a scan and a save on hardware |
+| Exit soak: three passes of a held worker, dim, off and a consumed OK (STARK-1305) | ✅ `soak/v13-soak` (heap Δ 0 B) | **UNVERIFIED** — `docs/bringup/v1-power.md` (14 blank checks; ROADMAP V1 exit 17) |
 | Every earlier scene unchanged under the default (2 min; the longest key gap is 52 s) | ✅ the full production set, the soaks | — |
 
 ---
