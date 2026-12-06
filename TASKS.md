@@ -7970,6 +7970,28 @@ manager or by polling its worker state.
 
 **Deps.** STARK-1302.
 
+**As built (2026-12-06).**
+* **The worker announces itself.** `app_worker.c` publishes `STARK_SYS_APP_WORKER` (system id 12):
+  arg 1 when a worker starts, arg 0 when it returns or is deleted at a join timeout. An atomic flag
+  makes it exactly one end per start. The start is announced before the task is created, so a
+  worker that returns at once still ends its hold.
+* **The bridge.** `main/power_bridge.c` turns the event into `stark_power_hold()` and
+  `stark_power_release()`, so `stark_app` never calls `stark_power`. If the bus drops an end, the
+  hold stays in: the screen stays on, the safe way round.
+* **The evidence.** `test/emu/usb/v13-power-hold.toml` runs our own seed `slow.txt` (two letters
+  70 s apart) with no key pressed:
+  * no `power: dim` during the run, and its hold released when it ends;
+  * a second run stopped by the app closing (BACK held) releases its hold too.
+* **Behaviour notes.** Every job's worker (list, load, arm, save) holds, so the logs gain
+  `power: hold`/`release` lines. The app stopping ends a run as the abort key does (`(key)`). The
+  USB seed now has 9 scripts, so `v12-hid-run` reads `list n=9`.
+* **The storage write test.** Planned as evidence, it was not used: it lasts seconds, and the key
+  that starts it already restarts the idle time.
+* **A finding.** The full regression failed `v11-lf-read`. `lfapp: read start` was logged after the
+  worker was created, and the worker, on the other core, logged `emu-lf: carrier on` first. The race
+  was always there; the worker's start event moved the timing enough to lose it. The LF and HID
+  apps now log `<job> start` before they start the worker.
+
 ## STARK-1304 — automatic light sleep, evaluated
 
 **Goal.** Enable `CONFIG_PM_ENABLE`, DFS (80–240 MHz) and FreeRTOS tickless idle with automatic light

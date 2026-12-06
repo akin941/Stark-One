@@ -21,6 +21,7 @@
 #include "settings_apply.h"
 #include "storage_ui.h"
 #include "module_bridge.h"
+#include "power_bridge.h"
 #include "stark_power.h"
 #include "selftest_target.h"
 #include "stark_app.h"
@@ -138,6 +139,9 @@ void app_main(void)
      * UI's hooks are the power service's (ADR-0038): a dark screen's waking key is consumed. */
     if (stark_power_init() == STARK_OK) {
         stark_ui_set_hooks(stark_power_key_filter, stark_power_frame);
+        if (power_bridge_init() != STARK_OK) {
+            STARK_LOGE("boot", "power bridge init failed");
+        }
     } else {
         STARK_LOGE("boot", "power init failed");
     }

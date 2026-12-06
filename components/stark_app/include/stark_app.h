@@ -89,6 +89,11 @@ typedef void (*stark_app_worker_fn)(void *ctx);
  * runs (a worker that has returned is reaped here, so an app may run
  * several in turn — STARK-0203), STARK_ERR_INVALID_ARG for a NULL fn.
  */
+/* STARK_EVT_SYSTEM system.id (ARCHITECTURE §6.3) the app worker publishes (STARK-1303, ADR-0038):
+ * arg 1 when a worker starts, arg 0 when it returns or is deleted at a join timeout. Every start
+ * is followed by exactly one end, so a listener may count them (the power service's hold). */
+#define STARK_SYS_APP_WORKER 12u
+
 stark_err_t stark_app_worker_start(stark_app_worker_fn fn, void *ctx);
 
 /* For the worker: true once its app is stopping — return promptly. */

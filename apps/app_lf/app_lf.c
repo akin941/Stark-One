@@ -91,6 +91,9 @@ static void start(lfapp_job_t job, const char *what)
         STARK_LOGI("lfapp", "%s refused (busy)", what);
         return;
     }
+    /* NOTE: logged before the worker exists: the worker runs on the other core and its first
+     * line (the carrier) would otherwise race this one (STARK-1303). */
+    STARK_LOGI("lfapp", "%s start", what);
     stark_err_t err = lfapp_start(job);
     if (err != STARK_OK) {
         STARK_LOGW("lfapp", "%s not started: %s", what, stark_err_str(err));
@@ -98,7 +101,6 @@ static void start(lfapp_job_t job, const char *what)
         return;
     }
     s_running = job;
-    STARK_LOGI("lfapp", "%s start", what);
     repaint();
 }
 
