@@ -8107,6 +8107,20 @@ header line, and parsers for the logs and scripts:
 
 **Deps.** STARK-1400.
 
+**As built (2026-12-10).**
+* `tools/starkcard/` (standard library only): `__main__.py` (the `check`, `show`, `export --json`
+  CLI), `registry.py` (detect by the header line), `errors.py`, `_util.py` (a line cursor and the
+  canonical-number helpers), and the parsers `lf.py`, `wifi.py`, `hid_record.py`, `hid_script.py`.
+* The three firmware-log formats have no firmware reader, so `starkcard` is their reference. Each
+  is parsed strictly from its format document: the header on line 1, the lines in order, no blank
+  lines, every count and range checked, and `-- end --` with nothing after it. `hid_script.py`
+  mirrors `hid_script.c`'s grammar and `hid_policy.c`'s limits.
+* **A note on the LF format doc.** Its first code block is a grammar template (`<vv>` placeholders),
+  not a file; the real example is the later block. The tool reads files, not templates.
+* **Tests.** `scripts/test_starkcard.py` (18 tests, run by the scripts' unittest discovery): each
+  format's example and variants, each rejection with its line, the committed wifi seed, and the CLI
+  exit codes and JSON. It puts `tools/` on `sys.path`.
+
 ## STARK-1402 — the capture formats
 
 **Goal.** Parsers for the IR (`stark-ir 1`), Sub-GHz (`stark-subghz 1`) and NFC (`stark-nfc 1`)
