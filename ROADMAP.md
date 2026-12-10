@@ -763,8 +763,12 @@ dependency beyond Python, and never out of step with the firmware.
 3. The tool is read-only: no transmit, no device write, no network, no bundled data.
 4. `docs/host-tools.md` documents the commands and the exports.
 
-**Tasks:** STARK-1400 … STARK-1404 in [TASKS.md](TASKS.md). **Status:** opened 2026-12-06
-(STARK-1400).
+**Tasks:** STARK-1400 … STARK-1404 in [TASKS.md](TASKS.md).
+
+**Status: complete, 2026-12-10.** `tools/starkcard` reads, checks and exports every card format,
+recognised by its header line, standard library only and read-only. It is held to the firmware by
+`test/host/gen_card_fixtures.c` (the host test `stark_starkcard_fixtures`), and its own grammar and
+rejections are unit-tested in `scripts/test_starkcard.py`. `docs/host-tools.md` documents it.
 
 ---
 

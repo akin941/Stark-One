@@ -268,6 +268,7 @@ All scripts use `set -euo pipefail` and return non-zero on errors.
 | `scripts/test_emu.sh` | Emulator scenarios (`test/emu/*.toml`) on the production image — mandatory, free (docs/VALIDATION.md); `--image storage` runs `test/emu/storage/*.toml` on the storage test image (`scripts/build.sh --docker --emu-storage`, ADR-0018); `--image radio` runs `test/emu/radio/*.toml` on the radio test image (`--emu-radio`, ADR-0032); `--image lf` runs `test/emu/lf/*.toml` on the LF test image (`--emu-lf`, ADR-0035); `--image usb` runs `test/emu/usb/*.toml` on the USB test image (`--emu-usb`, ADR-0037); `scripts/test_emu.sh test/emu/power/*.toml` runs the power scenes on production (minutes of idle each, ADR-0038) |
 | `scripts/check_emu_image.py` | Proves a test image differs from the production build only by its own contract: `--image storage` (five substitutions, ADR-0023) or `--image radio` (the two radio transports and the storage medium, ADR-0032/0033) or `--image lf` (the LF transport, the module EEPROM transport and the storage medium, ADR-0035) or `--image usb` (the USB transport and the storage medium, ADR-0037) |
 | `scripts/install_esp_emu.sh` | Fetch the pinned esp-emulator and verify its SHA-256 |
+| `python3 -m starkcard …` | From `tools/`: read, `check`, `show` or `export --json` the card's files (ADR-0039, docs/host-tools.md). Standard library only, read-only. Held to the firmware by the host test `stark_starkcard_fixtures` |
 | `scripts/test_wokwi.sh` | Headless Wokwi scenarios — optional (ADR-0017) |
 
 Run locally before pushing:

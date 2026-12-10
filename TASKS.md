@@ -8195,6 +8195,10 @@ writers, and the NFC dump writer. A CTest then runs `python3 -m starkcard check`
 
 **Deps.** STARK-1403.
 
+**As built (2026-12-10).** `docs/host-tools.md` documents the commands, the recognised formats
+(by header line), the JSON output and the read-only rule. `docs/DEVELOPMENT.md` gains a row,
+and README and ROADMAP carry the status. The milestone is complete.
+
 ---
 
 ## Task hygiene rules for the implementing agent
