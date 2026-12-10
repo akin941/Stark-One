@@ -3249,3 +3249,89 @@ remaining candidate that needs no hardware. The owner delegated product decision
 **Revisit trigger:**
 * A new card format, which comes with its parser in the same task.
 * A request for a format the firmware does not write.
+
+## ADR-0040 — USB firmware update: dual-OTA flash, an image verified before it boots, staged over an armed MSC volume; the fourth V2 family
+
+**Status:** accepted (2026-12-10), STARK-1500. ADR-0025's V2 candidate scope lists "OTA/USB firmware
+update". With the three feature families, power part 1 and the host tools done, and the battery
+parked at the V1 parts (ADR-0038 §6), this is the remaining candidate that advances the product and
+needs no new hardware to verify in software and the emulator. The owner delegated product decisions.
+This ADR extends ADR-0025, ADR-0028, ADR-0036 and ADR-0037 and reverses none of them.
+
+**Context.**
+* **What is missing.** The device can only be updated by a wired flash from a developer's PC
+  (`idf.py flash`). There is no path for the owner to update it from a released image, and no
+  in-field way to recover from a bad image.
+* **The flash today.** `partitions.csv` (STARK-0001) is a single `factory` app of 4 MB on a 16 MB
+  part; its own comment says "OTA and storage slots are added by later milestones". There is no
+  `otadata`, so the bootloader cannot choose between images and cannot roll back.
+* **The USB port.** ADR-0036 brought up `espressif/esp_tinyusb` over TinyUSB on the native USB port
+  (GPIO 19/20), armed only from an app, and left the console on UART0. That stack and the
+  `stark_usb_transport` seam are reused here.
+* **The emulator.** esp-emu models no USB OTG device (ADR-0036), so enumeration and the MSC transfer
+  on a real bus are HIL-only. The OTA apply/verify/rollback logic runs against emulated flash, and
+  the pure core is host-tested — the same software/emulator-first, physical-at-HIL split as every V2
+  family (ADR-0017/0018).
+* **Scope.** Updating one's own device from one's own image is product maintenance
+  (SECURITY_SCOPE §2, the self-test/diagnostics family); §3's offensive exclusions do not touch it.
+  The image is the owner's, the action is armed and confirmed, nothing is sent anywhere.
+
+**Decision.**
+1. **USB firmware update is the fourth V2 family and opens now. Wi-Fi OTA is deferred.** The owner
+   stages a firmware image over USB; the device verifies it, shows what it is, and applies it only on
+   an explicit confirmation. Wi-Fi OTA stays out: the Wi-Fi family is receive-first (ADR-0027, no
+   station association), and connecting out to fetch an image is a separate scope decision for a
+   later milestone, not this one.
+2. **Dual-OTA flash layout.** `partitions.csv` becomes `nvs` (24 K) + `phy_init` (4 K) +
+   `otadata` (8 K) + `ota_0` (4 M) + `ota_1` (4 M) + `fwstage` (a 4 M FAT volume for the staged
+   image), ≈ 12 MB of the 16 MB part. The bootloader selects the app through `otadata`; a freshly
+   applied image boots **pending** and must self-confirm (`esp_ota_mark_app_valid_cancel_rollback`)
+   or the bootloader rolls back to the previous slot on the next reset. Anti-rollback is on: an image
+   whose secure version is older than the running one is refused. The `factory` slot is dropped;
+   every emulator image's partition table follows, since they are all built from the production table
+   (ADR-0037).
+3. **A pure core, `stark_fwupdate`, host-tested, no ESP-IDF header.** It parses the image's
+   `esp_app_desc` (magic, project name, app and IDF version, the 32-byte SHA-256), checks the image
+   fits the inactive slot, enforces anti-rollback, and runs the update state machine: `IDLE →
+   RECEIVING → VERIFYING → READY → APPLYING → PENDING_VERIFY → CONFIRMED | ROLLED_BACK`. Every
+   transition, every rejection (bad magic, wrong chip/project, short image, oversize image, older
+   version, SHA-256 mismatch) is a host test. The ESP-IDF adapter (`esp_ota_*`,
+   `esp_app_get_description`) sits behind the seam.
+4. **Staged over an armed MSC volume; nothing at boot or on a plug.** Like HID (ADR-0028/0036), the
+   USB stack is installed only when the owner arms the Firmware Update app and uninstalled when the
+   app leaves the armed state. Armed, the device presents **one** USB MSC interface backed by the
+   `fwstage` FAT volume; the owner copies `firmware.bin` onto it from any OS with no host driver and
+   no third-party tool. The device reads the staged file back, verifies it (decision 3), shows its
+   project name, version, size and SHA-256, and applies it to the inactive slot **only** after the
+   owner confirms in the app. Honest descriptors (Espressif VID 0x303A, "STARK ONE" strings), as
+   ADR-0036 fixed.
+5. **An emulator test image and a HIL checklist.** A `fwupdate` test image (ADR-0037's pattern,
+   `scripts/check_emu_image.py --image fwupdate`) substitutes a fake host that writes the staged
+   image into `fwstage` and keeps the dual-OTA layout in emulated flash. A scenario stages a good
+   image → verify → apply → reset → the new slot self-confirms; a second stages a bad image (SHA-256
+   mismatch, then an older version) and the device refuses it and stays on the running slot. Real USB
+   enumeration, the MSC transfer on a real bus, real flash-write timing and a real power-loss during
+   apply are a V1 HIL step (`docs/bringup/v1-fwupdate.md`), marked UNVERIFIED until then.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| A custom USB vendor/bulk or CDC interface with a host sender | Talking to a vendor interface needs libusb/pyusb on the owner's PC (a third-party dependency the repo forbids, like ADR-0039); MSC is driverless on every OS and needs no host tool |
+| Stream the image straight into an OTA slot over USB, no staging volume | A staging volume lets the device read the whole image back and verify it before a single OTA byte is written, and makes the owner's copy an ordinary file drop; direct streaming couples the transfer to the write and has no clean verify-before-apply point |
+| Keep `factory` and add one OTA slot | OTA needs `otadata` and a second slot to roll back to; a single slot cannot recover from a bad image, which is the whole point of in-field update |
+| Wi-Fi OTA now | The Wi-Fi family is receive-first (ADR-0027); outbound station association is a separate scope decision |
+| Secure boot / signed images in this milestone | Secure boot is a physical, one-way fuse decision that belongs with the V1 hardware; this milestone verifies integrity (SHA-256), project/chip match and anti-rollback, and records signing as a revisit trigger |
+
+**Consequences.**
+* ROADMAP gains "V2 — USB firmware update".
+* TASKS opens STARK-1500 … STARK-1507.
+* The flash layout changes for every build and every emulator image; STARK-1501 lands it alone,
+  before any update logic, with every image's check and every scene still green.
+* A new capability bit is not added, for the reasons ADR-0030 gave: the app is always listed, and a
+  stack that fails to come up shows as an in-app status.
+
+**Revisit trigger:**
+* Secure boot and signed images, when the V1 hardware fixes the fuse policy.
+* Wi-Fi OTA, if and when outbound station association is accepted in its own ADR.
+* A larger released image than 4 MB, which would resize the slots and the part budget.
