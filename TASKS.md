@@ -8138,6 +8138,21 @@ captures:
 
 **Deps.** STARK-1401.
 
+**As built (2026-12-10).**
+* `tools/starkcard/{ir,subghz,nfc}.py`, registered in `registry.py` as first-content-line headers.
+* **NFC** matches the firmware's own parser (`nfc_dump.c`), the one capture format with a reader:
+  upper-case hex only, whole-line `#` comments only, no `\r`, no blank lines between fields, the
+  fields in order, exactly `pages` numbered page lines, nothing after.
+* **Sub-GHz** is as strict as `subghz_raw.c`: five header lines in order, the band and ranges,
+  canonical decimals, the symbols' sign alternation (first positive) and the 2 s span, at most 16
+  to a line, inline `#` comments, lines ≤ 160 before a `#`, the file ≤ 24 576 bytes.
+* **IR** is as tolerant as `ir_raw.c`: a comment may precede the header, unknown keys are ignored,
+  `timings` is required (1–256 values, each 1–65535, decimal or `0x`), `carrier` 20000–60000.
+* **Held to the firmware already.** The committed `.ir` seeds parse, and `lab_bad.ir` (which the
+  firmware also rejects) is refused. STARK-1403 adds `.rf` and `.nfc` fixtures from the writers.
+* **Tests.** `test_starkcard.py` grows to 27: each capture example and variants, every documented
+  rejection with its line, and the committed `.ir` seeds (with `lab_bad.ir` expected to fail).
+
 ## STARK-1403 — fixtures written by the firmware's own writers
 
 **Goal.** `test/host/gen_card_fixtures.c` writes one file of each kind into the host build

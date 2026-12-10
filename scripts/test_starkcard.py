@@ -30,6 +30,12 @@ HIDREC_OK = ("# stark-one hid run v1\n"
              "run end=done keys=19 ms=370 line=3 stream=0xdeadbeef\n"
              "-- end --\n")
 SCRIPT_OK = "# stark-hid v1\nTEXT Hello, world!\nKEY CTRL+ALT+T\nDELAY 500\nENTER\n"
+IR_OK = ("# a comment\nstark-ir 1\nprotocol NEC\ncarrier 38000\n"
+         "timings 9000 4500 560 0x690 560\n")
+RF_OK = ("stark-subghz 1\nfreq 433920000\nmod ook\nrate 4800\nsymbols 4\n"
+         "400 -1200 1200 -400\n")
+NFC_OK = ("stark-nfc 1\nuid 04303B46515C67\natqa 0044\nsak 00\ntech NTAG213\n"
+          "pages 2\npage 0 04303B87\npage 1 46515C67\n")
 
 
 class Detect(unittest.TestCase):
@@ -38,6 +44,9 @@ class Detect(unittest.TestCase):
         self.assertEqual(starkcard.detect(WIFI_OK).__name__, "starkcard.wifi")
         self.assertEqual(starkcard.detect(HIDREC_OK).__name__, "starkcard.hid_record")
         self.assertEqual(starkcard.detect(SCRIPT_OK).__name__, "starkcard.hid_script")
+        self.assertEqual(starkcard.detect(IR_OK).__name__, "starkcard.ir")
+        self.assertEqual(starkcard.detect(RF_OK).__name__, "starkcard.subghz")
+        self.assertEqual(starkcard.detect(NFC_OK).__name__, "starkcard.nfc")
         self.assertIsNone(starkcard.detect("nothing\n"))
         self.assertIsNone(starkcard.detect(""))
 
@@ -184,12 +193,104 @@ class HidScript(unittest.TestCase):
         self._bad("# stark-hid v1\n" + "DELAY 10000\n" * 13, 0)        # duration
 
 
+class Ir(unittest.TestCase):
+    def test_example(self):
+        r = starkcard.parse(IR_OK)
+        self.assertEqual(r["timings"], [9000, 4500, 560, 0x690, 560])
+        self.assertEqual(r["carrier"], 38000)
+        self.assertEqual(r["info"]["protocol"], "NEC")
+
+    def test_no_carrier_ok(self):
+        r = starkcard.parse("stark-ir 1\ntimings 100 200\n")
+        self.assertIsNone(r["carrier"])
+
+    def _bad(self, text, line):
+        with self.assertRaises(ParseError) as cm:
+            starkcard.parse(text)
+        self.assertEqual(cm.exception.line, line, cm.exception.message)
+
+    def test_rejections(self):
+        self._bad("stark-ir 1\ncarrier 38000\n", 0)                     # no timings
+        self._bad("stark-ir 1\ntimings 0 1\n", 2)                       # timing 0
+        self._bad("stark-ir 1\ntimings 70000\n", 2)                     # over 65535
+        self._bad("stark-ir 1\ncarrier 10000\ntimings 1\n", 2)         # carrier low
+        self._bad("timings 1\n", 0)                                      # no header
+        self._bad("stark-ir 1\ntimings " + "1 " * 257 + "\n", 2)        # over 256
+
+
+class Subghz(unittest.TestCase):
+    def test_example(self):
+        r = starkcard.parse(RF_OK)
+        self.assertEqual(r["freq"], 433920000)
+        self.assertEqual(r["symbols_list"], [400, -1200, 1200, -400])
+
+    def test_comments_and_blanks(self):
+        r = starkcard.parse("# c\nstark-subghz 1\nfreq 433920000\n\nmod 2fsk  # fsk\n"
+                            "rate 4800\nsymbols 2\n100 -200\n# trailing\n")
+        self.assertEqual(r["mod"], "2fsk")
+
+    def _bad(self, text, line):
+        with self.assertRaises(ParseError) as cm:
+            starkcard.parse(text)
+        self.assertEqual(cm.exception.line, line, cm.exception.message)
+
+    def test_rejections(self):
+        self._bad("stark-subghz 1\nfreq 100\n", 2)                      # freq out of band
+        self._bad("stark-subghz 1\nfreq 433920000\nmod am\n", 3)       # bad mod
+        self._bad("stark-subghz 1\nfreq 433920000\nmod ook\nrate 4800\nsymbols 2\n"
+                  "-100 200\n", 0)                                       # first negative
+        self._bad("stark-subghz 1\nfreq 433920000\nmod ook\nrate 4800\nsymbols 2\n"
+                  "100 200\n", 0)                                        # not alternating
+        self._bad("stark-subghz 1\nfreq 433920000\nmod ook\nrate 4800\nsymbols 2\n"
+                  "100 -200 300\n", 6)                                   # more than declared
+        self._bad("stark-subghz 1\nfreq 433920000\nmod ook\nrate 4800\nsymbols 3\n"
+                  "100 -200\n", 0)                                       # fewer than declared
+        self._bad("stark-subghz 1\nfreq 433920000\nmod ook\nrate 4800\nsymbols 1\n"
+                  "0\n", 6)                                              # zero
+        self._bad("stark-subghz 1\nfreq 433920000\nmod ook\nrate 04800\nsymbols 1\n"
+                  "100\n", 4)                                            # leading zero
+
+
+class Nfc(unittest.TestCase):
+    def test_example(self):
+        r = starkcard.parse(NFC_OK)
+        self.assertEqual(r["tech"], "NTAG213")
+        self.assertEqual(r["page_data"], ["04303B87", "46515C67"])
+
+    def test_classic_zero_pages(self):
+        r = starkcard.parse("stark-nfc 1\nuid 04303B46515C67\natqa 0004\nsak 08\n"
+                            "tech CLASSIC_1K\npages 0\n")
+        self.assertEqual(r["pages"], 0)
+
+    def _bad(self, text, line):
+        with self.assertRaises(ParseError) as cm:
+            starkcard.parse(text)
+        self.assertEqual(cm.exception.line, line, cm.exception.message)
+
+    def test_rejections(self):
+        self._bad("stark-nfc 1\nuid 04303b46515c67\n", 2)              # lower-case hex
+        self._bad("stark-nfc 1\nuid 0430\n", 2)                        # wrong uid length
+        self._bad("stark-nfc 1\nuid 04303B46515C67\natqa 0044\nsak 00\ntech BOGUS\n", 5)
+        self._bad("stark-nfc 1\nuid 04303B46515C67\natqa 0044\nsak 00\ntech NTAG213\n"
+                  "pages 2\npage 0 04303B87\npage 2 46515C67\n", 8)   # gap in numbering
+        self._bad("stark-nfc 1\nuid 04303B46515C67\natqa 0044\nsak 00\ntech NTAG213\n"
+                  "pages 1\npage 0 04303B87\nextra\n", 8)             # content after
+        self._bad("stark-nfc 1\r\nuid 04303B46515C67\n", 1)          # a CR is rejected
+
+
 class RealSeeds(unittest.TestCase):
     def test_committed_seeds(self):
         root = Path(__file__).resolve().parent.parent
         for rel in ("test/emu/radio_image/seed/stark/logs/wifi_0041.txt",):
             p = root / rel
             if p.exists():
+                starkcard.parse(p.read_text())
+        caps = root / "test/emu/storage_image/seed/stark/captures"
+        for p in sorted(caps.glob("*.ir")) if caps.exists() else []:
+            if p.name == "lab_bad.ir":
+                with self.assertRaises(ParseError):
+                    starkcard.parse(p.read_text())
+            else:
                 starkcard.parse(p.read_text())
 
 

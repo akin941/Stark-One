@@ -5,7 +5,7 @@ the HID script put a header on the very first line, and that header begins with 
 formats (ir, rf, nfc) put theirs on the first line that is not blank and not a comment, so a
 comment may precede it.
 """
-from . import hid_record, hid_script, lf, wifi
+from . import hid_record, hid_script, ir, lf, nfc, subghz, wifi
 from ._util import split_lines
 from .errors import ParseError
 
@@ -16,8 +16,8 @@ _FIRST_LINE = {
     hid_record.HEADER: hid_record,
     hid_script.HEADER: hid_script,
 }
-# Header on the first non-blank, non-comment line (filled by STARK-1402).
-_FIRST_CONTENT = {}
+# Header on the first non-blank, non-comment line (the capture formats, STARK-1402).
+_FIRST_CONTENT = {ir.HEADER: ir, subghz.HEADER: subghz, nfc.HEADER: nfc}
 
 
 def register_content(header, module):
