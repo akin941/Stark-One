@@ -772,6 +772,59 @@ rejections are unit-tested in `scripts/test_starkcard.py`. `docs/host-tools.md` 
 
 ---
 
+## V2 — USB firmware update (ADR-0040)
+
+**Goal:** the owner can update the device from a released image over USB, and the device can recover
+from a bad one. An image is staged over an armed USB volume, verified before it boots, applied only
+on an explicit confirmation, and rolled back if it fails to come up.
+
+**Entry:** host tools complete (STARK-1404). The three V2 families, power part 1 and the host tools
+are done; the battery is parked at the V1 parts (ADR-0038 §6). This is the remaining V2 candidate
+that advances the product and is verifiable in software and the emulator.
+
+**Scope (ADR-0040):**
+* A dual-OTA flash layout: `otadata` + `ota_0` + `ota_1` + a `fwstage` FAT volume, replacing the
+  single `factory` slot. The bootloader selects through `otadata`; a new image boots pending and
+  self-confirms or is rolled back. Anti-rollback on.
+* A pure, host-tested core `stark_fwupdate`: the `esp_app_desc` parse, the slot-fit and anti-rollback
+  checks, the SHA-256 verify, and the update state machine. No ESP-IDF header. The `esp_ota_*`
+  adapter sits behind the seam.
+* The Firmware Update app: arm (install the USB stack lazily, ADR-0028/0036), present one USB MSC
+  interface backed by `fwstage`, read the staged `firmware.bin` back, show its project/version/size/
+  SHA-256, apply on confirmation, surface progress and the result, disarm on leave.
+* A `fwupdate` emulator test image (ADR-0037's pattern): a fake host that stages the image and the
+  dual-OTA layout in emulated flash.
+
+**Exit criteria:**
+1. `stark_fwupdate` is host-tested over every transition and every rejection (bad magic, wrong chip/
+   project, short image, oversize image, older version, SHA-256 mismatch). No ESP-IDF header.
+2. In the emulator (`--image fwupdate`): a good image stages → verifies → applies → the device resets
+   → the new slot runs and self-confirms; a bad image (SHA-256 mismatch, then an older version) is
+   refused and the running slot is untouched.
+3. The dual-OTA layout builds, and every earlier emulator image and scene and soak stays green with
+   it. The 200 000 B internal-RAM floor holds (the USB stack is installed only while armed).
+4. The app arms and disarms the USB stack, and nothing in a boot, settings or plug path installs it;
+   the apply happens only after an explicit in-app confirmation.
+5. Real USB enumeration, the MSC transfer on a real bus, real flash-write timing and a power-loss
+   during apply are a V1-style HIL step (`docs/bringup/v1-fwupdate.md`), marked UNVERIFIED until then.
+
+**Tasks:** STARK-1500 … STARK-1507 in [TASKS.md](TASKS.md).
+
+**Status: in progress, opened 2026-12-10 (STARK-1500).**
+
+**Guardrails:**
+* An image is verified before a single OTA byte is written, and applied only on confirmation.
+* The USB stack is installed only while the app is armed (ADR-0028/0036).
+* Anti-rollback is never weakened; a failed image rolls back.
+* No simulator conditional (ADR-0010). The internal-RAM floor is not lowered.
+* No secure-boot fuse is burned here; signed images wait for the V1 hardware (ADR-0040 revisit).
+
+**Out of scope:** Wi-Fi OTA (needs station association, a separate ADR), secure boot / signed images
+(a V1 fuse decision), a released image larger than 4 MB, delta updates, any change to the console or
+to wired `idf.py flash`.
+
+---
+
 ## Sequencing notes (deviations and rationale)
 
 1. **Storage (V0.2) before the radios.** Every radio milestone wants to save captures

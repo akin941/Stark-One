@@ -8201,6 +8201,147 @@ and README and ROADMAP carry the status. The milestone is complete.
 
 ---
 
+# USB firmware update (V2) — ADR-0040
+
+The owner updates the device from a released image over USB, and the device recovers from a bad one.
+A dual-OTA flash layout, a pure verified-before-boot core, an armed USB MSC staging volume, a
+Firmware Update app and an emulator test image. Software and emulator first; real USB and real flash
+timing are a V1 HIL step (ADR-0040 decision 5).
+
+## STARK-1500 — open the firmware-update milestone (ADR-0040)
+
+**Goal.** Design the milestone before any code: the ADR, the ROADMAP milestone and this task
+breakdown. No code.
+
+**AC.**
+1. ADR-0040 names the dual-OTA layout, the pure core and its rejections, the armed MSC staging path,
+   the emulator test image, and what stays HIL.
+2. ROADMAP carries the milestone.
+3. TASKS lists STARK-1501 … 1507.
+
+## STARK-1501 — the dual-OTA flash layout
+
+**Goal.** `partitions.csv` becomes `nvs` + `phy_init` + `otadata` + `ota_0` (4 M) + `ota_1` (4 M) +
+`fwstage` (4 M FAT), replacing `factory`. The bootloader rollback/anti-rollback Kconfig is set. Every
+emulator image's partition table follows (they derive from the production table). No update logic
+yet: the device boots `ota_0` and self-confirms so it never rolls back on a normal boot.
+
+**Files.** `partitions.csv`, `test/emu/*/partitions.csv`, `sdkconfig.defaults`, `HARDWARE.md §8`,
+`scripts/check_emu_image.py` (if the image checks assert the table).
+
+**AC.**
+1. `idf.py build` clean; the app fits `ota_0`.
+2. Every emulator image builds and its `check_emu_image.py` passes with the new table.
+3. Every existing scene and soak stays green. The 200 000 B floor holds.
+4. On a normal boot the running slot is marked valid (no accidental rollback).
+
+**Deps.** STARK-1500.
+
+## STARK-1502 — the pure update core (`stark_fwupdate`, host-tested)
+
+**Goal.** A pure core: parse `esp_app_desc` (magic, project, app/IDF version, 32-byte SHA-256), check
+the image fits the inactive slot, enforce anti-rollback, and run the state machine `IDLE → RECEIVING
+→ VERIFYING → READY → APPLYING → PENDING_VERIFY → CONFIRMED | ROLLED_BACK`. No ESP-IDF header.
+
+**Files.** `components/stark_fwupdate/**` (core + public header), `test/host/**`.
+
+**AC.**
+1. Host tests cover every transition, the hold at PENDING_VERIFY, and every rejection (bad magic,
+   wrong chip/project, short image, oversize image, older version, SHA-256 mismatch), each with its
+   reason.
+2. Layer check passes: no ESP-IDF header in the core.
+3. Warnings-as-errors clean; `fmt --check` clean.
+
+**Deps.** STARK-1501.
+
+## STARK-1503 — the OTA apply adapter and the emulator apply path
+
+**Goal.** The ESP-IDF adapter behind the core's seam: `esp_ota_begin/write/end/set_boot_partition`,
+`esp_app_get_description`, `esp_ota_mark_app_valid_cancel_rollback`. The read-back of the staged image
+from `fwstage`, the verify, the apply to the inactive slot and the pending/self-confirm handshake. In
+the emulator the staged image is injected into `fwstage`; apply → reset → the new slot runs and
+self-confirms.
+
+**Files.** `components/stark_fwupdate/**` (adapter), the emulator apply wiring.
+
+**AC.**
+1. In the emulator a staged good image applies, the device resets, and the new slot self-confirms.
+2. A bad image (SHA-256 mismatch) is refused before any OTA byte is written; the running slot is
+   untouched.
+3. The adapter is the only file that includes `esp_ota` headers.
+
+**Deps.** STARK-1502.
+
+## STARK-1504 — the armed USB MSC staging interface
+
+**Goal.** Armed from the app (lazy bring-up, ADR-0028/0036), present one USB MSC interface backed by
+the `fwstage` FAT volume over `stark_usb_transport`/`esp_tinyusb`; disarm and uninstall on leave.
+Honest descriptors (VID 0x303A, "STARK ONE"). Nothing at boot or on a plug installs it.
+
+**Files.** `components/stark_usb_transport/**` or a sibling MSC adapter, the arm/disarm wiring.
+
+**AC.**
+1. The MSC stack installs only when armed and uninstalls on leave; a boot/settings/plug path never
+   installs it.
+2. The descriptors are honest; the volume is the `fwstage` partition only.
+3. Build clean; the floor holds (installed only while armed).
+
+**Deps.** STARK-1503.
+
+## STARK-1505 — the Firmware Update app
+
+**Goal.** The app: arm, wait for a staged `firmware.bin`, read it back and verify (STARK-1502), show
+its project name, version, size and SHA-256, ask the owner to confirm, apply (STARK-1503), show
+progress and the result, and surface the rollback story. Confirm is a deliberate in-app action.
+
+**Files.** `components/stark_app_fwupdate/**` (or the app registry convention), the composition-root
+registry line.
+
+**AC.**
+1. The app arms, shows the staged image's identity, and applies only after an explicit confirmation.
+2. A refused image (bad hash or older version) is shown as refused; the device stays on the running
+   slot.
+3. Added as one app component with the registry line at the composition root (ADR-0016), under the
+   line budget.
+
+**Deps.** STARK-1504.
+
+## STARK-1506 — the firmware-update emulator test image and scenario
+
+**Goal.** A `fwupdate` test image (ADR-0037's pattern) with a fake host that stages an image into
+`fwstage` and the dual-OTA layout in emulated flash; `scripts/check_emu_image.py --image fwupdate`.
+Scenarios: stage → verify → apply → reset → self-confirm; and a rejected image (SHA-256 mismatch,
+then an older version) refused.
+
+**Files.** `test/emu/fwupdate_image/**`, `scripts/check_emu_image.py`, `scripts/emu_shards.py` /
+the emulator scenario set, CI matrix entry.
+
+**AC.**
+1. `check_emu_image.py --image fwupdate` passes; the image's substitutions are closed and named.
+2. The good-image and the two bad-image scenarios pass in CI.
+3. Every other image's check still passes.
+
+**Deps.** STARK-1505.
+
+## STARK-1507 — firmware-update exit: soak, measurements, V1 HIL checklist
+
+**Goal.** Soak stays green; the measurements and the UNVERIFIED notes are recorded; the V1 HIL
+checklist `docs/bringup/v1-fwupdate.md` is written (real USB enumeration, the MSC transfer, flash
+timing, a power-loss during apply); README, ROADMAP and docs/DEVELOPMENT carry the status.
+
+**Files.** `docs/measurements.md`, `docs/bringup/v1-fwupdate.md`, `README.md`, `ROADMAP.md`,
+`docs/DEVELOPMENT.md`, `TASKS.md`.
+
+**AC.**
+1. The soak matrix stays green with the dual-OTA layout and the armed MSC path.
+2. `docs/measurements.md` records what is verified in software/emulator and what is UNVERIFIED
+   (real USB, real flash timing, power-loss recovery).
+3. The V1 HIL checklist exists with blank checks; README/ROADMAP/DEVELOPMENT carry the status.
+
+**Deps.** STARK-1506.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and
