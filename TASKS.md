@@ -8168,6 +8168,23 @@ writers, and the NFC dump writer. A CTest then runs `python3 -m starkcard check`
 
 **Deps.** STARK-1402.
 
+**As built (2026-12-10).**
+* `test/host/gen_card_fixtures.c` writes one file of each kind (`lf`, `hid`, `wifi`, `ir`, `rf`,
+  `nfc`) into a directory, using the firmware's own pure writers only: `lf_log_line`,
+  `hid_record_line`, `wifi_log_line` + `ble_svc_line` + the literal `-- end --`, `ir_raw_format`,
+  `subghz_raw_format` and `nfc_dump_format`. The host target links just those writers and their
+  dependencies.
+* `test/host/run_card_fixtures.cmake` is the CTest body: it runs the generator, then
+  `python3 -m starkcard check` on the six files from `tools/`. `stark_starkcard_fixtures` is now
+  part of the host test run (115 tests), so it runs in CI's `host` job.
+* **The break was shown (AC 2).** Changing the LF writer's header to `v2` made the fixture test
+  fail (`starkcard rejected a firmware-written fixture`), then it was reverted. The tool is held
+  to the firmware.
+* **A CMake slip, caught and fixed.** A single-occurrence string replace first hit the
+  `ir_core_nocov` object library instead of the new target; it was restored and the gen target's
+  IR sources set correctly (`ir_raw` needs `ir_codec` and the per-protocol codecs for
+  `ir_decode`/`ir_encode`/`ir_protocol_name`).
+
 ## STARK-1404 — host tools exit
 
 **Goal.**
