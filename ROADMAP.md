@@ -471,7 +471,7 @@ simulated milestones (ADR-0011):
 
 **Scope:** KiCad schematic + 4-layer layout, power tree (USB-C, Li-ion charge,
 protection, fuel gauge), ESD, panel and SD connectors, module connector, test points,
-DFM review, fabrication, assembly, bring-up per [HARDWARE.md §8](HARDWARE.md).
+DFM review, fabrication, assembly, bring-up per [HARDWARE.md §9](HARDWARE.md).
 
 **Exit criteria:** two assembled boards pass the full bring-up checklist; firmware runs
 unmodified except for `STARK_BOARD_PCB_R1`; errata documented.

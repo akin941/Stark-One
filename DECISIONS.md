@@ -809,7 +809,7 @@ there, so the production image shows an unknown EEPROM in slot 0 and nothing in 
 Reading the authoritative hardware documents gives this topology:
 
 * **IR is onboard.** `IR_TX`/`IR_RX` are fixed GPIOs (HARDWARE §2.2), not connector pins,
-  and the IR front-end is on the V1 PCB (HARDWARE §8).
+  and the IR front-end is on the V1 PCB (HARDWARE §9).
 * **NFC is a detachable off-the-shelf reader on the shared I²C bus** (HARDWARE §3, §7;
   not on the §8 PCB list). A PN532 breakout has no ID EEPROM; only the chip's own answer
   at 0x24 identifies it.
@@ -865,7 +865,7 @@ Reading the authoritative hardware documents gives this topology:
 | A physical breadboard as a V0.5 prerequisite | Owner decision; hardware is V1 |
 | Capabilities effective from the descriptor alone | A corrupt or wrong EEPROM would enable an app with no hardware behind it (owner: descriptor is not authorization) |
 | Requiring an EEPROM for NFC | HARDWARE names an off-the-shelf PN532 module, which has none |
-| Moving IR to the connector | Contradicts HARDWARE §2.2 and §8 |
+| Moving IR to the connector | Contradicts HARDWARE §2.2 and §9 |
 | Assigning `MOD_EN` and slot 1 lines from the V0.7 lab UART or strapping pins now | A hardware trade-off with no consumer before V0.6; decided with the V1 board |
 | Reading descriptors only at boot | ROADMAP requires hotplug |
 | GPIO strapping for the module ID (ADR-0009 alternative) | Only a few IDs, no revision or name, and no free pins |
@@ -2078,7 +2078,7 @@ breakout that no document specified. Nothing has been bought.
 changed in a new task and recorded here, never tuned silently.
 
 **Revisit trigger:** the first bring-up reading of the IR current, an I²C rise time, or MISO
-release; or the V1 PCB schematic (HARDWARE §8), which replaces these breadboard values.
+release; or the V1 PCB schematic (HARDWARE §9), which replaces these breadboard values.
 
 ## ADR-0025 — One firmware, many targets: a capability matrix, the HAL seam first, ESP32-S3 the first port; feature scope within the use policy; clean-room-first licensing
 

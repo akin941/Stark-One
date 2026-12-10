@@ -38,7 +38,7 @@ frames=…` / `wtest failed: <err> at <offset>`.
 
 ## Checks
 
-Do them in order: a failing check in a group stops that group (HARDWARE §8 bring-up order).
+Do them in order: a failing check in a group stops that group (HARDWARE §9 bring-up order).
 
 ### Power and boot
 

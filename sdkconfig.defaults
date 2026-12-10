@@ -28,6 +28,21 @@ CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
 
+# --- OTA / rollback (V2 firmware update, ADR-0040 / STARK-1501) ----------
+# Dual-OTA via otadata (partitions.csv): the bootloader selects between ota_0
+# and ota_1, a freshly applied image boots PENDING_VERIFY and must self-confirm
+# (esp_ota_mark_app_valid_cancel_rollback) or roll back on the next reset. The
+# self-confirm/apply handshake lands with the OTA adapter (STARK-1503). On a
+# plain esptool/emulator flash the running slot is UNDEFINED, which runs
+# indefinitely, so a normal boot never rolls back.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# Anti-rollback: the bootloader refuses an image whose secure version is below
+# the running one. Secure version starts at 0 (efuse 0); the apply path raises
+# it (STARK-1503). Boot only reads the efuse version — no burn here — so 0 >= 0
+# always boots. Secure boot is a later V1-fuse decision (ADR-0040 revisit).
+CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y
+CONFIG_BOOTLOADER_APP_SECURE_VERSION=0
+
 # --- PSRAM (ADR-0031, revising ADR-0014) --------------------------------
 # The N16R8's 8 MB octal PSRAM is enabled so the radio family's data can live
 # outside internal RAM, keeping the 200 kB internal floor. Deliberately narrow:

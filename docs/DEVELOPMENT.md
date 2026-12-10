@@ -302,7 +302,7 @@ stark-one/
 ├── CMakeLists.txt            # ESP-IDF project root
 ├── sdkconfig.defaults        # Shared Kconfig defaults
 ├── sdkconfig.defaults.esp32s3 # ESP32-S3 target-specific defaults
-├── partitions.csv            # V0: nvs 24K, phy_init 4K, factory 4M
+├── partitions.csv            # V2 dual-OTA: nvs, phy_init, otadata, ota_0/1, fwstage (ADR-0040)
 ├── main/
 │   ├── CMakeLists.txt        # Main component registration
 │   └── stark_main.c          # Minimal app_main (STARK-0001)
