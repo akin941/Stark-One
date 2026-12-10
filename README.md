@@ -80,6 +80,13 @@ architecture, own module standard, own PCB, own enclosure.
 >   breaks the 200 kB floor on a test image.
 > * **What is left for V1.** The battery waits for the V1 parts. The backlight current and the
 >   timings on hardware are V1 gates (`docs/bringup/v1-power.md`, ROADMAP V1 exit 17).
+>
+> **V2 host tools: complete (2026-12-10; STARK-1400 … 1404, ADR-0039).** `tools/starkcard`, a
+> standard-library-only, read-only Python tool: `check`, `show` and `export --json` over every
+> file the device writes to the card (the ir, rf and nfc captures, the Wi-Fi/BLE survey, the LF
+> read, the HID record and HID scripts). A file is recognised by its header line. It is held to
+> the firmware by `test/host/gen_card_fixtures.c`, which writes one file of each kind with the
+> firmware's own writers for the host test to check (`docs/host-tools.md`).
 
 ## Documents
 
@@ -88,6 +95,7 @@ architecture, own module standard, own PCB, own enclosure.
 | [PROJECT.md](PROJECT.md) | Product definition, scope, goals, non-goals, glossary |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Firmware layering, components, APIs, threading & memory model |
 | [HARDWARE.md](HARDWARE.md) | Target hardware, pin map, electrical constraints, BOM, PCB path |
+| [docs/host-tools.md](docs/host-tools.md) | `starkcard`: read, check and export the card's files on a PC |
 | [WOKWI.md](WOKWI.md) | Simulation as a first-class dev environment: setup, `diagram.json`, limits |
 | [ROADMAP.md](ROADMAP.md) | Milestones V0 → V2 with entry/exit criteria |
 | [TASKS.md](TASKS.md) | Implementation backlog — small, testable, dependency-ordered tasks |
