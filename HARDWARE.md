@@ -329,7 +329,36 @@ top of these technical limits.
 
 ---
 
-## 8. Path to the custom PCB (V1 hardware)
+## 8. Flash layout (16 MB, dual-OTA)
+
+The N16R8's 16 MB flash carries a dual-OTA partition table (`partitions.csv`,
+ADR-0040), replacing the single `factory` slot used through V1. Offsets are left
+blank so `gen_esp32part.py` packs them and aligns the two app slots to 64 kB.
+
+| Partition  | Type | SubType | Size  | Role |
+| ---        | ---  | ---     | ---   | --- |
+| `nvs`      | data | nvs     | 24 kB | Non-volatile settings store |
+| `phy_init` | data | phy     | 4 kB  | RF calibration data |
+| `otadata`  | data | ota     | 8 kB  | Boot-slot selector (two sectors) |
+| `ota_0`    | app  | ota_0   | 4 MB  | Application slot A |
+| `ota_1`    | app  | ota_1   | 4 MB  | Application slot B |
+| `fwstage`  | data | fat     | 4 MB  | FAT volume for a USB-staged image |
+
+≈ 12 MB of the 16 MB part is used; the rest is spare. The bootloader selects the
+running app through `otadata`. A freshly applied image boots `ESP_OTA_IMG_PENDING_VERIFY`
+and must self-confirm (`esp_ota_mark_app_valid_cancel_rollback`, wired in STARK-1503) or
+the bootloader rolls back to the other slot on the next reset
+(`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). Anti-rollback
+(`CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK`) refuses an image whose secure version is below
+the running one; the secure version starts at 0 and boot only reads it, so a normal flash
+always boots. Secure boot stays a later V1-fuse decision (ADR-0040 revisit trigger).
+
+`fwstage` is the FAT volume the armed USB MSC interface exposes so the owner can copy
+`firmware.bin` onto it from any OS with no host driver (ADR-0040 §4). Every emulator image
+is built from this production table and appends its own `emufat` row (the test `/sd`
+volume, ADR-0037) and nothing else; `scripts/check_emu_image.py` enforces that.
+
+## 9. Path to the custom PCB (V1 hardware)
 
 1. Freeze the V0.7 pin map (this document) — no further pin churn.
 2. KiCad schematic: MCU module, USB-C + ESD + CC resistors, 3V3 regulator, Li-ion
@@ -341,7 +370,7 @@ top of these technical limits.
 5. Bring-up order: power rails → USB enumeration → flash/boot → display → buttons →
    SD → radios. Each step is a line item in the hardware test checklist ([TESTING.md]).
 
-## 9. Enclosure (V1 enclosure)
+## 10. Enclosure (V1 enclosure)
 
 Two-part clamshell, M2 heat-set inserts, silicone or PCB-mounted tactile keycaps,
 light-pipe for the status LED, microSD and USB-C access cutouts, module bay on the top

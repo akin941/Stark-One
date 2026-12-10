@@ -153,7 +153,7 @@ value falls below 2 kΩ.
 
 ## 4. Order of work
 
-Bring-up follows HARDWARE §8: power → flash and boot → display → buttons → SD → radios.
+Bring-up follows HARDWARE §9: power → flash and boot → display → buttons → SD → radios.
 In parts terms: §1.1 and I1–I3 first (core); then §1.4 and §1.3 (MOD, NFC); then §1.2 (IR);
 then §1.6 and I4–I5 (LAB); §1.5 and I6 last (RF), since the Sub-GHz checks are the only ones
 that transmit.
