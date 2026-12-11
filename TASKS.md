@@ -8254,6 +8254,27 @@ the image fits the inactive slot, enforce anti-rollback, and run the state machi
 
 **Deps.** STARK-1501.
 
+**As built (2026-12-11).** `components/stark_fwupdate` holds the pure core, three files and no ESP-IDF
+header (L3 in `scripts/check_layers.py` for the adapter to come; today it requires only `stark_err`).
+* `fw_image` verifies the image as a stream, so the staged file never has to fit in RAM: the 24-byte
+  header (magic 0xE9, 1…16 segments, chip id, `hash_appended`), the segment walk, the 256-byte
+  `esp_app_desc` at the start of the first segment (magic 0xABCD5432, NUL-terminated version/project/
+  IDF fields, the project name, `secure_version` against the running one), the padding and XOR
+  checksum byte, then the appended SHA-256 recomputed over every earlier byte. It refuses with the
+  first reason found (bad magic, malformed, wrong chip, wrong project, no SHA-256, short, oversize,
+  older version, checksum, SHA-256 mismatch, trailing data) and reads nothing after a refusal. An
+  image whose declared size exceeds the slot is refused before a byte is read.
+* `fw_sha256` is a portable FIPS 180-4 SHA-256, so the same verifier runs on the target and the host.
+* `fw_update` is the state machine with its side exits (disarm, refused, decline, apply failed — the
+  reason is kept until the next arm) and its start from the bootloader's view (`fw_update_boot`:
+  normal, pending, rolled back). PENDING_VERIFY accepts only self-confirm or rollback.
+* Evidence: `test_fw_sha256` (FIPS examples, a million 'a', every split, the padding edges),
+  `test_fw_image` (a good image at every chunk size and every padding length, each refusal on its
+  own, every truncation short), `test_fw_update` (the full state × event table). The verifier also
+  accepted the real `idf.py build` output (`stark-one.bin`, 1 359 200 B, project `stark-one`, IDF
+  v6.1), refused it as "older version" against a floor of 1, and as "checksum mismatch" with one
+  byte flipped.
+
 ## STARK-1503 — the OTA apply adapter and the emulator apply path
 
 **Goal.** The ESP-IDF adapter behind the core's seam: `esp_ota_begin/write/end/set_boot_partition`,

@@ -78,6 +78,9 @@ LAYERS = {
     # The USB-HID cores (STARK-1201…1205, ADR-0036) and the L3 binding stark_hid.c, the USB
     # stack's one owner.
     "stark_hid": 3,
+    # USB firmware update (STARK-1502…1505, ADR-0040): the L2 image verifier and state machine,
+    # then the L3 OTA adapter (STARK-1503), the only esp_ota caller.
+    "stark_fwupdate": 3,
     # The LF module's wires: carrier, envelope and 1-Wire from the claimed lease, so classed
     # with its consumer like the CC1101's transport.
     "stark_lf_transport": 3,
