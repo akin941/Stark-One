@@ -688,6 +688,22 @@ target_link_options(run_power_idle_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_CO
 target_link_libraries(run_power_idle_tests PRIVATE unity)
 add_test(NAME stark_power_idle_tests COMMAND run_power_idle_tests)
 
+# stark_fwupdate's pure core (STARK-1502, ADR-0040): the SHA-256, the staged image's verifier and
+# the update state machine. stark_err.c is not needed (the enum only).
+set(FW_INCLUDES ${STARK_COMPONENTS}/stark_fwupdate/include)
+set(FW_SRC_fw_sha256 ${STARK_COMPONENTS}/stark_fwupdate/fw_sha256.c)
+set(FW_SRC_fw_image ${STARK_COMPONENTS}/stark_fwupdate/fw_image.c ${FW_SRC_fw_sha256})
+set(FW_SRC_fw_update ${STARK_COMPONENTS}/stark_fwupdate/fw_update.c ${FW_SRC_fw_image})
+foreach(fw_test fw_sha256 fw_image fw_update)
+    add_executable(run_${fw_test}_tests ${CMAKE_CURRENT_SOURCE_DIR}/test_${fw_test}.c
+        ${FW_SRC_${fw_test}})
+    target_include_directories(run_${fw_test}_tests PRIVATE ${FW_INCLUDES})
+    target_compile_options(run_${fw_test}_tests PRIVATE ${OUR_C_FLAGS})
+    target_link_options(run_${fw_test}_tests PRIVATE ${OUR_SANITIZER_FLAGS} ${OUR_COVERAGE_FLAGS})
+    target_link_libraries(run_${fw_test}_tests PRIVATE unity)
+    add_test(NAME stark_${fw_test}_tests COMMAND run_${fw_test}_tests)
+endforeach()
+
 # stark_ble's pure advertising-PDU dissector (STARK-1002, ADR-0027) against
 # spec-derived vectors. Only the pure core; stark_err.c is not needed (enum only).
 set(BLE_INCLUDES ${STARK_COMPONENTS}/stark_ble/include)
