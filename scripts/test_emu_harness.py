@@ -65,6 +65,11 @@ class CheckLog(unittest.TestCase):
     def test_missing_line(self):
         self.assertTrue(self.check(expect=["app: stop about"]))
 
+    def test_expect_anywhere_ignores_order(self):
+        self.assertEqual(self.check(expect=["app: start about"],
+                                    expect_anywhere=["boot: ui_ready"]), [])
+        self.assertTrue(self.check(expect_anywhere=["app: stop about"]))
+
     def test_default_forbid(self):
         self.assertTrue(self.check(log=self.LOG + "Guru Meditation Error: Core 1 panic'ed\n"))
         self.assertTrue(self.check(log=self.LOG + "ui: render failed: TIMEOUT\n"))

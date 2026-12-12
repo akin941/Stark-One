@@ -103,12 +103,10 @@ expect = [
     "irapp: sent lab_rc6.ir",
     "irapp: sent lab_sirc12.ir",
     "irapp: sent lab_sirc15.ir",
-    "irapp: sent lab_sirc20.ir",
     "ir: rx SIRC20 addr=0x1A5 cmd=0x33",
     "irapp: saved ir_0001.ir",
     "irapp: browse 10 files",
     "irapp: sent ir_0001.ir",
-    "irapp: sent lab_nec.ir",
     "ir: rx NEC addr=0x00 cmd=0x12",
     "irapp: saved ir_0002.ir",
     "ir: rx off",
@@ -122,6 +120,13 @@ expect = [
     "app: stop storage",
     "app: start settings",
     "app: stop settings",
+]
+# The app's "sent" line and the receiver's "rx" line come from two tasks at the same moment;
+# their order is scheduling (a 13 ms RAW frame is often received first), so the rx lines stay
+# in order above and each "sent" line only has to appear.
+expect_anywhere = [
+    "irapp: sent lab_sirc20.ir",
+    "irapp: sent lab_nec.ir",
 ]
 forbid = ["irapp: send refused", "irapp: send failed", "irapp: save failed", "ir: tx failed",
           "mismatch", "timeout", "wtest failed", "storage: unusable"]
