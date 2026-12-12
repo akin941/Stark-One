@@ -8373,6 +8373,26 @@ registry line.
 
 **Deps.** STARK-1504.
 
+**As built (2026-12-12).** ADR-0043.
+
+* **The app.** `apps/app_fwupdate/app_fwupdate.c` (one file), filed under "USB" after HID Keyboard,
+  plus one registry line. Its rows are Running, Arm, Check and Apply, and each runs as one job on
+  the app worker:
+  * Check shows a progress screen, then the image's project, version, size and SHA-256 prefix, or
+    "Refused: <verdict>" with the running version.
+  * Apply's confirm dialog names the full SHA-256. A second dialog offers the restart.
+  * A rollback is shown when the app opens.
+  * Leaving the app disarms or declines whatever is open.
+* **The service.** `check` and `apply` take a stop callback, polled between 4 KB chunks; a stop
+  returns the new `STARK_ERR_CANCELLED`, and an apply aborts the slot. The state is readable without
+  the lock. New calls: `running_version`, `host_connected`, `progress` and `restart` (PENDING_VERIFY
+  only).
+* **The USB test image.** Its fake transport defines inert `tud_hid_*` callbacks, because the app
+  links esp_tinyusb's HID class driver into every image.
+* **Line budget.** No numeric budget exists in the plan. The app is one file of about 460 lines,
+  smaller than the HID app.
+* **Not verified here.** The app's emulator scenarios are STARK-1506. Real USB is STARK-1507.
+
 ## STARK-1506 — the firmware-update emulator test image and scenario
 
 **Goal.** A `fwupdate` test image (ADR-0037's pattern) with a fake host that stages an image into

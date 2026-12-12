@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "fw_apply.h"
@@ -32,7 +33,27 @@ stark_err_t stark_fwupdate_init(void);
 /* The running app slot, for the Self-Test flash check. */
 stark_err_t stark_fwupdate_running_slot(uint32_t *offset, uint32_t *size);
 
+/* The machine's state as of its last transition; never blocks, so the UI task may poll it. */
 fw_state_t stark_fwupdate_state(void);
+
+/* The running image's version string (its esp_app_desc). */
+const char *stark_fwupdate_running_version(void);
+
+/* While armed: true once a USB host has configured the device (the volume is on its desktop). */
+bool stark_fwupdate_host_connected(void);
+
+/* The current or last pass over the staged file: bytes read so far, and the file's size. Any task.
+ */
+void stark_fwupdate_progress(uint32_t *done, uint32_t *total);
+
+/* After a successful apply (PENDING_VERIFY): restarts into the new image, which confirms itself
+ * once its UI runs or is rolled back by the bootloader. STARK_ERR_STATE in any other state. */
+stark_err_t stark_fwupdate_restart(void);
+
+/* Polled between the 4 KB chunks of a check or an apply: true stops it (STARK_ERR_CANCELLED; an
+ * apply aborts the slot, so the running slot and the boot selection stay as they were). NULL never
+ * stops. The app passes stark_app_worker_should_stop. */
+typedef bool (*stark_fwupdate_stop_fn)(void);
 
 /* The staged file's path, on the fwstage volume while the device owns it. */
 #define STARK_FWUPDATE_STAGED "/fwstage/firmware.bin"
@@ -50,7 +71,8 @@ stark_err_t stark_fwupdate_disarm(void);
  * IDLE (refused; the volume is closed). Returns STARK_OK when a verdict was reached (it is in
  * *verdict; *info is filled for FW_OK); an I/O error leaves the machine in RECEIVING. Nothing is
  * written to any slot. */
-stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_image_info_t *info);
+stark_err_t stark_fwupdate_check(const char *path, stark_fwupdate_stop_fn stop,
+                                 fw_verdict_t *verdict, fw_image_info_t *info);
 
 /* The owner declined the verified image: READY -> IDLE, the volume closed. */
 stark_err_t stark_fwupdate_decline(void);
@@ -60,4 +82,5 @@ stark_err_t stark_fwupdate_decline(void);
  * READY -> APPLYING -> PENDING_VERIFY (STARK_OK) or IDLE (any failure; the running slot and the
  * boot selection are untouched). The volume is closed either way. The caller restarts the device to
  * boot the new image. */
-stark_err_t stark_fwupdate_apply(const char *path, fw_verdict_t *verdict);
+stark_err_t stark_fwupdate_apply(const char *path, stark_fwupdate_stop_fn stop,
+                                 fw_verdict_t *verdict);

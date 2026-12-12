@@ -24,6 +24,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "tusb.h"
 
 volatile uint8_t emu_usb_scene;
 volatile uint16_t emu_usb_after;
@@ -170,4 +171,37 @@ bool stark_usb_transport_send(const uint8_t report[STARK_USB_REPORT_BYTES])
         decode(report[0], report[2]);
     }
     return true;
+}
+
+/* ---- the HID class driver's callbacks -------------------------------------------------------
+ * NOTE: the production transport defines these for tinyusb's HID class driver. This image links
+ * that driver too (the Firmware Update app arms the staging volume through stark_usb_msc and
+ * esp_tinyusb, STARK-1505), so the fake supplies inert copies; esp-emu models no USB OTG device,
+ * so the stack never runs here and they are never called. */
+
+uint8_t const *tud_hid_descriptor_report_cb(uint8_t instance)
+{
+    (void)instance;
+    return NULL;
+}
+
+uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type,
+                               uint8_t *buffer, uint16_t reqlen)
+{
+    (void)instance;
+    (void)report_id;
+    (void)report_type;
+    (void)buffer;
+    (void)reqlen;
+    return 0;
+}
+
+void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type,
+                           uint8_t const *buffer, uint16_t bufsize)
+{
+    (void)instance;
+    (void)report_id;
+    (void)report_type;
+    (void)buffer;
+    (void)bufsize;
 }
