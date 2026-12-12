@@ -34,20 +34,30 @@ stark_err_t stark_fwupdate_running_slot(uint32_t *offset, uint32_t *size);
 
 fw_state_t stark_fwupdate_state(void);
 
+/* The staged file's path, on the fwstage volume while the device owns it. */
+#define STARK_FWUPDATE_STAGED "/fwstage/firmware.bin"
+
+/* IDLE -> RECEIVING, and the fwstage volume is exported to the USB host (stark_usb_msc). If the
+ * volume or the USB stack does not come up, the machine stays IDLE and the error is returned (the
+ * app shows it). Called only from the Firmware Update app (scripts/check_hid_policy.py). */
 stark_err_t stark_fwupdate_arm(void);
+/* RECEIVING -> IDLE: the USB stack is uninstalled and the volume closed. */
 stark_err_t stark_fwupdate_disarm(void);
 
-/* Reads the staged file at `path` back and verifies it against the running image (project, chip,
+/* Takes the volume back from the host (the USB stack is uninstalled first), then reads the staged
+ * file at `path` back and verifies it against the running image (project, chip,
  * anti-rollback floor, the inactive slot's size). Moves RECEIVING -> VERIFYING -> READY (FW_OK) or
- * IDLE (refused). Returns STARK_OK when a verdict was reached (it is in *verdict; *info is filled
- * for FW_OK); an I/O error leaves the machine in RECEIVING. Nothing is written to any slot. */
+ * IDLE (refused; the volume is closed). Returns STARK_OK when a verdict was reached (it is in
+ * *verdict; *info is filled for FW_OK); an I/O error leaves the machine in RECEIVING. Nothing is
+ * written to any slot. */
 stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_image_info_t *info);
 
-/* The owner declined the verified image: READY -> IDLE. */
+/* The owner declined the verified image: READY -> IDLE, the volume closed. */
 stark_err_t stark_fwupdate_decline(void);
 
 /* The owner confirmed: writes the staged file at `path` to the inactive slot, verifying it again
  * and requiring it to be the image check verified, then selects that slot for the next boot.
  * READY -> APPLYING -> PENDING_VERIFY (STARK_OK) or IDLE (any failure; the running slot and the
- * boot selection are untouched). The caller restarts the device to boot the new image. */
+ * boot selection are untouched). The volume is closed either way. The caller restarts the device to
+ * boot the new image. */
 stark_err_t stark_fwupdate_apply(const char *path, fw_verdict_t *verdict);

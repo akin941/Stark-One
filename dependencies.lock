@@ -46,6 +46,6 @@ dependencies:
 direct_dependencies:
 - espressif/esp_lcd_ili9341
 - espressif/esp_tinyusb
-manifest_hash: 15077dbbdd1dcbd51992b84b69bc1da711b1d1ba744ef68479d98d48563c7774
+manifest_hash: 3235ea266addf3105d596c6b6d80accac1db6f2a5abb56920eb6ad6f835bf7df
 target: esp32s3
 version: 3.0.0

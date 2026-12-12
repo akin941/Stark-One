@@ -68,6 +68,13 @@ CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 # needs one, capped at 64 to bound that buffer.
 CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=64
+# 512-byte FAT and wear-levelling sectors (STARK-1504, ADR-0042 §4): the fwstage volume reaches a
+# USB host as 512-byte blocks, which every OS mounts, and the MSC endpoint buffer (static, internal,
+# DMA) is 512 B rather than 4 KB. A mounted volume's window and an open file's buffer shrink from
+# 4 KB to 512 B. Safety mode: a power loss during a sector erase loses no data.
+CONFIG_FATFS_SECTOR_512=y
+CONFIG_WL_SECTOR_SIZE_512=y
+CONFIG_WL_SECTOR_MODE_SAFE=y
 
 # --- Bluetooth: NimBLE observer for the BLE analysis family (STARK-1006, ADR-0027/0028) ---
 # NimBLE (not Bluedroid): far lighter for a receive-only observer. The controller
@@ -116,3 +123,8 @@ CONFIG_ESP_WIFI_MGMT_SBUF_NUM=8
 # stack's own log lines off. Nothing installs it at boot.
 CONFIG_TINYUSB_HID_COUNT=1
 CONFIG_TINYUSB_DEBUG_LEVEL=0
+# USB firmware staging (ADR-0040 §4, ADR-0042, STARK-1504): the MSC class compiled in, for the
+# fwstage volume only, with a 512 B endpoint buffer (one sector). A device installs either the
+# keyboard (stark_usb_transport) or the volume (stark_usb_msc), never both, and never at boot.
+CONFIG_TINYUSB_MSC_ENABLED=y
+CONFIG_TINYUSB_MSC_BUFSIZE=512

@@ -7,6 +7,8 @@
  */
 #include <stdio.h>
 #include <string.h>
+
+#include "esp_attr.h"
 #include "gfx_font.h"
 #include "stark_app.h"
 #include "stark_diag.h"
@@ -19,7 +21,9 @@
 #define TASK_ROW0 12
 #define MAX_TASKS (ROWS - TASK_ROW0)
 
-static char s_rows[ROWS][ROW_CHARS];
+/* NOTE: the rows' text (864 B) in PSRAM: only the UI task formats and draws it, and the internal
+ * floor keeps room for the USB staging volume (ADR-0042 §5). */
+static EXT_RAM_BSS_ATTR char s_rows[ROWS][ROW_CHARS];
 static stark_screen_t s_screen;
 
 static int16_t row_y(int i)

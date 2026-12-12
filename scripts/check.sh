@@ -130,10 +130,11 @@ check "radio-receive-only" python3 scripts/check_radio_rx.py
 # convert commands (ADR-0034 §4, ADR-0035 §2).
 check "lf-read-only" python3 scripts/check_lf_ro.py
 
-# --- USB-HID output policy by construction (V2 USB-HID exit 4, STARK-1207) --------------------
-# The USB stack called only in stark_usb_transport and that only by stark_hid.c; armed only from
-# apps/app_hid, nothing in main/; one boot-keyboard interface, Espressif's VID, no serial number,
-# no other class in sdkconfig.defaults; ADR-0036 §4's limits; five script commands (ADR-0036 §8).
+# --- USB policy by construction (V2 USB-HID exit 4, STARK-1207; STARK-1504) ------------------
+# The USB stack called only in stark_usb_transport (by stark_hid.c alone) and stark_usb_msc (by
+# stark_fwupdate.c alone); each armed only from its app, nothing in main/; one boot-keyboard or
+# one MSC interface, Espressif's VID, no serial number, no other class in sdkconfig.defaults;
+# ADR-0036 §4's limits; five script commands (ADR-0036 §8); a 512 B MSC buffer (ADR-0042).
 check "hid-policy" python3 scripts/check_hid_policy.py
 
 # --- Font tables reproducible (STARK-0014 AC 4, STARK-0102 AC 2) ----------

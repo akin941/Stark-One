@@ -8327,6 +8327,34 @@ Honest descriptors (VID 0x303A, "STARK ONE"). Nothing at boot or on a plug insta
 
 **Deps.** STARK-1503.
 
+**As built (2026-12-12).** ADR-0042.
+
+* **The component.** `components/stark_usb_msc` (L1) owns the `fwstage` volume through esp_tinyusb's
+  MSC storage over a wear-levelled partition. The volume is exported to the host (stack installed),
+  mounted for the device at `/fwstage` (stack uninstalled), or off. Moving between owners always
+  passes through "no medium" for the host. A volume with no FAT is formatted before its first
+  export.
+* **Descriptors.** VID 0x303A, PID 0x4002, "STARK ONE" strings, no serial number, exactly one MSC
+  interface. The SCSI INQUIRY answer is "STARK" / "STARK ONE stage", replaced through
+  `-Wl,--wrap=tud_msc_inquiry_cb`.
+* **The service.** `stark_fwupdate` is its only caller:
+  * `arm` exports the volume (on failure the machine stays IDLE);
+  * `check` mounts it before reading `STARK_FWUPDATE_STAGED`;
+  * a refusal, a decline, an apply and a disarm close it.
+
+  `scripts/check_hid_policy.py` (now the USB policy) enforces all of this, with unit tests:
+  `stark_usb_msc_*` only from `stark_fwupdate.c`, `stark_fwupdate_arm` only from
+  `apps/app_fwupdate`, nothing on the boot path, one MSC interface, a 512 B buffer, no MSC worker
+  task.
+* **Sectors.** FAT and wear-levelling sectors are 512 B (`sdkconfig.defaults`). The host sees
+  512-byte blocks and the static MSC endpoint buffer is 512 B.
+* **The floor.**
+  * The storage image's boot heap is 202 032 B (it was 200 864 B). The diagnostics app's rows and
+    the NFC view's read copy moved to PSRAM to make up for the MSC class's static state.
+  * Production DIRAM `.bss` falls 912 B.
+* **Not verified here.** Nothing in this task arms the volume: the app is STARK-1505. The emulator
+  has no USB OTG device, so real enumeration and transfer are STARK-1507's V1 checklist.
+
 ## STARK-1505 — the Firmware Update app
 
 **Goal.** The app: arm, wait for a staged `firmware.bin`, read it back and verify (STARK-1502), show
