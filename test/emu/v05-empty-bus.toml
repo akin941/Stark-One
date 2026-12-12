@@ -1,6 +1,6 @@
 # STARK-0502 on the production image (ROADMAP V0.5 exit 2, software half). esp-emu
-# 0.44.0 acknowledges 0x50 and reads all zeros there, and NACKs every other
-# address we tried (found at STARK-0502, docs/VALIDATION.md §2). So one boot shows
+# acknowledges 0x50 and reads a blank (all 0xFF) EEPROM there since 1.x — 0.44.0 read zeros —
+# and NACKs every other address we tried (found at STARK-0502, docs/VALIDATION.md §2). So one boot shows
 # both paths: slot 0 is an unknown EEPROM (generic, no capabilities) and slot 1
 # has none ("no ID"). The boot is unaffected; only IR's capabilities are effective
 # (STARK-0504). Not connector evidence.
@@ -12,7 +12,7 @@ presses = [
 ]
 expect = [
     "boot: ui_ready in ",
-    "module: slot 0 generic (bad magic)",
+    "module: slot 0 generic (blank)",
     "module: slot 1 no id",
     "module: caps 0x00000003",
     'menu: sel=2 "Diagnostics"',

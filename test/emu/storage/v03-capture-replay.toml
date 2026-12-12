@@ -1,5 +1,5 @@
 # STARK-0307 (ROADMAP V0.3 exits 2 and 3, software half) on the storage test
-# image with esp-emu's RMT loopback (`--rmt-loopback 0:2`, ADR-0019 §2). The
+# image with esp-emu's RMT loopback (`--rmt-loopback 0:4`, ADR-0019 §2). The
 # emulator has no remote, so the seeded lab_rc6.ir stands in for one: its
 # replay is captured by the IR app's receiver -> saved as ir_0001.ir ->
 # listed first -> parsed back to the same fields -> replayed -> captured
@@ -10,7 +10,7 @@ name = "emu-v03-capture-replay"
 image = "storage"
 end_ms = 12300
 heap_min = 200000
-rmt_loopback = "0:2"
+rmt_loopback = "0:4"
 presses = [
     { key = "UP", at_ms = 300, hold_ms = 60 },     # Storage
     { key = "UP", at_ms = 400, hold_ms = 60 },     # Settings

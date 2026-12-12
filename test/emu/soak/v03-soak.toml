@@ -1,5 +1,5 @@
 # STARK-0307 (ROADMAP V0.3) on the storage test image with esp-emu's RMT
-# loopback (`--rmt-loopback 0:2`, ADR-0019 §2): 60 s of emulated use of
+# loopback (`--rmt-loopback 0:4`, ADR-0019 §2): 60 s of emulated use of
 # everything V0.3 added — the IR app open with RX on, ten confirmed replays
 # across every seeded protocol (each >= 1 s apart, the transmit interval),
 # two captures saved and one replayed, browse three times, App Test's IR
@@ -15,7 +15,7 @@ end_ms = 62920
 wall_limit_s = 1500
 heap_min = 200000
 heap_delta_max = 1024
-rmt_loopback = "0:2"
+rmt_loopback = "0:4"
 presses = [
     { key = "UP", at_ms = 300, hold_ms = 60 },  # Storage
     { key = "UP", at_ms = 400, hold_ms = 60 },  # Settings

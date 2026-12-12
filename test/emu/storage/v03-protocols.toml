@@ -1,5 +1,5 @@
 # STARK-0307 (ROADMAP V0.3 exit 1, software half — the loopback half) on the
-# storage test image with esp-emu's RMT loopback (`--rmt-loopback 0:2`,
+# storage test image with esp-emu's RMT loopback (`--rmt-loopback 0:4`,
 # ADR-0019 §2): every seeded protocol file (NEC, NECX, RAW, RC5, RC6,
 # SIRC-12/15/20) is browsed, confirmed, parsed, gated, sent through RMT TX
 # and received back by the IR app's own receiver with identical fields.
@@ -9,7 +9,7 @@ name = "emu-v03-protocols"
 image = "storage"
 end_ms = 17100
 heap_min = 200000
-rmt_loopback = "0:2"
+rmt_loopback = "0:4"
 presses = [
     { key = "UP", at_ms = 300, hold_ms = 60 },  # Storage
     { key = "UP", at_ms = 400, hold_ms = 60 },  # Settings

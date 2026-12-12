@@ -1,6 +1,6 @@
 # STARK-0306 on the storage test image (its FAT partition is seeded with
 # the spec-derived lab_*.ir files, ADR-0019 §3) with esp-emu's RMT loopback
-# (`--rmt-loopback 0:2`, ADR-0019 §2). IR -> Browse saved -> lab_nec.ir ->
+# (`--rmt-loopback 0:4`, ADR-0019 §2). IR -> Browse saved -> lab_nec.ir ->
 # confirm: the file is parsed, gated, confirmed, sent through RMT TX and
 # received back by the app's own receiver as the same NEC frame. That
 # capture is saved as ir_0001.ir and replayed; the RAW seed replays as RAW;
@@ -12,7 +12,7 @@ name = "emu-v03-replay"
 image = "storage"
 end_ms = 11800
 heap_min = 200000
-rmt_loopback = "0:2"
+rmt_loopback = "0:4"
 presses = [
     { key = "UP", at_ms = 300, hold_ms = 60 },     # Storage
     { key = "UP", at_ms = 400, hold_ms = 60 },     # Settings
