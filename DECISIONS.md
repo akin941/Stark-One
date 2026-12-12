@@ -3396,6 +3396,23 @@ delegated product decisions.
    app (STARK-1505) confirms it — the path the owner uses. STARK-1503 shows instead: the ordering
    on the host (decision 1), the boot path on the production image in the emulator (`fwupdate: boot
    slot=ota_0 state=normal`, every existing scene still green), and the adapter's build.
+4. **The internal floor pays for the adapter out of an app's tables.** Linking the OTA path costs
+   about 880 B of internal RAM at boot on the test images:
+   * about 800 B static: ESP-IDF's eFuse batch buffer, which anti-rollback's secure-version update
+     pulls in; about 160 B of flash and eFuse code that must sit in IRAM; and the service's state;
+   * about 80 B allocated at boot.
+
+   The storage image's boot `diag: heap=` fell from 200 768 B to 199 888 B, below the 200 000 B
+   floor (ADR-0031), which does not move. None of the ESP-IDF part can move.
+
+   The IR app's browse list and its menu items (about 1.5 KB) move to PSRAM with
+   `EXT_RAM_BSS_ATTR`, as `app_hid`'s tables did (ADR-0036 addendum). Against ADR-0031 §4's audit,
+   they are data, not a stack:
+   * the worker only writes names into them (`snprintf`), sorts them and reads their flags;
+   * a file is read into `irapp_work`, which stays internal;
+   * no DMA, ISR or flash-operation code touches them.
+
+   The host UI port gains an `esp_attr.h` shim that defines the attribute as nothing.
 
 **Alternatives rejected**
 
@@ -3404,6 +3421,7 @@ delegated product decisions.
 | A test-only trigger in STARK-1503 (a GDB-poked flag, a constructor task) that applies a staged file | Either a path to an unconfirmed apply in the production image, or a second, throw-away emulator harness ahead of the real one in STARK-1506 |
 | Verify inside the adapter while writing, with no separate check pass | Bytes would reach the slot before the image is known good; ADR-0040 §4 wants a refusal before any OTA byte |
 | Trust the check pass and skip the second verification | The staging volume is the owner's: the file can change between the check and the confirmation |
+| Put the service's own state (`s_fw`, the mutex) in PSRAM | About 240 B: the floor would be met by about 100 B, and STARK-1504/1505 add more |
 | Confirm the image as the first thing app_main does | An image whose display or UI fails to come up would be kept; the UI running is the least the owner needs to update again |
 
 **Consequences.**
