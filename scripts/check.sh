@@ -109,6 +109,14 @@ check "selftest-flash-readonly" bash -c '
         components/stark_diag/include/selftest_*.h 2>/dev/null
 '
 
+# --- One OTA adapter (STARK-1503 AC 3, ADR-0041) -----------------------------------------------
+# Only components/stark_fwupdate/stark_fwupdate.c includes an esp_ota header; everything else that
+# needs the running slot or an update goes through stark_fwupdate.h.
+check "ota-adapter-only" bash -c '
+    test "$(grep -rlE "#include [<\"]esp_ota" components apps main test/emu 2>/dev/null)" \
+        = "components/stark_fwupdate/stark_fwupdate.c"
+'
+
 # --- The radios are receive-only by construction (V2 Wi-Fi/BLE exit 4, STARK-1009) ----
 # Every esp_wifi_*/ble_gap_* call is on a receive-only list and inside its transport; no
 # transmit, inject, advertise, connect or station/AP-mode primitive exists in the tree; the BLE

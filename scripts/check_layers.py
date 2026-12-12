@@ -79,7 +79,8 @@ LAYERS = {
     # stack's one owner.
     "stark_hid": 3,
     # USB firmware update (STARK-1502…1505, ADR-0040): the L2 image verifier and state machine,
-    # then the L3 OTA adapter (STARK-1503), the only esp_ota caller.
+    # then the L3 service and OTA adapter stark_fwupdate.c (STARK-1503, ADR-0041), the only
+    # esp_ota caller.
     "stark_fwupdate": 3,
     # The LF module's wires: carrier, envelope and 1-Wire from the claimed lease, so classed
     # with its consumer like the CC1101's transport.
@@ -143,10 +144,17 @@ def parse_requires(cmake_text):
     return deps
 
 
+# ESP-IDF's own components whose names happen to start with app_: platform, not our apps
+# (STARK-1503: the OTA adapter requires app_update).
+IDF_APP_NAMED = {"app_update", "app_trace"}
+
+
 def layer_of(name):
     """Layer number, 'root', 'platform' or None (unclassified stark_*)."""
     if name == ROOT:
         return "root"
+    if name in IDF_APP_NAMED:
+        return "platform"
     if name.startswith("app_"):
         return APP_LAYER
     if name.startswith("stark_"):
@@ -169,7 +177,7 @@ def check_component(name, deps):
                 errors.append("%s -> %s: a pure component may not require a platform "
                               "component" % (name, dep))
             continue
-        if dep.startswith("app_"):
+        if dl == APP_LAYER:
             errors.append("%s -> %s: only main may require an app" % (name, dep))
             continue
         if dl is None:

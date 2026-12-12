@@ -10,12 +10,12 @@
 #include <string.h>
 #include "esp_flash.h"
 #include "esp_heap_caps.h"
-#include "esp_ota_ops.h"
 #include "selftest_checks.h"
 #include "selftest_env.h"
 #include "selftest_export.h"
 #include "stark_board.h"
 #include "stark_diag.h"
+#include "stark_fwupdate.h"
 #include "stark_hal_esp.h"
 #include "stark_log.h"
 #include "stark_module.h"
@@ -53,13 +53,7 @@ static stark_err_t flash_chip_size(uint32_t *bytes)
 
 static stark_err_t flash_app(uint32_t *offset, uint32_t *size)
 {
-    const esp_partition_t *p = esp_ota_get_running_partition();
-    if (p == NULL) {
-        return STARK_ERR_NOT_FOUND;
-    }
-    *offset = p->address;
-    *size = p->size;
-    return STARK_OK;
+    return stark_fwupdate_running_slot(offset, size); /* the OTA adapter's (STARK-1503 AC 3) */
 }
 
 static stark_err_t flash_read(uint32_t offset, void *buf, size_t n)

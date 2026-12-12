@@ -8,6 +8,7 @@
 #include "stark_diag.h"
 #include "stark_display.h"
 #include "stark_event.h"
+#include "stark_fwupdate.h"
 #include "stark_input.h"
 #include "stark_module.h"
 #include "stark_ir.h"
@@ -155,6 +156,14 @@ void app_main(void)
      * it against the >= 200 kB target. stark_diag (STARK-0109) then logs
      * the periodic `diag: heap=… fps=… drops=… overruns=…` line. */
     STARK_LOGI("boot", "ui_ready in %u ms", (unsigned)(esp_timer_get_time() / 1000));
+
+    /* After the UI task runs: a freshly applied image that got this far confirms itself, and one
+     * that did not is rolled back by the bootloader on the next reset (ADR-0041 §2). A failure is
+     * logged and not fatal: the image keeps running, unconfirmed. */
+    err = stark_fwupdate_init();
+    if (err != STARK_OK) {
+        STARK_LOGE("boot", "fwupdate init failed: %s", stark_err_str(err));
+    }
     STARK_LOGI("diag", "heap=%u",
                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 
