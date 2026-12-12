@@ -51,6 +51,7 @@ idf_component_register(
         stark_diag
         stark_display
         stark_event
+        stark_fwupdate
         stark_hal
         stark_input
         stark_ir
@@ -66,6 +67,5 @@ idf_component_register(
         stark_ble
         stark_wifi
         stark_ui
-        app_update
         spi_flash
 )

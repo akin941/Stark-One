@@ -3351,3 +3351,66 @@ This ADR extends ADR-0025, ADR-0028, ADR-0036 and ADR-0037 and reverses none of 
 * Secure boot and signed images, when the V1 hardware fixes the fuse policy.
 * Wi-Fi OTA, if and when outbound station association is accepted in its own ADR.
 * A larger released image than 4 MB, which would resize the slots and the part budget.
+
+## ADR-0041 — The OTA adapter: verify-then-write over a port, self-confirm at a running UI, the emulator apply moves to the fwupdate image
+
+**Status:** accepted (2026-12-12), STARK-1503. Extends ADR-0040 and reverses none of it. The owner
+delegated product decisions.
+
+**Context.**
+* STARK-1503 asks for the ESP-IDF adapter behind the pure core (`esp_ota_*`,
+  `esp_app_get_description`, the self-confirm), and for an emulator run in which a staged good image
+  applies, the device resets and the new slot self-confirms.
+* Nothing in the firmware can start an apply yet: the owner's confirmation is the Firmware Update
+  app's (STARK-1505), and the file reaches `fwstage` through the armed MSC volume (STARK-1504) or,
+  in the emulator, the `fwupdate` test image's fake host (STARK-1506, ADR-0040 §5). A trigger
+  added in STARK-1503 would be either a production backdoor (an apply with no owner confirmation)
+  or the test image built two tasks early.
+* `main/selftest_target.c` already called `esp_ota_get_running_partition()` for the Self-Test
+  flash check (STARK-0707).
+* The order "verify the whole file, then write a single OTA byte" (ADR-0040 §4) is the property
+  that matters, and it can be proven on the host if the sequencing is pure.
+
+**Decision.**
+1. **Verify-then-write is pure and host-tested (`fw_apply`).** The staged file and the inactive slot
+   are reached through a port (`fw_apply_port_t`). `fw_apply_check` reads the whole file and runs the
+   verifier with no slot call; `fw_apply_write`, on the owner's confirmation, reads the file again,
+   verifies it again while it streams it into the slot, and finishes and selects the slot only when
+   the verdict is FW_OK and the size and SHA-256 are those the owner was shown. Any other outcome —
+   a refusal in this pass, a file replaced or resized after the check, an I/O or slot failure —
+   aborts the write; the running slot and the boot selection are untouched. A fake port in
+   `test/host/test_fw_apply.c` proves each case, including "not a slot call for a refused image".
+2. **One OTA adapter, and the image confirms itself once the UI runs.** `stark_fwupdate.c` is the
+   L3 service and the only file that includes an esp_ota header (`scripts/check.sh`,
+   `ota-adapter-only`); the Self-Test flash check reads the running slot through
+   `stark_fwupdate_running_slot`. `stark_fwupdate_init` is called by the composition root after the
+   UI task starts: a pending image that reaches it is confirmed
+   (`esp_ota_mark_app_valid_cancel_rollback`), and one that panics or hangs before it is never
+   confirmed, so the bootloader rolls it back on the next reset. The policy an image is checked
+   against is the running image's: this chip, its project name, its secure version as the
+   anti-rollback floor, and the inactive slot's size. The read-back buffer is one 4 KB sector,
+   allocated only while a check or an apply runs.
+3. **The emulator apply moves to STARK-1506.** STARK-1503's emulator acceptance (a good image
+   applies, resets and self-confirms; a bad one is refused with the running slot untouched) is
+   verified by the `fwupdate` test image's scenarios, where the fake host stages the file and the
+   app (STARK-1505) confirms it — the path the owner uses. STARK-1503 shows instead: the ordering
+   on the host (decision 1), the boot path on the production image in the emulator (`fwupdate: boot
+   slot=ota_0 state=normal`, every existing scene still green), and the adapter's build.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| A test-only trigger in STARK-1503 (a GDB-poked flag, a constructor task) that applies a staged file | Either a path to an unconfirmed apply in the production image, or a second, throw-away emulator harness ahead of the real one in STARK-1506 |
+| Verify inside the adapter while writing, with no separate check pass | Bytes would reach the slot before the image is known good; ADR-0040 §4 wants a refusal before any OTA byte |
+| Trust the check pass and skip the second verification | The staging volume is the owner's: the file can change between the check and the confirmation |
+| Confirm the image as the first thing app_main does | An image whose display or UI fails to come up would be kept; the UI running is the least the owner needs to update again |
+
+**Consequences.**
+* TASKS: STARK-1503's emulator ACs read as verified by STARK-1506's scenarios; STARK-1506's AC 2
+  names them.
+* `main` requires `stark_fwupdate` instead of `app_update`.
+
+**Revisit trigger:** a self-test richer than "the UI runs" as the confirmation criterion (for
+example the Self-Test app's automated checks), if a V1 HIL run shows an image that reaches the UI
+and is still not usable.

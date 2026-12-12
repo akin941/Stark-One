@@ -8287,11 +8287,29 @@ self-confirms.
 
 **AC.**
 1. In the emulator a staged good image applies, the device resets, and the new slot self-confirms.
+   *(ADR-0041 §3: verified by STARK-1506's good-image scenario, the first point at which the
+   firmware has an owner-confirmed trigger; here, the boot path runs on the production image in
+   the emulator and the apply sequence is host-tested.)*
 2. A bad image (SHA-256 mismatch) is refused before any OTA byte is written; the running slot is
-   untouched.
+   untouched. *(Host-tested with a fake port, `test_fw_apply.c`; in the emulator, STARK-1506's
+   bad-image scenario.)*
 3. The adapter is the only file that includes `esp_ota` headers.
 
 **Deps.** STARK-1502.
+
+**As built (2026-12-12).** ADR-0041. `fw_apply.c` (pure) runs verify-then-write over a port:
+`fw_apply_check` reads and verifies the whole staged file with no slot call; `fw_apply_write`
+reads it again, verifies it again while streaming it into the slot and finishes and selects the
+slot only for FW_OK with the confirmed size and SHA-256, aborting otherwise. 12 host tests
+(`test_fw_apply.c`): the good image checked then copied byte for byte at every chunk size; SHA-256
+mismatch, older version and oversize refused with not one slot call; a file corrupted, replaced or
+resized after the check aborted and never selected; open, read, begin, write and finish failures.
+`stark_fwupdate.c` is the L3 service and OTA adapter (the port over stdio and `esp_ota_*`, the
+policy from `esp_app_get_description` and the inactive slot, a 4 KB buffer only while a check or an
+apply runs, a static mutex), and the only `esp_ota` includer — `scripts/check.sh`
+`ota-adapter-only`; the Self-Test flash check now reads the running slot through it. The composition
+root calls `stark_fwupdate_init` after the UI task starts: it logs `fwupdate: boot slot=… state=…
+version=…` and confirms a pending image (`fwupdate: self-confirmed slot=…`).
 
 ## STARK-1504 — the armed USB MSC staging interface
 
@@ -8339,7 +8357,9 @@ the emulator scenario set, CI matrix entry.
 
 **AC.**
 1. `check_emu_image.py --image fwupdate` passes; the image's substitutions are closed and named.
-2. The good-image and the two bad-image scenarios pass in CI.
+2. The good-image and the two bad-image scenarios pass in CI. They are also STARK-1503's emulator
+   acceptance (ADR-0041 §3): the good image applies, resets and self-confirms; the bad one is refused
+   before any OTA byte and the running slot is untouched.
 3. Every other image's check still passes.
 
 **Deps.** STARK-1505.
