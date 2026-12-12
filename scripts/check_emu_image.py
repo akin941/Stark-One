@@ -22,6 +22,10 @@ STARK-0601) and the lab transport (ADR-0023 §2, STARK-0701: the fifth and last)
     (ADR-0037, STARK-1204) from test/emu/usb_image/components/, and the storage medium
     from the storage image's own directory; its partition table is production's plus
     the `emufat` row and nothing else.
+  fwupdate (build/emu-fwupdate, test/emu/fwupdate_image) — one substitution: the staging
+    volume's MSC component (ADR-0044, STARK-1506), a fake host, from
+    test/emu/fwupdate_image/components/; its partition table is production's exactly (the
+    dual-OTA layout under test is the real one), with no row added.
 
 
 Compares two finished builds:
@@ -38,7 +42,7 @@ Compares two finished builds:
     compared, comments ignored).
 
 Usage:
-  check_emu_image.py [--image storage|radio|lf|usb] [--prod build]
+  check_emu_image.py [--image storage|radio|lf|usb|fwupdate] [--prod build]
                      [--emu build/emu-<image>]
                      [--prod-partitions partitions.csv]
                      [--emu-partitions test/emu/<image>_image/partitions.csv]
@@ -71,7 +75,11 @@ LF_EXTRA_PARTITIONS = ("emufat",)
 USB_SUBSTITUTED = ("stark_usb_transport", "stark_storage_medium")
 USB_MAX_SUBSTITUTIONS = 2
 USB_EXTRA_PARTITIONS = ("emufat",)
-IMAGES = ("storage", "radio", "lf", "usb")
+# ADR-0044: the firmware-update test image's own allowlist. The staging volume's MSC component (a
+# fake host) and nothing else; production's partition table, not one row more.
+FWUPDATE_SUBSTITUTED = ("stark_usb_msc",)
+FWUPDATE_MAX_SUBSTITUTIONS = 1
+IMAGES = ("storage", "radio", "lf", "usb", "fwupdate")
 
 
 def contract(image):
@@ -87,6 +95,9 @@ def contract(image):
     elif image == "usb":
         names, cap, adr = USB_SUBSTITUTED, USB_MAX_SUBSTITUTIONS, "ADR-0037"
         extra_names = USB_EXTRA_PARTITIONS
+    elif image == "fwupdate":
+        names, cap, adr = FWUPDATE_SUBSTITUTED, FWUPDATE_MAX_SUBSTITUTIONS, "ADR-0044"
+        extra_names = ()
     elif image == "storage":
         names, cap, adr = SUBSTITUTED, MAX_SUBSTITUTIONS, "ADR-0023"
         extra_names = None  # any rows after production's (ADR-0018 §3)
@@ -102,7 +113,7 @@ def contract(image):
     if image == "usb":  # ADR-0037: the card's fake from its one source
         dirs["stark_storage_medium"] = SUBSTITUTE_DIRS["stark_storage_medium"]
     return {"image": image, "names": tuple(names), "max": cap, "adr": adr, "dirs": dirs,
-            "extra_partitions": True, "extra_names": extra_names}
+            "extra_partitions": image != "fwupdate", "extra_names": extra_names}
 COMPARED_FIELDS = ("sources", "include_dirs", "reqs", "priv_reqs")
 
 

@@ -16,6 +16,8 @@
 #                  (test/emu/lf_image, ADR-0035) into build/emu-lf/.
 #   --emu-usb      Build the emulator USB test image instead
 #                  (test/emu/usb_image, ADR-0037) into build/emu-usb/.
+#   --emu-fwupdate Build the emulator firmware-update test image instead
+#                  (test/emu/fwupdate_image, ADR-0044) into build/emu-fwupdate/.
 #
 set -euo pipefail
 
@@ -27,6 +29,7 @@ EMU_STORAGE=false
 EMU_RADIO=false
 EMU_LF=false
 EMU_USB=false
+EMU_FWUPDATE=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -45,6 +48,9 @@ for arg in "$@"; do
         --emu-usb)
             EMU_USB=true
             ;;
+        --emu-fwupdate)
+            EMU_FWUPDATE=true
+            ;;
         *)
             echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf | --emu-usb]" >&2
             exit 2
@@ -55,11 +61,11 @@ done
 cd "$PROJECT_ROOT"
 
 picked=0
-for f in "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF" "$EMU_USB"; do
+for f in "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF" "$EMU_USB" "$EMU_FWUPDATE"; do
     [[ "$f" == "true" ]] && picked=$((picked + 1))
 done
 if [[ "$picked" -gt 1 ]]; then
-    echo "ERROR: --emu-storage, --emu-radio, --emu-lf and --emu-usb build different images; pick one" >&2
+    echo "ERROR: --emu-storage, --emu-radio, --emu-lf, --emu-usb and --emu-fwupdate build different images; pick one" >&2
     exit 2
 fi
 
@@ -96,6 +102,11 @@ if [[ "$EMU_USB" == "true" ]]; then
     IDF_ARGS=(-C "$ROOT_IN/test/emu/usb_image" -B "$ROOT_IN/build/emu-usb"
               -D "SDKCONFIG=$ROOT_IN/build/emu-usb/sdkconfig")
     OUT="build/emu-usb/stark-one-emu-usb.elf, build/emu-usb/merged-binary.bin"
+fi
+if [[ "$EMU_FWUPDATE" == "true" ]]; then
+    IDF_ARGS=(-C "$ROOT_IN/test/emu/fwupdate_image" -B "$ROOT_IN/build/emu-fwupdate"
+              -D "SDKCONFIG=$ROOT_IN/build/emu-fwupdate/sdkconfig")
+    OUT="build/emu-fwupdate/stark-one-emu-fwupdate.elf, build/emu-fwupdate/merged-binary.bin"
 fi
 
 if [[ "$USE_DOCKER" == "true" ]]; then

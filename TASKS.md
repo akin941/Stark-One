@@ -8412,6 +8412,30 @@ the emulator scenario set, CI matrix entry.
 
 **Deps.** STARK-1505.
 
+**As built (2026-12-12).** ADR-0044.
+
+* **The image.** `test/emu/fwupdate_image` has one substitution, `stark_usb_msc` (a fake host), and
+  production's partition table exactly. `check_emu_image.py --image fwupdate` holds, with six
+  contract tests.
+* **The seed.** `stage.py` writes `good.bin` (the image itself), `badhash.bin` and `other.bin` into
+  the flashed `fwstage` volume. At export the host renames the file the poke `emu_fw_file` picks to
+  `firmware.bin`.
+* **Resets.** The harness gained resets the firmware does itself (`soft_resets`, `reset_by_ms`, a
+  `boot` index on presses and pokes), with five harness tests.
+* **The scenes.**
+  * `v15-fw-apply`: arm, check (verified), apply to `ota_1`, restart. The bootloader loads
+    0x420000, the slot boots pending and self-confirms, and the app then opens on CONFIRMED.
+  * `v15-fw-refused`: "sha-256 mismatch", then "wrong project". After a reset the bootloader still
+    loads 0x20000 and the image is "normal".
+  * In both, no OTA line comes before a refusal. They also stand as STARK-1503's emulator
+    acceptance.
+* **Bug found.** The adapter clamped every file to 4 GB, because a signed 32-bit `off_t` was
+  compared with `(off_t)UINT32_MAX`. Every update was refused as "image too large". It is fixed in
+  `stark_fwupdate.c`.
+* **Deviation.** "An older version" cannot be staged while the production secure version is 0
+  (ADR-0044 §3). The wrong-project image is the second refusal, and older-version stays host-tested.
+* **Memory.** The lowest `int_min` is 200 452 B, during the apply: 452 B above the floor.
+
 ## STARK-1507 — firmware-update exit: soak, measurements, V1 HIL checklist
 
 **Goal.** Soak stays green; the measurements and the UNVERIFIED notes are recorded; the V1 HIL

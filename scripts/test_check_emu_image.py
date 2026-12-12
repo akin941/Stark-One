@@ -435,5 +435,76 @@ class UsbContract(unittest.TestCase):
         self.assertEqual(len(check(prod + fat + "x, data, fat, , 1M,\n")), 1)
 
 
+
+def fw_desc(build_dir, msc_dir, usb_dir):
+    return {
+        "build_dir": build_dir,
+        "build_components": ["stark_ui", "stark_usb_msc", "stark_usb_transport", "main", ""],
+        "build_component_info": {
+            "stark_ui": comp(REPO + "/components/stark_ui", [REPO + "/components/stark_ui/a.c"]),
+            "stark_usb_msc": comp(msc_dir, [msc_dir + "/m.c"]),
+            "stark_usb_transport": comp(usb_dir, [usb_dir + "/u.c"]),
+            "main": comp(REPO + "/main", [build_dir + "/gen.c"]),
+        },
+    }
+
+
+FPROD = fw_desc("/p/build", REPO + "/components/stark_usb_msc",
+                REPO + "/components/stark_usb_transport")
+FEMU = fw_desc("/p/test/emu/fwupdate_image/build",
+               REPO + "/test/emu/fwupdate_image/components/stark_usb_msc",
+               REPO + "/components/stark_usb_transport")
+
+
+class FwupdateContract(unittest.TestCase):
+    """ADR-0044: the fwupdate image substitutes the staging volume's MSC component, nothing else,
+    and keeps production's partition table exactly."""
+
+    def test_exactly_the_msc_component(self):
+        self.assertEqual(chk.contract("fwupdate")["names"], ("stark_usb_msc",))
+        self.assertEqual(chk.contract("fwupdate")["dirs"]["stark_usb_msc"],
+                         "test/emu/fwupdate_image/components/stark_usb_msc")
+        self.assertEqual(chk.compare_components(FPROD, FEMU, REPO, "fwupdate"), [])
+
+    def test_msc_not_substituted(self):
+        emu = copy.deepcopy(FEMU)
+        emu["build_component_info"]["stark_usb_msc"] = copy.deepcopy(
+            FPROD["build_component_info"]["stark_usb_msc"])
+        msg = " ".join(chk.compare_components(FPROD, emu, REPO, "fwupdate"))
+        self.assertIn("stark_usb_msc not substituted", msg)
+
+    def test_the_usb_transport_stays_production(self):
+        emu = copy.deepcopy(FEMU)
+        d = REPO + "/test/emu/usb_image/components/stark_usb_transport"
+        emu["build_component_info"]["stark_usb_transport"] = comp(d, [d + "/u.c"])
+        msg = " ".join(chk.compare_components(FPROD, emu, REPO, "fwupdate"))
+        self.assertIn("stark_usb_transport comes from", msg)
+
+    def test_a_second_name_is_refused(self):
+        listed = chk.FWUPDATE_SUBSTITUTED
+        try:
+            chk.FWUPDATE_SUBSTITUTED = listed + ("stark_usb_transport",)
+            msg = " ".join(chk.compare_components(FPROD, FEMU, REPO, "fwupdate"))
+        finally:
+            chk.FWUPDATE_SUBSTITUTED = listed
+        self.assertIn("ADR-0044 allows at most 1", msg)
+
+    def test_partitions_are_production_exactly(self):
+        c = chk.contract("fwupdate")
+        prod = "nvs, data, nvs, , 24K,\nota_0, app, ota_0, , 4M,\n"
+
+        def check(emu):
+            return chk.compare_partitions(prod, emu, c["extra_partitions"], c["extra_names"])
+
+        self.assertEqual(check(prod), [])
+        self.assertEqual(len(check(prod + "emufat, data, fat, , 1M,\n")), 1)
+        self.assertEqual(len(check("nvs, data, nvs, , 24K,\n")), 1)
+
+    def test_other_contracts_unchanged(self):
+        for image in ("storage", "radio", "lf", "usb"):
+            self.assertNotIn("stark_usb_msc", chk.contract(image)["names"])
+            self.assertTrue(chk.contract(image)["extra_partitions"])
+
+
 if __name__ == "__main__":
     unittest.main()
