@@ -3544,3 +3544,82 @@ owner delegated product decisions.
 * esp_tinyusb offering an INQUIRY hook (drop the `--wrap`).
 * A larger staged image than the 4 MB volume.
 * A V1 measurement showing the 512-byte safety-mode writes too slow for a 1.4 MB copy.
+
+## ADR-0043 — The Firmware Update app: one worker job at a time, a stop between chunks, a confirm that names the image
+
+**Status:** accepted (2026-12-12), STARK-1505. Builds on ADR-0040…0042 and reverses none of them.
+The owner delegated product decisions.
+
+**Context.**
+* STARK-1505 asks for the app: arm, check the staged `firmware.bin`, show its identity, apply only
+  after an explicit confirmation, show progress and the result, and tell the rollback story.
+* A check reads the whole file twice over (about 1.4 MB, seconds), and an apply reads it twice and
+  writes it once. Neither may run on the UI task.
+* The app worker is joined within `CONFIG_STARK_APP_WORKER_JOIN_MS` (1 s) when the app stops, and
+  is deleted past that. A worker deleted in the middle of `esp_ota_write` would leave the OTA
+  handle open and the service lock held.
+* The service held its lock through a check or an apply, so `stark_fwupdate_state()` blocked the UI
+  task for seconds.
+* The task asks for the app "under the line budget". No numeric budget is defined anywhere in the
+  plan.
+
+**Decision.**
+1. **One app component, one file.** `apps/app_fwupdate/app_fwupdate.c` (about 460 lines), with one
+   line in `main/app_registry.c`. It is filed under "USB" beside HID Keyboard. "Update firmware"
+   sorts after "HID Keyboard", so no existing launcher row moves up. There is no capability gate:
+   the USB port and the flash are onboard. In place of the undefined line budget, the app stays one
+   file, smaller than the HID app (546 + 305 lines).
+2. **The flow.** The rows are Running, Arm, Check and Apply. Each is one worker job, and only one
+   job runs at a time:
+   * **Arm** exports the volume, and its row follows the host ("waiting" or "connected").
+   * **Check** shows a progress screen, then either "Verified" (project, version, size, the first 8
+     bytes of the SHA-256) or "Refused: <verdict>. Nothing was written; still running <version>".
+   * **Apply** works only on a verified image. Its confirm dialog names the project, version, size
+     and the full SHA-256, and says "Only an image you trust". Cancel declines the image.
+   * After a successful apply, a second dialog offers the restart. It says the device goes back to
+     this firmware by itself if the new one does not start.
+   * Opening the app after a rollback shows the story once. The Running row always tells it.
+   * Leaving the app disarms or declines whatever is open.
+3. **A stop between chunks.** `stark_fwupdate_check` and `stark_fwupdate_apply` take a
+   `stark_fwupdate_stop_fn`, polled before each 4 KB read. The app passes
+   `stark_app_worker_should_stop`.
+   * A stop returns the new L1 code `STARK_ERR_CANCELLED`, added at the end of the enum so existing
+     values are stable.
+   * In an apply, the core then aborts the slot (ADR-0041's port contract), so the boot selection
+     and the running slot stay as they were.
+   * Leaving the app during a pass therefore ends within one chunk, well inside the join timeout.
+4. **State without the lock.** The service keeps a copy of the machine's state, updated at each
+   unlock, so `stark_fwupdate_state()` never blocks. `stark_fwupdate_progress()` reports the bytes
+   of the current pass. Both are read on the UI task's 250 ms tick.
+5. **Restart is the service's.** `stark_fwupdate_restart()` reboots only in PENDING_VERIFY. The app
+   never calls `esp_restart` itself.
+6. **Keys on the progress screen are swallowed.** A stray press does not stop a pass. Leaving the
+   app (long-BACK) still stops it cleanly between chunks (§3).
+7. **The USB test image's fake gains the HID class callbacks.** The app links esp_tinyusb into
+   every image through `stark_usb_msc`, and tinyusb's HID class driver needs the three
+   `tud_hid_*` callbacks, which the production transport defines.
+   `test/emu/usb_image`'s fake transport now defines inert copies. esp-emu has no USB OTG device,
+   so they never run. The image's substitution set is unchanged.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Run the check and apply on the UI task | Seconds of frozen UI; the power policy and the status bar stop |
+| Let the join timeout delete a busy worker | An OTA handle left open and the service lock never released: the next arm hangs |
+| A cancel key on the progress screen | A half-written slot is harmless (the boot selection only changes at the end), but a stray press costing a re-copy is worse than holding the screen; leaving the app still cancels |
+| Show only a short hash in the confirm | The owner compares the full SHA-256 with the one their build printed; a prefix is what an attacker would grind |
+| Restart automatically after apply | The owner may want to read the result first; the image is selected either way and boots at the next restart |
+
+**Consequences.**
+* `stark_err_t` gains `STARK_ERR_CANCELLED` ("Cancelled"). The exhaustive switches (`stark_err.c`,
+  `uart_views.c`) and `test_err.c` cover it.
+* The service API gains a parameter on `check` and `apply`, plus `running_version`,
+  `host_connected`, `progress` and `restart`.
+* Nothing here runs in the emulator yet. The app's scenarios are STARK-1506's fwupdate image, and
+  real USB is STARK-1507's V1 checklist.
+
+**Revisit trigger:**
+* A plan-wide numeric line budget for apps.
+* A V1 measurement showing a check or an apply so slow that a progress bar needs an estimate.
+* A second app needing to cancel a long service call (generalise the stop callback).

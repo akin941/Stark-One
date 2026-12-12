@@ -29,6 +29,8 @@ const char *stark_err_str(stark_err_t err)
             return "Invalid state";
         case STARK_ERR_NO_SPACE:
             return "No space";
+        case STARK_ERR_CANCELLED:
+            return "Cancelled";
     }
     /* Unreachable if all enum values are handled; GCC/Clang warn with -Wswitch-enum */
     return "Unknown error";

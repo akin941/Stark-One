@@ -106,7 +106,7 @@ presses = [
     { key = "OK", at_ms = 27600, hold_ms = 60 },    # close "Survey saved"
     { key = "BACK", at_ms = 27900, hold_ms = 60 },  # leave the app
 ]
-expect = [ 'menu: sel=22 "WiFi/BLE"' ]
+expect = [ 'menu: sel=23 "WiFi/BLE"' ]
 # Each pass in order. Pass 1 pins the exact fields (as radio/v10-radio-detail); in later passes
 # the list order follows which fake AP/advertiser is heard first after the radio restarts, so
 # the detail lines are matched by shape.

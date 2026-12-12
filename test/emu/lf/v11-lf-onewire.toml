@@ -41,7 +41,7 @@ presses = [
     { key = "BACK", at_ms = 10500, hold_ms = 60 }, # leave the app
 ]
 expect = [
-    'menu: sel=18 "RFID/1-Wire"',
+    'menu: sel=19 "RFID/1-Wire"',
     "app: start lf",
     'menu: sel=2 "1-Wire scan"',
     "lfapp: scan start",

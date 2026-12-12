@@ -80,7 +80,7 @@ pokes = [
 ]
 expect = [
     "lab: pins 38 39 40 41 42",
-    'menu: sel=14 "GPIO"',
+    'menu: sel=15 "GPIO"',
     "app: start gpio",
     "gpioapp: open pin 38 LAB_UART_TX",
     'dialog: open "Drive pin 38?"',

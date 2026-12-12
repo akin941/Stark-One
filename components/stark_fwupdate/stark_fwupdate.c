@@ -10,6 +10,7 @@
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "stark_hal_esp.h"
@@ -24,11 +25,18 @@
 static fw_update_t s_fw;
 static StaticSemaphore_t s_lock_buf;
 static SemaphoreHandle_t s_lock;
+/* The current pass over the staged file, for the app's progress line (read from any task). */
+/* NOTE: the state as of the last unlock, read without the lock: a check or an apply holds the lock
+ * for seconds, and the UI task asks for the state on every tick. */
+static volatile fw_state_t s_state_view;
+static volatile uint32_t s_done_bytes;
+static volatile uint32_t s_total_bytes;
 
 /* ---- the port: the staged file over stdio, the inactive slot over esp_ota --------------- */
 
 typedef struct {
     const char *path;
+    stark_fwupdate_stop_fn stop;
     FILE *file;
     const esp_partition_t *slot;
     esp_ota_handle_t ota;
@@ -46,13 +54,22 @@ static stark_err_t file_open(void *ctx, uint32_t *size)
         return STARK_ERR_IO;
     }
     *size = st.st_size > (off_t)UINT32_MAX ? UINT32_MAX : (uint32_t)st.st_size;
+    s_total_bytes = *size;
+    s_done_bytes = 0u;
     return STARK_OK;
 }
 
 static stark_err_t file_read(void *ctx, uint8_t *buf, size_t cap, size_t *got)
 {
     port_ctx_t *c = ctx;
+    /* NOTE: the one place a pass waits between chunks, so a stop request is seen within one 4 KB
+     * read or write, well inside the app worker's join timeout; the core then aborts the slot. */
+    if (c->stop != NULL && c->stop()) {
+        *got = 0u;
+        return STARK_ERR_CANCELLED;
+    }
     *got = fread(buf, 1, cap, c->file);
+    s_done_bytes += (uint32_t)*got;
     return *got < cap && ferror(c->file) != 0 ? STARK_ERR_IO : STARK_OK;
 }
 
@@ -137,6 +154,7 @@ static void lock(void)
 
 static void unlock(void)
 {
+    s_state_view = fw_update_state(&s_fw);
     (void)xSemaphoreGive(s_lock);
 }
 
@@ -172,6 +190,7 @@ stark_err_t stark_fwupdate_init(void)
         boot = FW_BOOT_ROLLED_BACK;
     }
     fw_update_boot(&s_fw, boot);
+    s_state_view = fw_update_state(&s_fw);
     STARK_LOGI(TAG, "boot slot=%s state=%s version=%s", run->label, boot_str(boot),
                esp_app_get_description()->version);
     if (boot != FW_BOOT_PENDING) {
@@ -186,6 +205,7 @@ stark_err_t stark_fwupdate_init(void)
         return stark_err_from_esp(e);
     }
     (void)fw_update_self_confirm(&s_fw);
+    s_state_view = fw_update_state(&s_fw);
     STARK_LOGI(TAG, "self-confirmed slot=%s", run->label);
     return STARK_OK;
 }
@@ -203,13 +223,37 @@ stark_err_t stark_fwupdate_running_slot(uint32_t *offset, uint32_t *size)
 
 fw_state_t stark_fwupdate_state(void)
 {
-    if (s_lock == NULL) {
-        return FW_IDLE;
+    return s_state_view;
+}
+
+const char *stark_fwupdate_running_version(void)
+{
+    return esp_app_get_description()->version;
+}
+
+bool stark_fwupdate_host_connected(void)
+{
+    return stark_usb_msc_host_mounted();
+}
+
+void stark_fwupdate_progress(uint32_t *done, uint32_t *total)
+{
+    if (done != NULL) {
+        *done = s_done_bytes;
     }
-    lock();
-    fw_state_t st = fw_update_state(&s_fw);
-    unlock();
-    return st;
+    if (total != NULL) {
+        *total = s_total_bytes;
+    }
+}
+
+stark_err_t stark_fwupdate_restart(void)
+{
+    if (s_state_view != FW_PENDING_VERIFY) {
+        return STARK_ERR_STATE;
+    }
+    STARK_LOGI(TAG, "restarting into the applied image");
+    esp_restart();
+    return STARK_OK; /* not reached */
 }
 
 stark_err_t stark_fwupdate_arm(void)
@@ -261,7 +305,8 @@ stark_err_t stark_fwupdate_decline(void)
     return err;
 }
 
-stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_image_info_t *info)
+stark_err_t stark_fwupdate_check(const char *path, stark_fwupdate_stop_fn stop,
+                                 fw_verdict_t *verdict, fw_image_info_t *info)
 {
     if (path == NULL || verdict == NULL || info == NULL) {
         return STARK_ERR_INVALID_ARG;
@@ -284,7 +329,7 @@ stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_ima
         err = buf == NULL ? STARK_ERR_NO_MEM : STARK_OK;
     }
     if (err == STARK_OK) {
-        port_ctx_t c = {.path = path, .slot = slot};
+        port_ctx_t c = {.path = path, .stop = stop, .slot = slot};
         fw_apply_port_t port = port_for(&c);
         err = fw_apply_check(&port, &policy, buf, FW_CHUNK, verdict, info);
     }
@@ -307,7 +352,8 @@ stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_ima
     return err;
 }
 
-stark_err_t stark_fwupdate_apply(const char *path, fw_verdict_t *verdict)
+stark_err_t stark_fwupdate_apply(const char *path, stark_fwupdate_stop_fn stop,
+                                 fw_verdict_t *verdict)
 {
     if (path == NULL || verdict == NULL) {
         return STARK_ERR_INVALID_ARG;
@@ -332,7 +378,7 @@ stark_err_t stark_fwupdate_apply(const char *path, fw_verdict_t *verdict)
     }
     if (err == STARK_OK) {
         STARK_LOGI(TAG, "applying to slot=%s", slot->label);
-        port_ctx_t c = {.path = path, .slot = slot};
+        port_ctx_t c = {.path = path, .stop = stop, .slot = slot};
         fw_apply_port_t port = port_for(&c);
         err = fw_apply_write(&port, &policy, &s_fw.image, buf, FW_CHUNK, verdict);
     }

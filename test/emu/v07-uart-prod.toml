@@ -44,7 +44,7 @@ presses = [
 ]
 expect = [
     "lab: pins 38 39",
-    'menu: sel=21 "UART"',
+    'menu: sel=22 "UART"',
     "uartapp: home",
     "app: start uart",
     "lab: uart open 115200 8N1",

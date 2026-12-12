@@ -94,7 +94,7 @@ pokes = [
 ]
 expect = [
     "lab: pins 38 39 40 41 42",
-    'menu: sel=15 "I2C"',
+    'menu: sel=16 "I2C"',
     "i2capp: home",
     "app: start i2c",
     "lab: i2c scan found 0x23 0x3c 0x48 0x68 0x76",

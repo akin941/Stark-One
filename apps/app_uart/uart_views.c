@@ -208,6 +208,7 @@ const char *uartview_error_text(stark_err_t err)
         case STARK_ERR_NOT_FOUND:
         case STARK_ERR_IO:
         case STARK_ERR_NO_SPACE:
+        case STARK_ERR_CANCELLED:
         default:
             return "failed";
     }

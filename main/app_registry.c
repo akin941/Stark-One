@@ -18,6 +18,7 @@ const stark_app_t *const stark_apps[] = {
     &app_apptest,
     &app_hello,
     &app_hid,
+    &app_fwupdate,
     &app_gpio,
     &app_i2c,
     &app_spi,
