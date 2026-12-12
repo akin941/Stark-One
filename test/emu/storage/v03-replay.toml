@@ -56,16 +56,13 @@ expect = [
     "dialog: ok",
     "ir: tx NEC addr=0x00 cmd=0x12",
     "ir: tx done",
-    "irapp: sent lab_nec.ir",
     "ir: rx NEC addr=0x00 cmd=0x12",
     "irapp: saved ir_0001.ir",
     "irapp: browse 10 files",
     "ir: tx NEC addr=0x00 cmd=0x12",
-    "irapp: sent ir_0001.ir",
     "ir: rx NEC addr=0x00 cmd=0x12",
     'menu: sel=4 "lab_raw.ir"',
     "ir: tx RAW",
-    "irapp: sent lab_raw.ir",
     "ir: rx RAW n=13",
     "dialog: cancel",
     "irapp: send cancelled",
@@ -74,5 +71,13 @@ expect = [
     'dialog: open "Wait a moment"',
     "ir: rx off",
     "app: stop ir",
+]
+# The app's "sent" line and the receiver's "rx" line come from two tasks at the same moment;
+# their order is scheduling (a 13 ms RAW frame is often received first), so the rx lines stay
+# in order above and each "sent" line only has to appear.
+expect_anywhere = [
+    "irapp: sent lab_nec.ir",
+    "irapp: sent ir_0001.ir",
+    "irapp: sent lab_raw.ir",
 ]
 forbid = ["irapp: sent lab_bad.ir", "ir: tx failed"]

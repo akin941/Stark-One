@@ -29,6 +29,11 @@ Scenario files (test/emu/*.toml):
                                         # optional; regular expressions, in order,
                                         # after the `expect` lines — for counts
                                         # that must be non-zero, never durations
+  expect_anywhere = [ "irapp: sent lab_raw.ir" ]
+                                        # optional; each line must appear, in any
+                                        # position — for a line another task prints
+                                        # concurrently with an `expect` line, whose
+                                        # relative order is scheduling, not behaviour
   forbid = [ "panic:" ]                 # optional; added to DEFAULT_FORBID
   forbid_after = [ { after = "ui: chord reserved", text = "app: start" } ]
                                         # optional; text must not follow the
@@ -380,6 +385,10 @@ def check_log(scenario, log, gdb_log):
         else:
             failures.append("expected regex, in order, but not matched: %r" % want)
             break
+    # Lines two tasks print concurrently: each must appear, in any position.
+    for want in scenario.get("expect_anywhere", []):
+        if not any(want in line for line in lines):
+            failures.append("expected somewhere, but not found: %r" % want)
     for bad in tuple(scenario.get("forbid", ())) + DEFAULT_FORBID:
         hit = next((line for line in lines if bad in line), None)
         if hit is not None:
