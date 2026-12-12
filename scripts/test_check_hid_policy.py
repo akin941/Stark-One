@@ -1,4 +1,4 @@
-"""Unit tests for scripts/check_hid_policy.py (STARK-1207). Run: python3 -m unittest -s scripts."""
+"""Unit tests for scripts/check_hid_policy.py (STARK-1207, STARK-1504). Run: python3 -m unittest -s scripts."""
 import sys
 import tempfile
 import unittest
@@ -43,7 +43,26 @@ static int parse_line(const char *p, size_t n)
     return 0;
 }
 """
-SDK = "CONFIG_TINYUSB_HID_COUNT=1\nCONFIG_TINYUSB_DEBUG_LEVEL=0\n"
+MSC_C = """
+#include "tinyusb.h"
+#include "tinyusb_msc.h"
+static const tusb_desc_device_t k_device = {
+    .idVendor = STARK_USB_MSC_VID,
+    .iSerialNumber = 0,
+};
+static const uint8_t k_config[] = {
+    TUD_CONFIG_DESCRIPTOR(1, 1, 0, 32, 0, 100),
+    TUD_MSC_DESCRIPTOR(0, 0, 0x01, 0x81, 64),
+};
+void g(void) { (void)tinyusb_driver_install(0); }
+"""
+MSC_H = "#define STARK_USB_MSC_VID 0x303Au\n"
+MSC_OWNER = """
+stark_err_t stark_fwupdate_arm(void) { return stark_usb_msc_export(); }
+"""
+FW_APP = "static void a(void) { (void)stark_fwupdate_arm(); }\n"
+SDK = ("CONFIG_TINYUSB_HID_COUNT=1\nCONFIG_TINYUSB_DEBUG_LEVEL=0\n"
+       "CONFIG_TINYUSB_MSC_ENABLED=y\nCONFIG_TINYUSB_MSC_BUFSIZE=512\n")
 
 
 class Tree:
@@ -57,6 +76,10 @@ class Tree:
         self.put(chp.POLICY_H, POLICY_H)
         self.put(chp.PARSER_C, PARSER_C)
         self.put(chp.SDKCONFIG, SDK)
+        self.put(chp.MSC_C, MSC_C)
+        self.put(chp.MSC_H, MSC_H)
+        self.put(chp.MSC_OWNER, MSC_OWNER)
+        self.put(chp.FW_APP_DIR + "app_fwupdate.c", FW_APP)
 
     def put(self, rel, text):
         p = self.root / rel
@@ -161,6 +184,46 @@ class CheckHidPolicy(unittest.TestCase):
         self.t.edit(chp.PARSER_C, '    return 0;',
                     '    if (starts_with(p, n, "REPEAT", &rest)) { return 6; }\n    return 0;')
         self.has("not exactly")
+
+    def test_msc_called_outside_its_owner(self):
+        self.t.put("apps/app_fwupdate/x.c", "void f(void) { stark_usb_msc_export(); }\n")
+        self.has("outside components/stark_fwupdate/stark_fwupdate.c, the volume's one owner")
+
+    def test_msc_component_may_call_the_stack(self):
+        self.assertEqual(self.findings(), [])
+        self.t.put("components/stark_x/x.c", '#include "tinyusb_msc.h"\n')
+        self.has("USB stack header 'tinyusb_msc.h'")
+
+    def test_fwupdate_arm_outside_the_app(self):
+        self.t.put("components/stark_x/x.c", "void f(void) { stark_fwupdate_arm(); }\n")
+        self.has("stark_fwupdate_arm() called outside apps/app_fwupdate/")
+
+    def test_boot_path_may_init_but_not_arm_fwupdate(self):
+        self.t.put("main/stark_main.c", "void app_main(void) { stark_fwupdate_init(); }\n")
+        self.assertEqual(self.findings(), [])
+        self.t.put("main/stark_main.c", "void app_main(void) { stark_fwupdate_check(0, 0, 0); }\n")
+        self.has("'stark_fwupdate_check' on the boot path (main/)")
+
+    def test_msc_descriptors(self):
+        self.t.edit(chp.MSC_C, "    TUD_MSC_DESCRIPTOR(0, 0, 0x01, 0x81, 64),",
+                    "    TUD_MSC_DESCRIPTOR(0, 0, 0x01, 0x81, 64),\n"
+                    "    TUD_HID_DESCRIPTOR(1, 0, HID_ITF_PROTOCOL_KEYBOARD, 8, 0x82, 8, 10),")
+        self.has("'TUD_HID_DESCRIPTOR': only one MSC interface")
+        self.t.put(chp.MSC_C, MSC_C.replace("    TUD_MSC_DESCRIPTOR(0, 0, 0x01, 0x81, 64),\n", ""))
+        self.has("0 MSC interface descriptors")
+        self.t.put(chp.MSC_C, MSC_C.replace(".iSerialNumber = 0", ".iSerialNumber = 3"))
+        self.has("usb_msc_hw.c: the device must have no serial number")
+        self.t.put(chp.MSC_C, MSC_C.replace("STARK_USB_MSC_VID,", "0x05AC,"))
+        self.has("idVendor must be STARK_USB_MSC_VID")
+        self.t.put(chp.MSC_C, MSC_C)
+        self.t.put(chp.MSC_H, "#define STARK_USB_MSC_VID 0x046Du\n")
+        self.has("STARK_USB_MSC_VID must be Espressif's 0x303A")
+
+    def test_msc_sdkconfig(self):
+        self.t.put(chp.SDKCONFIG, SDK.replace("BUFSIZE=512", "BUFSIZE=4096"))
+        self.has("CONFIG_TINYUSB_MSC_BUFSIZE=4096")
+        self.t.put(chp.SDKCONFIG, SDK + "CONFIG_TINYUSB_MSC_ASYNC_IO=y\n")
+        self.has("no MSC worker task")
 
     def test_main_exit_codes(self):
         self.assertEqual(chp.main(["--root", str(self.t.root)]), 0)

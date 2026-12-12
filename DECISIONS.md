@@ -3432,3 +3432,109 @@ delegated product decisions.
 **Revisit trigger:** a self-test richer than "the UI runs" as the confirmation criterion (for
 example the Self-Test app's automated checks), if a V1 HIL run shows an image that reaches the UI
 and is still not usable.
+
+## ADR-0042 — The staging volume over USB: one MSC component, one owner of the volume at a time, 512-byte sectors
+
+**Status:** accepted (2026-12-12), STARK-1504. Implements ADR-0040 §4 and reverses none of it. The
+owner delegated product decisions.
+
+**Context.**
+* STARK-1504 asks for one USB MSC interface backed by the `fwstage` FAT volume, installed only when
+  armed from the app and uninstalled on leave, with honest descriptors.
+* ADR-0036 made `stark_usb_transport` the only user of the USB stack, with one boot-keyboard
+  interface, and `scripts/check_hid_policy.py` enforces exactly that.
+* esp_tinyusb 3.0.1 (the pinned stack) has an MSC storage layer over a wear-levelled partition. It
+  maps the volume to one LUN, answers READ10/WRITE10, and moves the FAT mount between the host and
+  the device. Two of its properties matter:
+  * It refuses an endpoint buffer smaller than the wear-levelling sector. That buffer is TinyUSB's,
+    static, internal and DMA-capable (`_mscd_epbuf`), and the IDF default sector is 4 KB.
+  * Once MSC is compiled in, it defines TinyUSB's `tud_msc_*` callbacks itself. Its SCSI INQUIRY
+    answer is fixed: "TinyUSB", "TEST MSC Storage".
+* A FAT volume written by two parties at once is corrupted. The host and the device must never both
+  have it mounted.
+* The internal-RAM floor is 200 000 B (ADR-0031). The storage test image's boot heap was 200 864 B
+  after STARK-1503.
+
+**Decision.**
+1. **A sibling component, `stark_usb_msc` (L1), owns the `fwstage` volume and its USB interface.**
+   It sits beside the keyboard's `stark_usb_transport` rather than inside it. Each component
+   declares one interface and is checked on its own, and the emulator images can substitute either
+   one alone (the USB image fakes the keyboard; STARK-1506's `fwupdate` image will fake the
+   volume's host). The volume has exactly one owner at a time:
+   * **exported**: the stack is installed and the host owns the volume;
+   * **mounted**: the stack is uninstalled and the device reads FAT at `/fwstage`;
+   * **off**: neither.
+
+   Moving between the two owners always passes through "the host has no medium". Mounting for the
+   device first answers the host "medium not present", then leaves the bus. A volume with no FAT is
+   formatted before its first export, so the host always sees a ready disk.
+2. **Armed only by the app, through the firmware-update service.** `stark_fwupdate` is the only
+   caller of `stark_usb_msc`:
+   * `arm` exports the volume (if the stack does not come up, the machine stays IDLE and the error
+     is returned for the app to show);
+   * `check` mounts it for the device before reading `STARK_FWUPDATE_STAGED`
+     (`/fwstage/firmware.bin`);
+   * a refusal, a decline, an apply (either outcome) and a disarm close it.
+
+   `stark_fwupdate_arm` may be called only from `apps/app_fwupdate` (STARK-1505). `main/` may call
+   `stark_fwupdate_init` but nothing that reaches the volume. Nothing installs either USB component
+   at boot or on a plug, and only one of them is installed at a time. A second install is refused
+   by the stack and reported as STARK_ERR_BUSY.
+3. **Honest descriptors.**
+   * USB descriptors: Espressif's VID 0x303A; esp_tinyusb's MSC-only PID 0x4002 (different from the
+     keyboard's 0x4004, so a host never sees one VID/PID with two interface sets); "STARK ONE"
+     strings; no serial number; exactly one MSC interface and nothing else.
+   * SCSI identity: the stack's fixed INQUIRY answer is replaced through the linker
+     (`-Wl,--wrap=tud_msc_inquiry_cb`, the component's CMakeLists), so the host sees vendor "STARK"
+     and product "STARK ONE stage".
+4. **512-byte FAT and wear-levelling sectors, everywhere** (`CONFIG_FATFS_SECTOR_512`,
+   `CONFIG_WL_SECTOR_SIZE_512`, safety mode). The reasons:
+   * The host sees 512-byte blocks, which every OS mounts. A 4 KB-block USB disk is not reliably
+     mounted by every host.
+   * The MSC endpoint buffer is 512 B, not 4 KB. That buffer is static internal RAM from boot,
+     armed or not, and 4 KB would have cost the floor 4 KB.
+   * Every mounted FAT volume's window and every open file's buffer shrink from 4 KB to 512 B. SD
+     cards have 512-byte sectors already.
+   * Safety mode loses no data if power fails during a sector erase. The price is more flash
+     operations per write.
+
+   `CONFIG_TINYUSB_MSC_BUFSIZE` is 512, and the class's asynchronous worker task is off;
+   `scripts/check_hid_policy.py` holds both.
+5. **The floor.** On the storage image, compiling MSC in costs about 600 B of static internal RAM:
+   the 512 B endpoint buffer plus the class's state. That left 256 B over the floor. The
+   diagnostics app's row text (864 B) and the NFC view's copy of a read (about 900 B) move to PSRAM
+   (`EXT_RAM_BSS_ATTR`, ADR-0041 §4's pattern). Both are formatted, copied and drawn only on the UI
+   task; no DMA, ISR or flash-operation code touches them (ADR-0031 §4's audit). The storage image
+   boots at 202 032 B. Production's DIRAM `.bss` falls by 912 B, because the FAT sector change
+   outweighs MSC.
+6. **The policy gate grows, in the same PR.** `scripts/check_hid_policy.py` now also checks:
+   * the USB stack may be called only in the two components;
+   * `stark_usb_msc_*` may be called only from `stark_fwupdate.c`;
+   * `stark_fwupdate_arm` may be called only from the app, and `main/` may reach nothing that
+     touches the volume;
+   * the MSC component declares exactly one MSC interface, Espressif's VID and no serial number;
+   * the sdkconfig enables MSC only with a 512 B buffer and no worker.
+
+   Each rule has a unit test.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Keep 4 KB sectors and a 4 KB MSC buffer | 4 KB of static internal DMA RAM from boot, for a feature used minutes a year; it would have to be paid for by moving 4 KB of other state to PSRAM; and some hosts do not mount a 4 KB-block disk |
+| Our own `tud_msc_*` callbacks over the raw partition | esp_tinyusb defines the same symbols once MSC is enabled, so two strong definitions would fight at link time; we would also re-implement the host/device mount hand-over the stack already has |
+| Put MSC inside `stark_usb_transport` | One component with two interface sets: the keyboard's "exactly one HID interface" check gets a mode, and the emulator could no longer substitute the keyboard and the volume separately |
+| Leave the stack's INQUIRY strings | The host would show a "TinyUSB TEST MSC Storage" disk: not ours, and not what the device is |
+| Let the device and the host share the mounted volume | Two FAT writers corrupt it; esp_tinyusb's own model is one owner at a time |
+
+**Consequences.**
+* Every image's FAT and wear-levelling sector is 512 B. The storage test image's seeded volume is
+  generated with it (`fatfs_create_spiflash_image` follows the sdkconfig).
+* Every image's `dependencies.lock` gains the new manifest's hash.
+* Real enumeration, the transfer on a real bus and the host's view of the volume are HIL-only
+  (esp-emu has no USB OTG device, ADR-0036): STARK-1507's V1 checklist.
+
+**Revisit trigger:**
+* esp_tinyusb offering an INQUIRY hook (drop the `--wrap`).
+* A larger staged image than the 4 MB volume.
+* A V1 measurement showing the 512-byte safety-mode writes too slow for a 1.4 MB copy.

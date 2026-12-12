@@ -14,6 +14,7 @@
 #include "freertos/semphr.h"
 #include "stark_hal_esp.h"
 #include "stark_log.h"
+#include "stark_usb_msc.h"
 
 #define TAG      "fwupdate"
 
@@ -218,6 +219,15 @@ stark_err_t stark_fwupdate_arm(void)
     }
     lock();
     stark_err_t err = fw_update_arm(&s_fw);
+    if (err == STARK_OK) {
+        err = stark_usb_msc_export();
+        if (err == STARK_OK) {
+            STARK_LOGI(TAG, "armed: stage volume exported");
+        } else {
+            (void)fw_update_disarm(&s_fw);
+            STARK_LOGE(TAG, "stage volume failed: %s", stark_err_str(err));
+        }
+    }
     unlock();
     return err;
 }
@@ -229,6 +239,10 @@ stark_err_t stark_fwupdate_disarm(void)
     }
     lock();
     stark_err_t err = fw_update_disarm(&s_fw);
+    if (err == STARK_OK) {
+        stark_usb_msc_release();
+        STARK_LOGI(TAG, "disarmed: stage volume released");
+    }
     unlock();
     return err;
 }
@@ -240,6 +254,9 @@ stark_err_t stark_fwupdate_decline(void)
     }
     lock();
     stark_err_t err = fw_update_decline(&s_fw);
+    if (err == STARK_OK) {
+        stark_usb_msc_release();
+    }
     unlock();
     return err;
 }
@@ -260,6 +277,8 @@ stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_ima
     uint8_t *buf = NULL;
     if (fw_update_state(&s_fw) != FW_RECEIVING) {
         err = STARK_ERR_STATE;
+    } else if ((err = stark_usb_msc_mount()) != STARK_OK) {
+        STARK_LOGE(TAG, "stage volume mount failed: %s", stark_err_str(err));
     } else if ((err = policy_for(&policy, &slot)) == STARK_OK) {
         buf = heap_caps_malloc(FW_CHUNK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         err = buf == NULL ? STARK_ERR_NO_MEM : STARK_OK;
@@ -279,6 +298,7 @@ stark_err_t stark_fwupdate_check(const char *path, fw_verdict_t *verdict, fw_ima
                        (unsigned)info->size);
         } else {
             STARK_LOGW(TAG, "refused: %s", fw_verdict_str(*verdict));
+            stark_usb_msc_release();
         }
     } else {
         STARK_LOGE(TAG, "check failed: %s", stark_err_str(err));
@@ -317,6 +337,7 @@ stark_err_t stark_fwupdate_apply(const char *path, fw_verdict_t *verdict)
         err = fw_apply_write(&port, &policy, &s_fw.image, buf, FW_CHUNK, verdict);
     }
     heap_caps_free(buf);
+    stark_usb_msc_release();
     (void)fw_update_applied(&s_fw, err == STARK_OK);
     if (err == STARK_OK) {
         STARK_LOGI(TAG, "applied slot=%s, pending until its first boot confirms it", slot->label);

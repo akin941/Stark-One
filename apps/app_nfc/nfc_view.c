@@ -4,6 +4,8 @@
  * NDEF record, and `Write URI` — enabled only for a writable Type 2 tag.
  */
 #include <stdio.h>
+
+#include "esp_attr.h"
 #include "ndef.h"
 #include "nfcapp.h"
 #include "stark_log.h"
@@ -11,7 +13,9 @@
 #define ROWS_MAX   (5 + NDEF_MAX_RECORDS + 2)
 #define LABEL_SIZE 40
 
-static stark_nfc_read_t s_read;
+/* NOTE: the view's copy of the read (about 900 B) in PSRAM: stark_nfc_take() copies into it on the
+ * UI task, and nothing else touches it (ADR-0042 §5). */
+static EXT_RAM_BSS_ATTR stark_nfc_read_t s_read;
 static bool s_has_tag;
 static ui_menu_item_t s_items[ROWS_MAX];
 static char s_labels[NDEF_MAX_RECORDS + 1][LABEL_SIZE];

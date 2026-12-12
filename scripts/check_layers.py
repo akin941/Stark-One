@@ -35,6 +35,7 @@ LAYERS = {
     "stark_nfc_transport": 1,  # the PN532's I2C port (ADR-0020 §2)
     "stark_module_transport": 1,  # ID EEPROMs' I2C port (ADR-0021 §6)
     "stark_usb_transport": 1,  # the native USB port, esp_tinyusb (ADR-0036, STARK-1204)
+    "stark_usb_msc": 1,  # the fwstage volume as one USB MSC interface (ADR-0042, STARK-1504)
     "stark_gfx": 2,
     # The 1-Wire protocol core (STARK-1103, ADR-0034): all-pure until STARK-1105.
     "stark_onewire": 2,
