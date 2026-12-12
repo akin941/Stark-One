@@ -617,7 +617,8 @@ jobs:
   esp-emulator-soak-run:
     name: esp-emulator-soak-run (${{ matrix.soak }})
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    needs: [firmware, emu-storage-image, emu-radio-image, emu-lf-image, emu-usb-image]
+    needs: [firmware, emu-storage-image, emu-radio-image, emu-lf-image, emu-usb-image,
+            emu-fwupdate-image]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -647,6 +648,8 @@ jobs:
             image: usb
           - soak: v13
             image: production
+          - soak: v15
+            image: fwupdate
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -686,8 +689,15 @@ jobs:
           name: stark-one-emu-usb-image
           path: build/emu-usb
 
+      - name: Download the firmware-update test image
+        if: matrix.image == 'fwupdate'
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-emu-fwupdate-image
+          path: build/emu-fwupdate
+
       # ROADMAP V0.1 exit 3 (v01), STARK-0207, 0307, 0405, 0505, 0606, 0708, 1007 (v10),
-      # 1009 (v10-exit), 1108 (v11), 1208 (v12), 1305 (v13).
+      # 1009 (v10-exit), 1108 (v11), 1208 (v12), 1305 (v13), 1507 (v15).
       - name: scripts/test_emu.sh (soak ${{ matrix.soak }})
         run: |
           if [ "${{ matrix.image }}" = production ]; then

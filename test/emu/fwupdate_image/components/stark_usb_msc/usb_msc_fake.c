@@ -11,7 +11,8 @@
  * firmware.bin (a rename: the volume has no room for a second full copy, and a copy would only
  * measure the emulator), and stays connected. emu_fw_file (a GDB poke, scripts/test_emu.py):
  *   0  good.bin     1  badhash.bin     2  other.bin     3  nothing (the host copies no file)
- * Logs `emu-msc: host staged <name>` / `emu-msc: host staged nothing`, `emu-msc: device mount`
+ * Logs `emu-msc: host staged <name>` / `emu-msc: host keeps firmware.bin` (the file was staged on
+ * an earlier pass) / `emu-msc: host staged nothing`, `emu-msc: device mount`
  * and `emu-msc: release`.
  */
 #include "stark_usb_msc.h"
@@ -66,7 +67,13 @@ static void host_copies(void)
     (void)snprintf(from, sizeof from, "%s/%s", HOST_BASE, k_files[emu_fw_file]);
     struct stat st;
     if (stat(from, &st) != 0) {
-        printf("emu-msc: host has no %s\n", k_files[emu_fw_file]);
+        /* NOTE: the rename used it up on an earlier pass (STARK-1507's soak); the owner's copy
+         * from then is still on the volume, as it would be on a real stick. */
+        if (stat(to, &st) == 0) {
+            printf("emu-msc: host keeps %s (%ld B)\n", STAGED, (long)st.st_size);
+        } else {
+            printf("emu-msc: host has no %s\n", k_files[emu_fw_file]);
+        }
         return;
     }
     (void)unlink(to); /* the owner replaces an earlier copy */

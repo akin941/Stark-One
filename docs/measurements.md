@@ -619,6 +619,33 @@ Light sleep stays off. It is revisited at V1, against the PCB's RAM budget and c
 | 4. Light sleep decided on evidence | ADR-0038 addendum: left off (−4 176 B internal; the storage test image at 196 792 B) | ✅ decided |
 | 5. Backlight current, timings and the waking key on hardware | ROADMAP V1 exit 17, `docs/bringup/v1-power.md` (14 blank checks) | **UNVERIFIED** on hardware |
 
+### V2 USB firmware update (STARK-1503 … 1507, ADR-0040 … ADR-0044)
+
+Emulated figures on the fwupdate test image, which differs from production only in the staging
+volume's MSC component (ADR-0044). The staged image is that image's own binary, 1 418 912 B.
+esp-emu's flash is not real flash, so no duration below says anything about the device.
+
+| Figure | Value | Source | State |
+| --- | --- | --- | --- |
+| Internal RAM at the app's open (`fw-open` int) | 210 576 B, the same in all four boots of the soak | `soak/v15-soak` | ✅ emulator |
+| Lowest internal `int_min`, check and apply | 200 452 B, during the apply: 452 B above the floor (the 4 KB read-back buffer and the FAT mount) | `v15-fw-apply`, `soak/v15-soak` (14 points) | ✅ emulator; ADR-0044 revisit trigger |
+| `fw-check` and `fw-apply` int, pass to pass | spread 0 B over three passes | `soak/v15-soak` | ✅ emulator |
+| Production boot `int_min` with the dual-OTA layout and the MSC path linked | 207 940 B | `v0-boot` | ✅ emulator |
+| Production binary | 1 420 064 B in a 4 MB slot | `build/stark-one.bin` | ✅ build |
+| Check / apply duration | about 2 s / 3.5 s emulated | `v15-fw-apply` | **UNVERIFIED** on hardware (real flash timing) |
+| Real USB enumeration and the copy from a host | — | `docs/bringup/v1-fwupdate.md` checks 3–6 | **UNVERIFIED** |
+| A power loss during the apply; a rollback on real flash | — | `docs/bringup/v1-fwupdate.md` checks 12–13 | **UNVERIFIED** |
+
+### V2 USB firmware update exit criteria — evidence (ROADMAP.md "V2 — USB firmware update", ADR-0040)
+
+| Exit | Evidence | State |
+| --- | --- | --- |
+| 1. `stark_fwupdate` host-tested over every transition and every refusal; no ESP-IDF header | `test_fw_image`, `test_fw_sha256`, `test_fw_update`, `test_fw_apply` (older version, SHA-256 mismatch and oversize refused with not one slot call); `scripts/check_layers.py` | ✅ software |
+| 2. In the emulator, a good image staged, verified, applied, reset into and self-confirmed; bad images refused, the slot untouched | `fwupdate/v15-fw-apply`; `fwupdate/v15-fw-refused` (SHA-256 mismatch, then wrong project; `ota_0` still `normal` after a reset). Older version is host-tested only (ADR-0044 §3) | ✅ emulator, with the ADR-0044 deviation |
+| 3. The dual-OTA layout builds; every earlier image, scene and soak stays green; the floor holds | the full CI set on every PR since STARK-1501 (five test images, every scene, the soak matrix v01 … v15); `check_emu_image.py` ×5; the figures above | ✅ emulator |
+| 4. The USB stack only while armed; the apply only after an in-app confirmation | `check.sh` `hid-policy` (the USB policy, STARK-1504) and `ota-adapter-only`; the scenes above (`fwupdate: applying` never before `dialog: open "Apply firmware"` and its OK); `soak/v15-soak` (three applies, alternating `ota_1`, `ota_0`, `ota_1`, each self-confirmed) | ✅ software / emulator |
+| 5. Real USB, the copy, flash timing, power loss | ROADMAP V1 exit 18, `docs/bringup/v1-fwupdate.md` (16 blank checks) | **UNVERIFIED** on hardware |
+
 ## Hardware (gated, V1 prototype)
 
 To be filled in at the V1 prototype milestone (ROADMAP.md "V1 prototype"), with the

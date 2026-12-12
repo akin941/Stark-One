@@ -655,6 +655,21 @@ draws the panel but has no backlight current, so the levels show only as log lin
 | Exit soak: three passes of a held worker, dim, off and a consumed OK (STARK-1305) | ✅ `soak/v13-soak` (heap Δ 0 B) | **UNVERIFIED** — `docs/bringup/v1-power.md` (14 blank checks; ROADMAP V1 exit 17) |
 | Every earlier scene unchanged under the default (2 min; the longest key gap is 52 s) | ✅ the full production set, the soaks | — |
 
+### 3.15 V2 — USB firmware update (ADR-0040 … ADR-0044)
+
+The core is pure and host-tested (STARK-1502, 1503). esp-emu has no USB OTG device, so the whole
+path runs on the fwupdate test image, whose host is a fake that stages the image's own binary
+(ADR-0044). Its flash is not real flash, and it cannot lose power mid-write.
+
+| Stage | Host / emulator | Physical HIL (V1) |
+| --- | --- | --- |
+| Every refusal, before a byte is written; every transition | ✅ `test_fw_image`, `test_fw_apply`, `test_fw_update` | — |
+| Arm, check, apply on confirmation, restart, self-confirm | ✅ `fwupdate/v15-fw-apply` | **UNVERIFIED** — `docs/bringup/v1-fwupdate.md` checks 3–11 |
+| SHA-256 mismatch and wrong project refused; the slot untouched | ✅ `fwupdate/v15-fw-refused` | **UNVERIFIED** — check 8 |
+| Older version refused | ✅ `test_fw_image`, `test_fw_apply` (host only, ADR-0044 §3) | **UNVERIFIED** — check 14 (burns an eFuse) |
+| Three applies in a row, alternating slots; memory stable | ✅ `soak/v15-soak` (lowest `int_min` 200 452 B) | **UNVERIFIED** — check 15 |
+| A power loss during the apply; a rollback on real flash | — (not modelled) | **UNVERIFIED** — checks 12, 13 |
+
 ---
 
 ## 5. Running it
