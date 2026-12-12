@@ -4,6 +4,7 @@
  * (ir_view.c) or the saved files (ir_browse.c, sent through ir_send.c); BACK
  * on the files returns to the view. Leaving the app turns the receiver off.
  */
+#include "esp_attr.h"
 #include "irapp.h"
 #include "stark_app.h"
 #include "stark_caps.h"
@@ -15,7 +16,7 @@
 
 typedef enum { MODE_VIEW, MODE_BROWSE } mode_t;
 
-static ui_menu_item_t s_files[IRAPP_BROWSE_MAX];
+static EXT_RAM_BSS_ATTR ui_menu_item_t s_files[IRAPP_BROWSE_MAX]; /* PSRAM: see ir_browse.c */
 static mode_t s_mode;
 static ui_menu_t s_menu;
 static bool (*s_menu_event)(stark_screen_t *self, const stark_event_t *e);

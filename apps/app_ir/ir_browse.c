@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "esp_attr.h"
 #include "ir_names.h"
 #include "irapp.h"
 #include "stark_app.h"
@@ -17,7 +19,10 @@
 #define NOTE_LOADED 102
 #define NOTE_FAILED 103
 
-static irbrowse_entry_t s_list[IRAPP_BROWSE_MAX];
+/* NOTE: the browse list (about 800 B) and the menu's items (app_ir.c) live in PSRAM, like
+ * app_hid's tables: only the CPU touches them, and the internal floor keeps room for the OTA
+ * adapter (ADR-0041 §4). */
+static EXT_RAM_BSS_ATTR irbrowse_entry_t s_list[IRAPP_BROWSE_MAX];
 static size_t s_count;
 static size_t s_pick; /* the entry being loaded / sent */
 static bool s_busy;   /* a list/load worker owns irapp_work until it notifies */
