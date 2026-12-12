@@ -3618,6 +3618,16 @@ The owner delegated product decisions.
   `host_connected`, `progress` and `restart`.
 * Nothing here runs in the emulator yet. The app's scenarios are STARK-1506's fwupdate image, and
   real USB is STARK-1507's V1 checklist.
+* **Scene schedules.**
+  * Launcher rows after HID Keyboard move down one. Scenes that walk past the USB rows take one more
+    press ("past Update firmware"); later presses and `end_ms` move by 120 ms.
+  * The image grows now that the MSC path is linked, not garbage-collected. The bootloader's image
+    check runs a few emulated ms longer, and the input task's first sample moves from 337 ms to
+    340 ms. A press at 300 ms then got four samples, one short of the 20 ms debounce.
+  * The 24 scenes whose first press was at 300 ms start 200 ms later. Every later `at_ms` and
+    `end_ms` moves with it; each phase reboots, so phases shift alike.
+  * A scene's first press now lands at least 160 ms after the first sample, instead of relying on a
+    3 ms margin.
 
 **Revisit trigger:**
 * A plan-wide numeric line budget for apps.

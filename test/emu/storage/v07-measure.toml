@@ -14,7 +14,7 @@
 # it ends within a slice, the pin is released, and no result is logged for it.
 name = "emu-v07-measure"
 image = "storage"
-end_ms = 16740
+end_ms = 16860
 heap_min = 200000
 presses = [
     { key = "DOWN", at_ms = 400, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO (1 of 8)
@@ -26,30 +26,31 @@ presses = [
     { key = "DOWN", at_ms = 1720, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO (7 of 8)
     { key = "DOWN", at_ms = 1940, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO (8 of 8)
     { key = "DOWN", at_ms = 2060, hold_ms = 60 },  # past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
-    { key = "OK", at_ms = 2280, hold_ms = 60 },  # open the app
-    { key = "DOWN", at_ms = 2680, hold_ms = 60 },  # pin 39
-    { key = "OK", at_ms = 3080, hold_ms = 60 },  # open pin 39
-    { key = "RIGHT", at_ms = 3480, hold_ms = 60 },  # Mode: Input
-    { key = "DOWN", at_ms = 3880, hold_ms = 60 },  # Pull, Read, Measure (1 of 3)
-    { key = "DOWN", at_ms = 4180, hold_ms = 60 },  # Pull, Read, Measure (2 of 3)
-    { key = "DOWN", at_ms = 4480, hold_ms = 60 },  # Pull, Read, Measure (3 of 3)
-    { key = "OK", at_ms = 4880, hold_ms = 60 },  # measure: 1 kHz at 25 %
-    { key = "OK", at_ms = 6240, hold_ms = 60 },  # measure: 40 kHz at 50 %
-    { key = "OK", at_ms = 7740, hold_ms = 60 },  # measure: 80 kHz, too fast
-    { key = "OK", at_ms = 9240, hold_ms = 60 },  # measure: a steady high line, a 4 s window
-    { key = "OK", at_ms = 13840, hold_ms = 60 },  # measure again ...
-    { key = "BACK", at_ms = 14940, hold_ms = 60 },  # ... and cut it short: the pin is released
-    { key = "BACK", at_ms = 15540, hold_ms = 60 },  # leave the app
+    { key = "DOWN", at_ms = 2180, hold_ms = 60 },  # past Update firmware (STARK-1505: the second USB row)
+    { key = "OK", at_ms = 2400, hold_ms = 60 },  # open the app
+    { key = "DOWN", at_ms = 2800, hold_ms = 60 },  # pin 39
+    { key = "OK", at_ms = 3200, hold_ms = 60 },  # open pin 39
+    { key = "RIGHT", at_ms = 3600, hold_ms = 60 },  # Mode: Input
+    { key = "DOWN", at_ms = 4000, hold_ms = 60 },  # Pull, Read, Measure (1 of 3)
+    { key = "DOWN", at_ms = 4300, hold_ms = 60 },  # Pull, Read, Measure (2 of 3)
+    { key = "DOWN", at_ms = 4600, hold_ms = 60 },  # Pull, Read, Measure (3 of 3)
+    { key = "OK", at_ms = 5000, hold_ms = 60 },  # measure: 1 kHz at 25 %
+    { key = "OK", at_ms = 6360, hold_ms = 60 },  # measure: 40 kHz at 50 %
+    { key = "OK", at_ms = 7860, hold_ms = 60 },  # measure: 80 kHz, too fast
+    { key = "OK", at_ms = 9360, hold_ms = 60 },  # measure: a steady high line, a 4 s window
+    { key = "OK", at_ms = 13960, hold_ms = 60 },  # measure again ...
+    { key = "BACK", at_ms = 15060, hold_ms = 60 },  # ... and cut it short: the pin is released
+    { key = "BACK", at_ms = 15660, hold_ms = 60 },  # leave the app
 ]
 pokes = [
     { at_ms = 400, var = "emu_lab_ext_pin", value = 39 },  # the external source is on pad 39
     { at_ms = 410, var = "emu_lab_ext_hz", value = 1000 },
     { at_ms = 420, var = "emu_lab_ext_duty", value = 25 },
     { at_ms = 430, var = "emu_lab_ext_mode", value = 3 },  # a square wave
-    { at_ms = 5740, var = "emu_lab_ext_hz", value = 40000 },
-    { at_ms = 5750, var = "emu_lab_ext_duty", value = 50 },
-    { at_ms = 7240, var = "emu_lab_ext_hz", value = 80000 },
-    { at_ms = 8740, var = "emu_lab_ext_mode", value = 1 },  # a steady high line
+    { at_ms = 5860, var = "emu_lab_ext_hz", value = 40000 },
+    { at_ms = 5870, var = "emu_lab_ext_duty", value = 50 },
+    { at_ms = 7360, var = "emu_lab_ext_hz", value = 80000 },
+    { at_ms = 8860, var = "emu_lab_ext_mode", value = 1 },  # a steady high line
 ]
 expect = [
     "lab: pins 38 39 40 41 42",

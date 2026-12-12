@@ -7,7 +7,7 @@
 # 1 kB. Overruns are reported, never asserted (ADR-0011). 16 app visits,
 # activity ends at 48270 ms. Outside the default set (test/emu/soak/).
 name = "emu-v01-soak"
-end_ms = 63400
+end_ms = 63640
 heap_min = 200000
 heap_delta_max = 1024
 wall_limit_s = 1800
@@ -60,59 +60,61 @@ presses = [
     { key = "DOWN", at_ms = 22180, hold_ms = 60 },  # and UART (STARK-0705)
     { key = "DOWN", at_ms = 22290, hold_ms = 60 },  # and WiFi/BLE (STARK-1007)
     { key = "DOWN", at_ms = 22410, hold_ms = 60 },  # and HID Keyboard (STARK-1206)
-    { key = "OK", at_ms = 22560, hold_ms = 60 },
-    { key = "BACK", at_ms = 24070, hold_ms = 60 },
-    { key = "DOWN", at_ms = 24380, hold_ms = 60 },
-    { key = "OK", at_ms = 24690, hold_ms = 60 },
-    { key = "BACK", at_ms = 27000, hold_ms = 60 },
-    { key = "DOWN", at_ms = 27310, hold_ms = 60 },
-    { key = "DOWN", at_ms = 27450, hold_ms = 60 },  # Diagnostics -> Self-Test (STARK-0707) -> App Test
-    { key = "OK", at_ms = 27620, hold_ms = 60 },
-    { key = "OK", at_ms = 27930, hold_ms = 60 },
-    { key = "OK", at_ms = 28240, hold_ms = 60 },
-    { key = "OK", at_ms = 28550, hold_ms = 60 },
-    { key = "DOWN", at_ms = 28860, hold_ms = 60 },
-    { key = "OK", at_ms = 29170, hold_ms = 60 },
-    { key = "BACK", at_ms = 29480, hold_ms = 60 },
-    { key = "DOWN", at_ms = 29790, hold_ms = 60 },
-    { key = "OK", at_ms = 30100, hold_ms = 60 },
-    { key = "DOWN", at_ms = 31410, hold_ms = 60 },
-    { key = "OK", at_ms = 31720, hold_ms = 60 },
-    { key = "OK", at_ms = 32330, hold_ms = 60 },
-    { key = "OK", at_ms = 32640, hold_ms = 60 },
-    { key = "BACK", at_ms = 32950, hold_ms = 700 },
-    { key = "DOWN", at_ms = 33900, hold_ms = 60 },
-    { key = "OK", at_ms = 34210, hold_ms = 60 },
-    { key = "OK", at_ms = 34520, hold_ms = 60 },
-    { key = "BACK", at_ms = 35330, hold_ms = 60 },
-    { key = "DOWN", at_ms = 35640, hold_ms = 60 },
-    { key = "OK", at_ms = 35950, hold_ms = 60 },
-    { key = "BACK", at_ms = 38260, hold_ms = 60 },
-    { key = "DOWN", at_ms = 38570, hold_ms = 60 },
-    { key = "OK", at_ms = 38880, hold_ms = 60 },
-    { key = "UP", at_ms = 39190, hold_ms = 60 },
-    { key = "LEFT", at_ms = 39500, hold_ms = 60 },
-    { key = "RIGHT", at_ms = 39810, hold_ms = 60 },
-    { key = "BACK", at_ms = 40120, hold_ms = 60 },
-    { key = "DOWN", at_ms = 40430, hold_ms = 60 },
-    { key = "OK", at_ms = 40740, hold_ms = 60 },
-    { key = "BACK", at_ms = 43050, hold_ms = 60 },
-    { key = "DOWN", at_ms = 43160, hold_ms = 60 },  # Hello -> IR (STARK-0305)
-    { key = "DOWN", at_ms = 43270, hold_ms = 60 },  # ... NFC (STARK-0404)
-    { key = "DOWN", at_ms = 43380, hold_ms = 60 },  # ... Settings (STARK-0205)
-    { key = "DOWN", at_ms = 43490, hold_ms = 60 },  # ... Storage (STARK-0202)
-    { key = "DOWN", at_ms = 43600, hold_ms = 60 },  # ... wraps to About
-    { key = "DOWN", at_ms = 43710, hold_ms = 60 },  # one more: the walk crosses GPIO (STARK-0702)
-    { key = "DOWN", at_ms = 43820, hold_ms = 60 },  # and I2C (STARK-0704)
-    { key = "DOWN", at_ms = 43930, hold_ms = 60 },  # SPI (STARK-0706): crossed on the way down
-    { key = "DOWN", at_ms = 44040, hold_ms = 60 },  # and UART (STARK-0705)
-    { key = "DOWN", at_ms = 44150, hold_ms = 60 },  # and WiFi/BLE (STARK-1007)
-    { key = "DOWN", at_ms = 44270, hold_ms = 60 },  # and HID Keyboard (STARK-1206)
-    { key = "OK", at_ms = 44420, hold_ms = 60 },
-    { key = "BACK", at_ms = 45930, hold_ms = 60 },
-    { key = "DOWN", at_ms = 46240, hold_ms = 60 },
-    { key = "OK", at_ms = 46550, hold_ms = 60 },
-    { key = "BACK", at_ms = 48860, hold_ms = 60 },
+    { key = "DOWN", at_ms = 22530, hold_ms = 60 },  # and Update firmware (STARK-1505)
+    { key = "OK", at_ms = 22680, hold_ms = 60 },
+    { key = "BACK", at_ms = 24190, hold_ms = 60 },
+    { key = "DOWN", at_ms = 24500, hold_ms = 60 },
+    { key = "OK", at_ms = 24810, hold_ms = 60 },
+    { key = "BACK", at_ms = 27120, hold_ms = 60 },
+    { key = "DOWN", at_ms = 27430, hold_ms = 60 },
+    { key = "DOWN", at_ms = 27570, hold_ms = 60 },  # Diagnostics -> Self-Test (STARK-0707) -> App Test
+    { key = "OK", at_ms = 27740, hold_ms = 60 },
+    { key = "OK", at_ms = 28050, hold_ms = 60 },
+    { key = "OK", at_ms = 28360, hold_ms = 60 },
+    { key = "OK", at_ms = 28670, hold_ms = 60 },
+    { key = "DOWN", at_ms = 28980, hold_ms = 60 },
+    { key = "OK", at_ms = 29290, hold_ms = 60 },
+    { key = "BACK", at_ms = 29600, hold_ms = 60 },
+    { key = "DOWN", at_ms = 29910, hold_ms = 60 },
+    { key = "OK", at_ms = 30220, hold_ms = 60 },
+    { key = "DOWN", at_ms = 31530, hold_ms = 60 },
+    { key = "OK", at_ms = 31840, hold_ms = 60 },
+    { key = "OK", at_ms = 32450, hold_ms = 60 },
+    { key = "OK", at_ms = 32760, hold_ms = 60 },
+    { key = "BACK", at_ms = 33070, hold_ms = 700 },
+    { key = "DOWN", at_ms = 34020, hold_ms = 60 },
+    { key = "OK", at_ms = 34330, hold_ms = 60 },
+    { key = "OK", at_ms = 34640, hold_ms = 60 },
+    { key = "BACK", at_ms = 35450, hold_ms = 60 },
+    { key = "DOWN", at_ms = 35760, hold_ms = 60 },
+    { key = "OK", at_ms = 36070, hold_ms = 60 },
+    { key = "BACK", at_ms = 38380, hold_ms = 60 },
+    { key = "DOWN", at_ms = 38690, hold_ms = 60 },
+    { key = "OK", at_ms = 39000, hold_ms = 60 },
+    { key = "UP", at_ms = 39310, hold_ms = 60 },
+    { key = "LEFT", at_ms = 39620, hold_ms = 60 },
+    { key = "RIGHT", at_ms = 39930, hold_ms = 60 },
+    { key = "BACK", at_ms = 40240, hold_ms = 60 },
+    { key = "DOWN", at_ms = 40550, hold_ms = 60 },
+    { key = "OK", at_ms = 40860, hold_ms = 60 },
+    { key = "BACK", at_ms = 43170, hold_ms = 60 },
+    { key = "DOWN", at_ms = 43280, hold_ms = 60 },  # Hello -> IR (STARK-0305)
+    { key = "DOWN", at_ms = 43390, hold_ms = 60 },  # ... NFC (STARK-0404)
+    { key = "DOWN", at_ms = 43500, hold_ms = 60 },  # ... Settings (STARK-0205)
+    { key = "DOWN", at_ms = 43610, hold_ms = 60 },  # ... Storage (STARK-0202)
+    { key = "DOWN", at_ms = 43720, hold_ms = 60 },  # ... wraps to About
+    { key = "DOWN", at_ms = 43830, hold_ms = 60 },  # one more: the walk crosses GPIO (STARK-0702)
+    { key = "DOWN", at_ms = 43940, hold_ms = 60 },  # and I2C (STARK-0704)
+    { key = "DOWN", at_ms = 44050, hold_ms = 60 },  # SPI (STARK-0706): crossed on the way down
+    { key = "DOWN", at_ms = 44160, hold_ms = 60 },  # and UART (STARK-0705)
+    { key = "DOWN", at_ms = 44270, hold_ms = 60 },  # and WiFi/BLE (STARK-1007)
+    { key = "DOWN", at_ms = 44390, hold_ms = 60 },  # and HID Keyboard (STARK-1206)
+    { key = "DOWN", at_ms = 44510, hold_ms = 60 },  # and Update firmware (STARK-1505)
+    { key = "OK", at_ms = 44660, hold_ms = 60 },
+    { key = "BACK", at_ms = 46170, hold_ms = 60 },
+    { key = "DOWN", at_ms = 46480, hold_ms = 60 },
+    { key = "OK", at_ms = 46790, hold_ms = 60 },
+    { key = "BACK", at_ms = 49100, hold_ms = 60 },
 ]
 expect = [
     "app: start about",

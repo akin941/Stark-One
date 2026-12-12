@@ -11,7 +11,7 @@
 # evidence; the model is spec-derived (docs/VALIDATION.md §2).
 name = "emu-v07-i2c-bus"
 image = "storage"
-end_ms = 17720
+end_ms = 17840
 heap_min = 200000
 presses = [
     { key = "DOWN", at_ms = 540, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (1 of 9)
@@ -24,66 +24,67 @@ presses = [
     { key = "DOWN", at_ms = 1520, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (8 of 9)
     { key = "DOWN", at_ms = 1660, hold_ms = 60 },  # About -> Diagnostics, Self-Test, App Test, Buzzer, Display, Input, Hello, GPIO, I2C (9 of 9)
     { key = "DOWN", at_ms = 1780, hold_ms = 60 },  # past HID Keyboard (STARK-1206: the USB row between Hello and the Lab header)
-    { key = "OK", at_ms = 1910, hold_ms = 60 },  # open the app
-    { key = "OK", at_ms = 2160, hold_ms = 60 },  # Scan: 0x23 0x24 0x3c 0x48 0x50 0x68 0x76
-    { key = "DOWN", at_ms = 2300, hold_ms = 60 },  # 0x24
-    { key = "OK", at_ms = 2500, hold_ms = 60 },  # open the PN532
-    { key = "OK", at_ms = 2700, hold_ms = 60 },  # Read
-    { key = "DOWN", at_ms = 2840, hold_ms = 60 },  # Register, Nibble, Length, Read (1 of 4)
-    { key = "DOWN", at_ms = 2980, hold_ms = 60 },  # Register, Nibble, Length, Read (2 of 4)
-    { key = "DOWN", at_ms = 3120, hold_ms = 60 },  # Register, Nibble, Length, Read (3 of 4)
-    { key = "DOWN", at_ms = 3260, hold_ms = 60 },  # Register, Nibble, Length, Read (4 of 4)
-    { key = "OK", at_ms = 3510, hold_ms = 60 },  # refused: nfc reader (an alert, no bus traffic)
-    { key = "OK", at_ms = 4210, hold_ms = 60 },  # close the alert
-    { key = "BACK", at_ms = 4460, hold_ms = 60 },  # to the device
-    { key = "DOWN", at_ms = 4600, hold_ms = 60 },  # Dump, Write (1 of 2)
-    { key = "DOWN", at_ms = 4740, hold_ms = 60 },  # Dump, Write (2 of 2)
-    { key = "OK", at_ms = 4940, hold_ms = 60 },  # the write editor
-    { key = "DOWN", at_ms = 5080, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (1 of 5)
-    { key = "DOWN", at_ms = 5220, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (2 of 5)
-    { key = "DOWN", at_ms = 5360, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (3 of 5)
-    { key = "DOWN", at_ms = 5500, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (4 of 5)
-    { key = "DOWN", at_ms = 5640, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (5 of 5)
-    { key = "OK", at_ms = 5890, hold_ms = 60 },  # refused too: nfc reader
-    { key = "OK", at_ms = 6590, hold_ms = 60 },  # close the alert
-    { key = "BACK", at_ms = 6840, hold_ms = 60 },  # to the device
-    { key = "BACK", at_ms = 7040, hold_ms = 60 },  # to the list
-    { key = "DOWN", at_ms = 7180, hold_ms = 60 },  # 0x3c, 0x48, 0x50 (1 of 3)
-    { key = "DOWN", at_ms = 7320, hold_ms = 60 },  # 0x3c, 0x48, 0x50 (2 of 3)
-    { key = "DOWN", at_ms = 7460, hold_ms = 60 },  # 0x3c, 0x48, 0x50 (3 of 3)
-    { key = "OK", at_ms = 7660, hold_ms = 60 },  # open the module EEPROM
-    { key = "DOWN", at_ms = 7800, hold_ms = 60 },  # Dump, Write (1 of 2)
-    { key = "DOWN", at_ms = 7940, hold_ms = 60 },  # Dump, Write (2 of 2)
-    { key = "OK", at_ms = 8140, hold_ms = 60 },  # the write editor
-    { key = "DOWN", at_ms = 8280, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (1 of 5)
-    { key = "DOWN", at_ms = 8420, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (2 of 5)
-    { key = "DOWN", at_ms = 8560, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (3 of 5)
-    { key = "DOWN", at_ms = 8700, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (4 of 5)
-    { key = "DOWN", at_ms = 8840, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (5 of 5)
-    { key = "OK", at_ms = 9090, hold_ms = 60 },  # refused: module eeprom
-    { key = "OK", at_ms = 9790, hold_ms = 60 },  # close the alert
-    { key = "BACK", at_ms = 10040, hold_ms = 60 },  # to the device
-    { key = "BACK", at_ms = 10240, hold_ms = 60 },  # to the list
-    { key = "DOWN", at_ms = 10380, hold_ms = 60 },  # 0x68
-    { key = "OK", at_ms = 10580, hold_ms = 60 },  # open 0x68
-    { key = "DOWN", at_ms = 10720, hold_ms = 60 },  # Dump
-    { key = "OK", at_ms = 10970, hold_ms = 60 },  # the confirmation opens
-    { key = "BACK", at_ms = 11370, hold_ms = 60 },  # cancel
-    { key = "OK", at_ms = 11770, hold_ms = 60 },  # Dump again
-    { key = "OK", at_ms = 12170, hold_ms = 60 },  # confirm: 16 transactions of 16
-    { key = "BACK", at_ms = 12670, hold_ms = 60 },  # to the device
-    { key = "BACK", at_ms = 12920, hold_ms = 60 },  # to the list
-    { key = "BACK", at_ms = 13170, hold_ms = 60 },  # home
-    { key = "OK", at_ms = 13770, hold_ms = 60 },  # Scan with a stuck bus: three probes and out
-    { key = "BACK", at_ms = 14370, hold_ms = 60 },  # home
-    { key = "OK", at_ms = 15570, hold_ms = 60 },  # Scan again: the bus is back
-    { key = "BACK", at_ms = 15970, hold_ms = 60 },  # home
-    { key = "BACK", at_ms = 16220, hold_ms = 60 },  # leave the app
+    { key = "DOWN", at_ms = 1900, hold_ms = 60 },  # past Update firmware (STARK-1505: the second USB row)
+    { key = "OK", at_ms = 2030, hold_ms = 60 },  # open the app
+    { key = "OK", at_ms = 2280, hold_ms = 60 },  # Scan: 0x23 0x24 0x3c 0x48 0x50 0x68 0x76
+    { key = "DOWN", at_ms = 2420, hold_ms = 60 },  # 0x24
+    { key = "OK", at_ms = 2620, hold_ms = 60 },  # open the PN532
+    { key = "OK", at_ms = 2820, hold_ms = 60 },  # Read
+    { key = "DOWN", at_ms = 2960, hold_ms = 60 },  # Register, Nibble, Length, Read (1 of 4)
+    { key = "DOWN", at_ms = 3100, hold_ms = 60 },  # Register, Nibble, Length, Read (2 of 4)
+    { key = "DOWN", at_ms = 3240, hold_ms = 60 },  # Register, Nibble, Length, Read (3 of 4)
+    { key = "DOWN", at_ms = 3380, hold_ms = 60 },  # Register, Nibble, Length, Read (4 of 4)
+    { key = "OK", at_ms = 3630, hold_ms = 60 },  # refused: nfc reader (an alert, no bus traffic)
+    { key = "OK", at_ms = 4330, hold_ms = 60 },  # close the alert
+    { key = "BACK", at_ms = 4580, hold_ms = 60 },  # to the device
+    { key = "DOWN", at_ms = 4720, hold_ms = 60 },  # Dump, Write (1 of 2)
+    { key = "DOWN", at_ms = 4860, hold_ms = 60 },  # Dump, Write (2 of 2)
+    { key = "OK", at_ms = 5060, hold_ms = 60 },  # the write editor
+    { key = "DOWN", at_ms = 5200, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (1 of 5)
+    { key = "DOWN", at_ms = 5340, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (2 of 5)
+    { key = "DOWN", at_ms = 5480, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (3 of 5)
+    { key = "DOWN", at_ms = 5620, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (4 of 5)
+    { key = "DOWN", at_ms = 5760, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (5 of 5)
+    { key = "OK", at_ms = 6010, hold_ms = 60 },  # refused too: nfc reader
+    { key = "OK", at_ms = 6710, hold_ms = 60 },  # close the alert
+    { key = "BACK", at_ms = 6960, hold_ms = 60 },  # to the device
+    { key = "BACK", at_ms = 7160, hold_ms = 60 },  # to the list
+    { key = "DOWN", at_ms = 7300, hold_ms = 60 },  # 0x3c, 0x48, 0x50 (1 of 3)
+    { key = "DOWN", at_ms = 7440, hold_ms = 60 },  # 0x3c, 0x48, 0x50 (2 of 3)
+    { key = "DOWN", at_ms = 7580, hold_ms = 60 },  # 0x3c, 0x48, 0x50 (3 of 3)
+    { key = "OK", at_ms = 7780, hold_ms = 60 },  # open the module EEPROM
+    { key = "DOWN", at_ms = 7920, hold_ms = 60 },  # Dump, Write (1 of 2)
+    { key = "DOWN", at_ms = 8060, hold_ms = 60 },  # Dump, Write (2 of 2)
+    { key = "OK", at_ms = 8260, hold_ms = 60 },  # the write editor
+    { key = "DOWN", at_ms = 8400, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (1 of 5)
+    { key = "DOWN", at_ms = 8540, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (2 of 5)
+    { key = "DOWN", at_ms = 8680, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (3 of 5)
+    { key = "DOWN", at_ms = 8820, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (4 of 5)
+    { key = "DOWN", at_ms = 8960, hold_ms = 60 },  # Register, Nibble, Bytes, Byte 0, Write (5 of 5)
+    { key = "OK", at_ms = 9210, hold_ms = 60 },  # refused: module eeprom
+    { key = "OK", at_ms = 9910, hold_ms = 60 },  # close the alert
+    { key = "BACK", at_ms = 10160, hold_ms = 60 },  # to the device
+    { key = "BACK", at_ms = 10360, hold_ms = 60 },  # to the list
+    { key = "DOWN", at_ms = 10500, hold_ms = 60 },  # 0x68
+    { key = "OK", at_ms = 10700, hold_ms = 60 },  # open 0x68
+    { key = "DOWN", at_ms = 10840, hold_ms = 60 },  # Dump
+    { key = "OK", at_ms = 11090, hold_ms = 60 },  # the confirmation opens
+    { key = "BACK", at_ms = 11490, hold_ms = 60 },  # cancel
+    { key = "OK", at_ms = 11890, hold_ms = 60 },  # Dump again
+    { key = "OK", at_ms = 12290, hold_ms = 60 },  # confirm: 16 transactions of 16
+    { key = "BACK", at_ms = 12790, hold_ms = 60 },  # to the device
+    { key = "BACK", at_ms = 13040, hold_ms = 60 },  # to the list
+    { key = "BACK", at_ms = 13290, hold_ms = 60 },  # home
+    { key = "OK", at_ms = 13890, hold_ms = 60 },  # Scan with a stuck bus: three probes and out
+    { key = "BACK", at_ms = 14490, hold_ms = 60 },  # home
+    { key = "OK", at_ms = 15690, hold_ms = 60 },  # Scan again: the bus is back
+    { key = "BACK", at_ms = 16090, hold_ms = 60 },  # home
+    { key = "BACK", at_ms = 16340, hold_ms = 60 },  # leave the app
 ]
 pokes = [
     { at_ms = 300, var = "emu_mod_slot0", value = 1 },  # a module with an ID EEPROM in slot 0
-    { at_ms = 13570, var = "emu_lab_i2c_fault", value = 3 },  # the bus sticks: every call times out
-    { at_ms = 15170, var = "emu_lab_i2c_fault", value = 0 },  # the bus is released again
+    { at_ms = 13690, var = "emu_lab_i2c_fault", value = 3 },  # the bus sticks: every call times out
+    { at_ms = 15290, var = "emu_lab_i2c_fault", value = 0 },  # the bus is released again
 ]
 expect = [
     "lab: pins 38 39",
