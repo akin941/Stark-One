@@ -1,5 +1,5 @@
 # STARK-0304 on the production image, with esp-emu's RMT loopback
-# (`--rmt-loopback 0:2`: the first RMT TX channel's baseband into the first
+# (`--rmt-loopback 0:4`: the first RMT TX channel's baseband into the first
 # RX channel; ADR-0019 §2). App Test -> IR self-test -> confirm: every
 # protocol variant is encoded, gated, logged, sent through RMT TX, received
 # by RMT RX, converted and decoded back to the sent address and command.
@@ -8,7 +8,7 @@
 name = "emu-v03-ir-loopback"
 end_ms = 14150
 heap_min = 200000
-rmt_loopback = "0:2"
+rmt_loopback = "0:4"
 presses = [
     { key = "DOWN", at_ms = 300, hold_ms = 60 },
     { key = "DOWN", at_ms = 450, hold_ms = 60 },   # Self-Test (STARK-0707)

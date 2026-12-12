@@ -1,5 +1,5 @@
 # STARK-0706 on the production image (ADR-0023 §6, §9). esp-emu answers at 0x50 (its built-in
-# EEPROM reads zeros), so slot 0 reads as a generic module and slot 1 has no chip select at all:
+# EEPROM reads blank), so slot 0 reads as a generic module and slot 1 has no chip select at all:
 # the SPI app lists both with their reason, OK on either is refused with an alert, no lease is
 # claimed and no transfer is made. The real transport guard and the real module table are in the
 # loop; the SPI device is not modelled here (nothing answers on a bus in the emulator), which the

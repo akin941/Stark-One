@@ -1,10 +1,11 @@
 # STARK-0704 on the production image (ADR-0023 §5, §9). The real transport (ESP-IDF's I2C master
 # driver on the shared bus) and the real rules. The scan is the verified fact of docs/VALIDATION.md
 # §2: esp-emu's built-in I2C EEPROM acknowledges 0x50 and nothing else on 0x08 to 0x77 (0x10, 0x24,
-# 0x51 and 0x52 NACK), so the whole list is `0x50`. Reading it returns zeros (the emulator's EEPROM
-# is erased to zero). A write to it is refused by the service before the bus is touched, even though
+# 0x51 and 0x52 NACK), so the whole list is `0x50`. Reading it returns 0xFF (the emulator's EEPROM
+# is blank since esp-emu 1.x; 0.44.0 read zeros). A write to it is refused by the service before
+# the bus is touched, even though
 # the emulator's EEPROM would accept it (VALIDATION §2: it stores writes): the refusal is the
-# firmware's alone, and the second read proves the register is still zero. The walk: UP from About
+# firmware's alone, and the second read proves the register is still blank. The walk: UP from About
 # wraps to Storage, Settings, Modules, UART, IR (NFC and Sub-GHz are dimmed without a module), I2C. Not
 # device evidence: the emulator has no second device and no waveform.
 name = "emu-v07-i2c-prod"
@@ -34,7 +35,7 @@ presses = [
     { key = "RIGHT", at_ms = 5500, hold_ms = 60 },  # Length 7 (6 of 7)
     { key = "RIGHT", at_ms = 5650, hold_ms = 60 },  # Length 8 (7 of 7)
     { key = "DOWN", at_ms = 5950, hold_ms = 60 },   # Read
-    { key = "OK", at_ms = 6250, hold_ms = 60 },     # eight bytes from register 0: zeros
+    { key = "OK", at_ms = 6250, hold_ms = 60 },     # eight bytes from register 0: blank, 0xFF
     { key = "BACK", at_ms = 7050, hold_ms = 60 },   # to the device
     { key = "DOWN", at_ms = 7450, hold_ms = 60 },   # Dump
     { key = "DOWN", at_ms = 7650, hold_ms = 60 },   # Write
@@ -53,7 +54,7 @@ presses = [
     { key = "DOWN", at_ms = 12450, hold_ms = 60 },  # Nibble
     { key = "DOWN", at_ms = 12650, hold_ms = 60 },  # Length
     { key = "DOWN", at_ms = 12850, hold_ms = 60 },  # Read
-    { key = "OK", at_ms = 13150, hold_ms = 60 },    # still zero
+    { key = "OK", at_ms = 13150, hold_ms = 60 },    # still blank: the refused write changed nothing
     { key = "BACK", at_ms = 13950, hold_ms = 60 },  # to the device
     { key = "BACK", at_ms = 14450, hold_ms = 60 },  # to the list
     { key = "BACK", at_ms = 14950, hold_ms = 60 },  # home
@@ -67,12 +68,12 @@ expect = [
     "lab: i2c scan found 0x50",
     "i2capp: scan 1 found",
     "i2capp: open 0x50",
-    "lab: i2c read 0x50 reg 0x00 00 00 00 00 00 00 00 00",
-    "i2capp: read 0x50 reg 0x00 len 8: 00 00 00 00 00 00 00 00",
+    "lab: i2c read 0x50 reg 0x00 ff ff ff ff ff ff ff ff",
+    "i2capp: read 0x50 reg 0x00 len 8: ff ff ff ff ff ff ff ff",
     "lab: i2c write refused: module eeprom",
     "i2capp: Write refused: module eeprom",
     'dialog: open "Refused"',
-    "lab: i2c read 0x50 reg 0x00 00",
+    "lab: i2c read 0x50 reg 0x00 ff",
     "app: stop i2c",
 ]
 forbid = [
@@ -90,7 +91,7 @@ forbid = [
     "panic",
 ]
 # The refused write opened no confirmation, armed nothing and wrote nothing: between the refusal
-# and the leaving, no write is logged and the register reads zero.
+# and the leaving, no write is logged and the register reads blank.
 forbid_between = [
     { after = "lab: i2c write refused: module eeprom", before = "app: stop i2c", text = "lab: i2c write 0x" },
     { after = "lab: i2c write refused: module eeprom", before = "app: stop i2c", text = "reg 0x00 01" },

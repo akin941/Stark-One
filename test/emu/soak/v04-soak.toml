@@ -13,7 +13,7 @@ end_ms = 63700
 wall_limit_s = 1500
 heap_min = 200000
 heap_delta_max = 1024
-rmt_loopback = "0:2"
+rmt_loopback = "0:4"
 pokes = [
     { at_ms = 1800, var = "emu_nfc_tag", value = 1 },  # NTAG213
     { at_ms = 2600, var = "emu_nfc_tag", value = 0 },

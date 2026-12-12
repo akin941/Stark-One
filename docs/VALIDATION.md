@@ -70,7 +70,7 @@ bump is a deliberate change with a full emulator run — never "latest".
 | The production image on the empty bus (STARK-0402) | ✅ `nfc: no module (Not found)` right after `ir: init`; boot continues, no retry storm (`v04-nfc-boot`). Boot heap −2 428 B for the I²C driver and the PN532 state |
 | The fake PN532 behind the test image's transport (STARK-0402) | ✅ `nfc: pn532 fw 1.6`: the production driver's detection sequence answered by `test/fake/fake_pn532.c` through the substituted `stark_nfc_transport` (`storage/v04-nfc-module`). Integration only, not RF |
 | I²C master with nothing on the bus (V0.4 planning) | ✅ ESP-IDF's `i2c_basic` example on the esp32s3 model: `i2c_new_master_bus` succeeds and a transaction to an absent address returns `ESP_ERR_INVALID_RESPONSE` (0x108, ESP-IDF's address-NACK result) at once — no hang. esp-emu 0.44.0 has **no** external I²C device model, so the production image sees no PN532 (ADR-0020). **Corrected at STARK-0502:** the bus is not completely empty. `i2c_master_probe` and a read at **0x50** succeed and read all zeros; 0x10, 0x24, 0x51 and 0x52 NACK. The behaviour is undocumented and has no CLI option. A descriptor-less device at 0x50 is what the production image's slot 0 sees (`generic (bad magic)`) |
-| RMT TX → RX loopback (`--rmt-loopback`, V0.3 planning) | ✅ `0:2` on esp32s3 (first TX → first RX channel): ESP-IDF's `ir_nec_transceiver` example decodes its own NEC frames; `0:4` delivers nothing. Baseband, exact durations, no carrier (ADR-0019 §2) |
+| RMT TX → RX loopback (`--rmt-loopback`, V0.3 planning) | ✅ `0:2` on esp32s3 with 0.44.0 (first TX → first RX channel): ESP-IDF's `ir_nec_transceiver` example decodes its own NEC frames; `0:4` delivered nothing there. Since 1.x the pair is `0:4` (RX channels 4-7). Baseband, exact durations, no carrier (ADR-0019 §2) |
 | GDB writes to a RAM global (`pokes`, storage test image, STARK-0202) | ✅ `emu_medium_present` flips stick; removal and reinsertion land at the scheduled emulated time |
 | GPIO output read back as an input (`GPIO_MODE_INPUT_OUTPUT`, STARK-0701 probe, 2026-11-24) | ✅ on pads 38, 39, 40 and 3: driven 0 reads 0, driven 1 reads 1; `gpio_set_drive_capability(GPIO_DRIVE_CAP_0)` then `gpio_get_drive_capability` returns `GPIO_DRIVE_CAP_0`. The lab's contention check (drive, wait, read back) therefore runs for real. The drive strength itself has no observable effect |
 | GPIO any-edge interrupt from a pad the firmware itself toggles (STARK-0701 probe) | ✅ 20 software toggles of pad 38 gave 20 ISR calls on pad 38 and none on pad 39 (no wire joins two pads). Edge capture of a self-driven pad is available to a test image; an *external* signal is still not |
@@ -225,10 +225,11 @@ it (no conditional, no fake path, no test symbol).
 V0.3 completion means **IR software / protocol verified**; optical IR is never claimed
 below V1.
 
-**The esp-emu RMT loopback, exactly.** `--rmt-loopback 0:2` on the esp32s3 model feeds
-the first RMT TX channel's symbols into the first RX channel (verified with ESP-IDF's
-`ir_nec_transceiver` example: the sent NEC address/command decoded back; the TRM index
-`0:4` delivers nothing). What arrives is the **pre-carrier baseband** with exact
+**The esp-emu RMT loopback, exactly.** `--rmt-loopback 0:4` on the esp32s3 model feeds
+the first RMT TX channel's symbols into the first RX channel. Since esp-emu 1.x the pair
+is the TRM's channel numbering (RX channels are 4-7; `0:2` is rejected at start-up). On
+0.44.0 it was `0:2`, verified with ESP-IDF's `ir_nec_transceiver` example, and `0:4`
+delivered nothing there. What arrives is the **pre-carrier baseband** with exact
 durations. It proves the production firmware's encoder, RMT TX, RMT RX, symbol
 conversion, decoder, events, app and storage work together. It does **not** prove a
 carrier was generated, light left an LED, a receiver demodulated it, or that timings
@@ -288,7 +289,8 @@ or shared-SPI signal is never claimed below V1.
   (`test/fake/fake_24c02.c`), which models address ACK/NACK and the word-address pointer
   and injects NACKs, timeouts, bus errors, mid-read removal and bit flips. Arbitration
   runs on an injected table with two wired slots, which this board does not have.
-* **Emulator, production image:** esp-emu acknowledges 0x50 and reads zeros, and NACKs
+* **Emulator, production image:** esp-emu acknowledges 0x50 and reads a blank EEPROM (0xFF
+  since 1.x; zeros on 0.44.0), and NACKs
   the other addresses tried (§2), so slot 0 is an unknown EEPROM and slot 1 has none.
 * **Emulator, test image:** `stark_module_transport` is substituted with one built on
   the same fake; GDB pokes choose modules (`emu_mod_slot0/1`) and faults
@@ -440,7 +442,7 @@ measurements, the restated budget and the V1 checklist). **V0.7 is complete as s
   their confirmations, the refusals, an arm that dies with the screen; 33 frames pinned after inspection).
   `lab_i2c.c`, `lab_i2c_hints.c`, `i2c_views.c` and `fake_lab.c` run at 100 % lines.
 * **Emulator, production image:** `v07-i2c-prod` (the row above): the real driver and transport find 0x50
-  and nothing else, read zeros from it, and the service refuses a write to it.
+  and nothing else, read 0xFF from it (zeros on esp-emu 0.44.0), and the service refuses a write to it.
 * **Emulator, test image:** `storage/v07-i2c` (the five devices, WHO_AM_I `0x68`, a cancelled then a confirmed
   write of register 0x6b that reads back) and `storage/v07-i2c-bus` (the module's 24C02 and the fake PN532 on
   the same bus as the five, the refusals of both, a dump, a stuck bus and its recovery). The bus is the pad

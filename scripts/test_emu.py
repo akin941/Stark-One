@@ -68,10 +68,11 @@ Scenario files (test/emu/*.toml):
                                         # channel at at_ms. end_ms applies to the
                                         # last phase; presses / pokes / control
                                         # take an optional `phase` (default 0).
-  rmt_loopback = "0:2"                  # optional; esp-emu --rmt-loopback TX:RX — the
+  rmt_loopback = "0:4"                  # optional; esp-emu --rmt-loopback TX:RX — the
                                         # first RMT TX channel's baseband into the
-                                        # first RX channel (verified pair on
-                                        # esp32s3; ADR-0019 §2: no carrier, no light)
+                                        # first RX channel (the S3's RX channels are
+                                        # 4-7; esp-emu >= 1.x checks it, 0.44.0 took
+                                        # "0:2"; ADR-0019 §2: no carrier, no light)
   uart1_peer = "echo"                   # optional, production image only: esp-emu
                                         # --uart1-tcp on a free port, and a host-side
                                         # peer that connects to it and sends back every
