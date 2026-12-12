@@ -39,7 +39,8 @@ Rules:
 
 ## 2. esp-emulator — what was verified, and what it cannot do
 
-Pinned in `scripts/esp_emu.lock`: **esp-emu 0.44.0** (Apache-2.0,
+Pinned in `scripts/esp_emu.lock`: **esp-emu 1.5.0** since STARK-1501 (0.44.0 before; the bump
+fixes an Xtensa register-window defect, esp-emulator GH #96, ADR-0017 addendum) (Apache-2.0,
 <https://github.com/espressif/esp-emulator>), release artifacts for Linux x86_64,
 Linux arm64 and macOS Apple Silicon, each with its SHA-256 (checked against the
 release's `SHA256SUMS` and GitHub's asset digests). `scripts/install_esp_emu.sh`

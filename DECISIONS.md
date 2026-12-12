@@ -549,6 +549,22 @@ HIL. `scripts/wokwi_gate.py` stays useful for optional Wokwi runs.
 models (widen Tier 3), or the V1 prototype (add HIL as a mandatory tier for hardware
 milestones).
 
+**Addendum (2026-12-12, STARK-1501): the pin moves from 0.44.0 to 1.5.0.** STARK-1501's
+pull-request build failed `emu-v07-selftest-prod` three times out of three, and the same
+commit's push build passed it. The pull-request image was taken from the CI artifact and run
+locally, and it reproduced the failure every time. GDB showed a `LoadStoreError` (EXCCAUSE 3,
+EXCVADDR `0xFFFFFFDF`) at the `retw` of `spi_bus_lock_acquire_end`, reached from the storage
+task's `sdspi_host_start_command`. The window-underflow handler had loaded a saved stack pointer
+of `0xFFFFFFFF` from the task's stack and read 32 bytes below it, and then the emulator itself
+faulted in `_DoubleExceptionVector`. This is esp-emulator GH #96, fixed in 1.5.0: `CALLX4/8/12`
+skipped the Xtensa WindowCheck on the implicit link register, so a deep indirect call overwrote
+a live ancestor window. Whether a firmware build hits it depends on its call depth and layout,
+which is why only some images failed. The failing image passes on 1.5.0. Nothing in the
+firmware changed. The new pin's SHA-256s are checked against the release's `SHA256SUMS` and
+GitHub's asset digests, and the full emulator suite (every image, the soak) runs on it in the
+same change. Earlier ADRs and task records that name 0.44.0 describe what was observed on that
+version, and are left as written.
+
 ---
 
 ## ADR-0018 — V0.2 storage: software-verified in simulation, physical microSD at V1; the storage-medium seam
