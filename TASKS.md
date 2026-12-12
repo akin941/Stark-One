@@ -8453,6 +8453,23 @@ timing, a power-loss during apply); README, ROADMAP and docs/DEVELOPMENT carry t
 
 **Deps.** STARK-1506.
 
+**As built (2026-12-12).**
+
+* **The soak.** `soak/v15-soak.toml` runs on the fwupdate test image, CI soak matrix `v15`. It does
+  three applies, each in its own boot, alternating `ota_1`, `ota_0`, `ota_1`; each self-confirms.
+  A fourth boot opens the app on CONFIRMED. `fw-open`, `fw-check` and `fw-apply` int are each at
+  spread 0 B over the passes. The lowest `int_min` is 200 452 B. It passed in 208 s.
+* **The fake host.** The rename uses up `good.bin` on the first pass. The host now says it keeps
+  the earlier `firmware.bin` (`emu-msc: host keeps firmware.bin`), as a real stick would. Before,
+  it reported "host has no good.bin" and the check read the earlier copy silently.
+* **The records.**
+  * `docs/measurements.md` gains the emulated figures and the exit evidence. The real USB, flash
+    timing and power-loss rows are UNVERIFIED.
+  * `docs/VALIDATION.md` gains §3.15, and TESTING gains the host-test and soak rows.
+  * `docs/bringup/v1-fwupdate.md` has 16 blank checks; it is ROADMAP V1 exit 18.
+  * README, ROADMAP ("complete (software / emulator-verified)") and DEVELOPMENT §4.2 carry the
+    status.
+
 ---
 
 ## Task hygiene rules for the implementing agent

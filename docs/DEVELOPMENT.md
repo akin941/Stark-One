@@ -128,6 +128,17 @@ docker run --rm -v "$PWD:/p" -w /p --device /dev/tty.usbserial-XXXX \
 
 The bootloader, partition table, and application are flashed in one step.
 
+### 4.2 Updating over USB (V2, ADR-0040)
+
+The owner can also update without a wired flash: open **Update firmware**, choose **Arm**, and copy
+`build/stark-one.bin` onto the removable disk that appears, as `firmware.bin`. Eject it, choose
+**Check**, then **Apply**, and confirm the SHA-256. The image goes to the other OTA slot, boots
+pending, and confirms itself, or the bootloader rolls it back.
+
+Status: software / emulator-verified (2026-12-12). Real USB, real flash timing and power-loss
+recovery are **UNVERIFIED** until `docs/bringup/v1-fwupdate.md` is run. A wired `idf.py flash`
+writes `ota_data_initial.bin` too, so it always boots `ota_0` again: it is the recovery path.
+
 ---
 
 ## 5. Serial Monitor

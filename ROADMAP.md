@@ -464,6 +464,16 @@ simulated milestones (ADR-0011):
     The procedure is `docs/bringup/v1-power.md` (14 blank checks, written by STARK-1305).
     Automatic light sleep was left off (ADR-0038 addendum) and is revisited here, with the PCB's
     RAM budget.
+18. **Deferred V2 firmware-update gates** (ADR-0040 §5, ADR-0044). The checks:
+    * nothing on the native port at boot or unarmed;
+    * one removable `fwstage` disk while armed, on our own Linux, macOS and Windows machines;
+    * the copy, the check and the apply timed;
+    * the refusals, the decline and the first boot with its self-confirm;
+    * a power loss during the apply and a rollback from an image that never confirms;
+    * the armed memory and current.
+
+    The procedure is `docs/bringup/v1-fwupdate.md` (16 blank checks, written by STARK-1507). The
+    older-version check burns an anti-rollback eFuse and is run only on a board set aside for it.
 
 ---
 
@@ -810,7 +820,16 @@ that advances the product and is verifiable in software and the emulator.
 
 **Tasks:** STARK-1500 … STARK-1507 in [TASKS.md](TASKS.md).
 
-**Status: in progress, opened 2026-12-10 (STARK-1500).**
+**Status: complete (software / emulator-verified), 2026-12-12.**
+* Exits 1–4 are met in software and the emulator. The evidence is in docs/measurements.md, "V2 USB
+  firmware update exit criteria".
+* Exit 2 deviates in one place (ADR-0044 §3). The production secure version is 0, so no image is
+  older and the emulator cannot stage one. Its second refusal is therefore a wrong-project image;
+  the older-version refusal is host-tested.
+* Exit 5 is ROADMAP V1 exit 18 and `docs/bringup/v1-fwupdate.md` (16 blank checks). None of it is
+  claimed.
+* The emulator run found one defect that the host tests could not: every staged file was clamped to
+  4 GB and refused, a signed 32-bit `off_t` on the target (fixed in STARK-1506).
 
 **Guardrails:**
 * An image is verified before a single OTA byte is written, and applied only on confirmation.

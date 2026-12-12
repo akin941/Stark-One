@@ -81,6 +81,22 @@ architecture, own module standard, own PCB, own enclosure.
 > * **What is left for V1.** The battery waits for the V1 parts. The backlight current and the
 >   timings on hardware are V1 gates (`docs/bringup/v1-power.md`, ROADMAP V1 exit 17).
 >
+> **V2 USB firmware update: complete (software / emulator-verified, 2026-12-12; STARK-1500 … 1507,
+> ADR-0040 … ADR-0044).**
+> * **What it does.** The owner arms Update firmware, and the device shows one removable disk on
+>   its native USB port. They copy a released `firmware.bin` onto it. The device verifies the
+>   image (project, version, size, SHA-256) and shows it, and writes it to the other slot only
+>   after a confirmation that names the hash.
+> * **Recovery.** The new slot boots pending and confirms itself once the UI runs. An image that
+>   never gets there is rolled back by the bootloader. Anti-rollback is on.
+> * **The limits.** The USB stack is installed only while the app is armed. Nothing is written
+>   before the whole image verifies. A wired `idf.py flash` is unchanged and always the way back.
+> * **How it was tested.** The core is host-tested. The whole path runs on a fwupdate test image
+>   whose host is a fake: a good image applied and confirmed, bad ones refused, and three applies
+>   in a soak.
+> * **What is left for V1.** Real enumeration, the copy, flash timing and a power loss during the
+>   apply are V1 gates (`docs/bringup/v1-fwupdate.md`, ROADMAP V1 exit 18).
+>
 > **V2 host tools: complete (2026-12-10; STARK-1400 … 1404, ADR-0039).** `tools/starkcard`, a
 > standard-library-only, read-only Python tool: `check`, `show` and `export --json` over every
 > file the device writes to the card (the ir, rf and nfc captures, the Wi-Fi/BLE survey, the LF
