@@ -1,16 +1,18 @@
 # STARK-0207 on the storage test image (ROADMAP V0.2 exit 3, software half;
 # ADR-0018): the "card" is pulled while the write test streams (emulated
-# time is deterministic: 20480 B are in when the sector writes start to fail) — its sector
+# time is deterministic: 28672 B are in when the sector writes start to fail; since STARK-1504's
+# 512-byte wear-levelling sectors a flash-FAT write is about 4x slower, so the pull moved from
+# 1.5 s to 2 s and the scene from 10 s to 14 s, ADR-0042 §4) — its sector
 # writes fail as a removed card's would — so the write fails with an I/O
 # error, the probe confirms the loss, the volume is released, the alert
 # opens and nothing panics. Put back, it is mounted again, the orphaned
 # temp file is swept, and a fresh write test passes. A real pull is V1.
 name = "emu-v02-remove-mid-write"
 image = "storage"
-end_ms = 10000
+end_ms = 14000
 heap_min = 200000
 pokes = [
-    { at_ms = 1500, var = "emu_medium_present", value = 0 },
+    { at_ms = 2000, var = "emu_medium_present", value = 0 },
     { at_ms = 3500, var = "emu_medium_present", value = 1 },
 ]
 presses = [

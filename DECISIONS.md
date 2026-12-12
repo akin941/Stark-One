@@ -3531,6 +3531,12 @@ owner delegated product decisions.
 * Every image's FAT and wear-levelling sector is 512 B. The storage test image's seeded volume is
   generated with it (`fatfs_create_spiflash_image` follows the sdkconfig).
 * Every image's `dependencies.lock` gains the new manifest's hash.
+* Writes to a wear-levelled flash volume cost more. In safety mode each 512-byte write erases a
+  4 KB flash sector, so a volume write is about 4x slower in emulated time: the storage image's
+  100 KB write test now renders 28 frames, not 7. `v02-remove-mid-write` pulls the "card" at 2 s
+  instead of 1.5 s, so the write is under way when the pull comes (28 672 B in), and it runs 14 s.
+  SD cards are not wear-levelled and are unaffected. On the device this cost falls on the
+  firmware copy into `fwstage`; its real duration is a V1 measurement (revisit trigger).
 * Real enumeration, the transfer on a real bus and the host's view of the volume are HIL-only
   (esp-emu has no USB OTG device, ADR-0036): STARK-1507's V1 checklist.
 
