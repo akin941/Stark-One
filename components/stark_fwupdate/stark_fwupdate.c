@@ -53,7 +53,14 @@ static stark_err_t file_open(void *ctx, uint32_t *size)
     if (c->file == NULL) {
         return STARK_ERR_IO;
     }
-    *size = st.st_size > (off_t)UINT32_MAX ? UINT32_MAX : (uint32_t)st.st_size;
+    /* NOTE: off_t is a signed 32-bit type on this target, so `(off_t)UINT32_MAX` is -1 and a
+     * comparison against it clamped every file to 4 GB (found by STARK-1506's emulator run). The
+     * size is widened to an unsigned 64-bit value first; a negative size is not a file. */
+    if (st.st_size < 0) {
+        return STARK_ERR_IO;
+    }
+    uintmax_t bytes = (uintmax_t)st.st_size;
+    *size = bytes > UINT32_MAX ? UINT32_MAX : (uint32_t)bytes;
     s_total_bytes = *size;
     s_done_bytes = 0u;
     return STARK_OK;
@@ -342,7 +349,8 @@ stark_err_t stark_fwupdate_check(const char *path, stark_fwupdate_stop_fn stop,
             STARK_LOGI(TAG, "verified %s %s size=%u", info->project, info->version,
                        (unsigned)info->size);
         } else {
-            STARK_LOGW(TAG, "refused: %s", fw_verdict_str(*verdict));
+            STARK_LOGW(TAG, "refused: %s (file %lu B, slot %lu B)", fw_verdict_str(*verdict),
+                       (unsigned long)s_total_bytes, (unsigned long)policy.slot_size);
             stark_usb_msc_release();
         }
     } else {

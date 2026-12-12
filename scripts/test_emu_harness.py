@@ -120,13 +120,21 @@ class Scenarios(unittest.TestCase):
             self.assertTrue(s["expect"], f)
             for p in s.get("presses", []):
                 self.assertIn(p["key"].upper(), emu.KEYS, f)
-                self.assertLess(p["at_ms"] + p.get("hold_ms", 60), s["end_ms"], f)
+                # ADR-0044: a boot before the last ends at reset_by_ms, the last at end_ms
+                last = p.get("boot", 0) >= s.get("soft_resets", 0)
+                limit = s["end_ms"] if last else s["reset_by_ms"]
+                # a phase before a `control = reset` ends at that reset's at_ms
+                resets = sorted(int(c["at_ms"]) for c in s.get("control", [])
+                                if c["command"] == "reset")
+                if p.get("phase", 0) < len(resets):
+                    limit = resets[p.get("phase", 0)]
+                self.assertLess(p["at_ms"] + p.get("hold_ms", 60), limit, f)
             emu.gdb_script(s, 1)  # generates without error
             emu.validate_uart1(s)  # a uart1 peer only where it can work
             # storage-image scenarios live in test/emu/storage/ (or soak/),
             # and nothing in storage/ runs on the production image
             image = s.get("image", "production")
-            if f.parent.name in ("storage", "radio", "lf", "usb"):
+            if f.parent.name in ("storage", "radio", "lf", "usb", "fwupdate"):
                 self.assertEqual(image, f.parent.name, f)
             elif f.parent.name != "soak":
                 self.assertEqual(image, "production", f)
@@ -168,6 +176,45 @@ class MediumTransient(unittest.TestCase):
         s["image"] = "production"
         msg = " ".join(emu.check_memory(s, self.LOG))
         self.assertIn("test images' flash-FAT medium only", msg)
+
+
+class SoftResets(unittest.TestCase):
+    """ADR-0044: a reset the firmware does itself restarts emulated time within a phase."""
+
+    S = {"name": "t", "end_ms": 900, "image": "fwupdate", "soft_resets": 1,
+         "reset_by_ms": 5000,
+         "presses": [{"key": "OK", "at_ms": 400}, {"key": "OK", "at_ms": 400, "boot": 1}],
+         "pokes": [{"at_ms": 100, "var": "emu_fw_file", "value": 1, "boot": 1}]}
+
+    def test_boots_are_counted_by_time_going_back(self):
+        s = emu.gdb_script(self.S, 1)
+        self.assertIn("while ($boot < 1 && now_ms < 5000) || ($boot >= 1 && now_ms < 900)", s)
+        self.assertIn("  if now_ms < $last", s)
+        self.assertIn("    set $boot = $boot + 1", s)
+
+    def test_presses_and_pokes_keep_to_their_boot(self):
+        s = emu.gdb_script(self.S, 1)
+        self.assertIn("if now_ms >= 400 && now_ms < 460 && $boot == 0", s)
+        self.assertIn("if now_ms >= 400 && now_ms < 460 && $boot == 1", s)
+        self.assertIn("if $poke0 == 0 && now_ms >= 100 && $boot == 1", s)
+
+    def test_reset_by_is_required(self):
+        bad = dict(self.S)
+        del bad["reset_by_ms"]
+        with self.assertRaises(SystemExit):
+            emu.gdb_script(bad, 1)
+
+    def test_boot_needs_soft_resets(self):
+        with self.assertRaises(SystemExit):
+            emu.gdb_script({"name": "t", "end_ms": 900,
+                            "presses": [{"key": "OK", "at_ms": 1, "boot": 1}]}, 1)
+
+    def test_without_soft_resets_nothing_changes(self):
+        s = emu.gdb_script({"name": "t", "end_ms": 900,
+                            "presses": [{"key": "OK", "at_ms": 400}]}, 1)
+        self.assertIn("while now_ms < 900", s)
+        self.assertNotIn("$boot", s)
+        self.assertIn("if now_ms >= 400 && now_ms < 460\n", s + "\n")
 
 
 class Pokes(unittest.TestCase):

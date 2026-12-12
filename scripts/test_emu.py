@@ -73,6 +73,15 @@ Scenario files (test/emu/*.toml):
                                         # channel at at_ms. end_ms applies to the
                                         # last phase; presses / pokes / control
                                         # take an optional `phase` (default 0).
+  soft_resets = 1                       # optional (ADR-0044): resets the firmware does
+  reset_by_ms = 60000                   # itself (esp_restart) within this phase. Each
+                                        # restarts emulated time; GDB counts boots by
+                                        # now_ms going back, and presses / pokes take an
+                                        # optional `boot` (default 0). Every boot before
+                                        # the last must reset by reset_by_ms (required
+                                        # with soft_resets), or the schedule ends there;
+                                        # end_ms applies to the last boot. GDB's stub
+                                        # survives an in-process reset on esp-emu 1.5.
   rmt_loopback = "0:4"                  # optional; esp-emu --rmt-loopback TX:RX — the
                                         # first RMT TX channel's baseband into the
                                         # first RX channel (the S3's RX channels are
@@ -101,12 +110,14 @@ by fakes and the storage medium by the storage image's own flash-FAT substitute
 image build/emu-lf/ — the LF module transport, the module EEPROM transport and the medium
 replaced (ADR-0035), whose scenarios live in test/emu/lf/; "usb" is the USB test image
 build/emu-usb/ — the USB transport (a fake host) and the medium replaced (ADR-0037), whose
-scenarios live in test/emu/usb/. A scenario run
+scenarios live in test/emu/usb/; "fwupdate" is the firmware-update test image
+build/emu-fwupdate/ — the staging volume's MSC component replaced by a fake host (ADR-0044),
+whose scenarios live in test/emu/fwupdate/. A scenario run
 against another image fails. Memory figures from a test image are integration
 evidence for that image only, never for production (ADR-0031 §6).
 
 Usage:
-  test_emu.py [--image production|storage|radio|lf|usb] [--emu PATH] [--gdb PATH]
+  test_emu.py [--image production|storage|radio|lf|usb|fwupdate] [--emu PATH] [--gdb PATH]
               [--firmware BIN] [--elf ELF] [--log-dir DIR] [scenario.toml ...]
               (default: test/emu/*.toml, test/emu/storage/*.toml or
               test/emu/radio/*.toml or test/emu/lf/*.toml or test/emu/usb/*.toml)
@@ -143,6 +154,8 @@ IMAGES = {
            "build/emu-lf/stark-one-emu-lf.elf", "test/emu/lf/*.toml"),
     "usb": ("build/emu-usb/merged-binary.bin",
             "build/emu-usb/stark-one-emu-usb.elf", "test/emu/usb/*.toml"),
+    "fwupdate": ("build/emu-fwupdate/merged-binary.bin",
+                 "build/emu-fwupdate/stark-one-emu-fwupdate.elf", "test/emu/fwupdate/*.toml"),
 }
 
 
@@ -182,8 +195,10 @@ LF_POKE_VARS = ("emu_lf_scene",  # the fake LF transport
 # The USB test image's fakes (ADR-0037): the host model and the medium.
 USB_POKE_VARS = ("emu_usb_scene", "emu_usb_after",  # the fake host
                  "emu_medium_present", "emu_medium_formatted")  # the medium's
+# The fwupdate test image's fake host (ADR-0044): which seeded file it stages.
+FWUPDATE_POKE_VARS = ("emu_fw_file",)
 POKE_VARS = {"storage": STORAGE_POKE_VARS, "radio": RADIO_POKE_VARS, "lf": LF_POKE_VARS,
-             "usb": USB_POKE_VARS}
+             "usb": USB_POKE_VARS, "fwupdate": FWUPDATE_POKE_VARS}
 
 
 def control_shell(port, command):
@@ -213,7 +228,26 @@ def gdb_script(scenario, port, control_port=0):
     # breakpoint hit at or after at_ms.
     out += ["set $poke%d = 0" % i for i in range(len(pokes))]
     out += ["set $ctl%d = 0" % i for i in range(len(control))]
-    out.append("while now_ms < %d" % int(scenario["end_ms"]))
+    boots = int(scenario.get("soft_resets", 0))
+    if boots:
+        if "reset_by_ms" not in scenario:
+            raise SystemExit("%s: soft_resets needs reset_by_ms" % scenario["name"])
+        # ADR-0044: a reset the firmware does itself restarts emulated time.
+        out += ["set $boot = 0", "set $last = 0"]
+        out.append("while ($boot < %d && now_ms < %d) || ($boot >= %d && now_ms < %d)"
+                   % (boots, int(scenario["reset_by_ms"]), boots, int(scenario["end_ms"])))
+        out += ["  if now_ms < $last", "    set $boot = $boot + 1", "  end",
+                "  set $last = now_ms"]
+    else:
+        out.append("while now_ms < %d" % int(scenario["end_ms"]))
+
+    def when(x):
+        """The extra condition that keeps a press or a poke to its own boot."""
+        if not boots:
+            if "boot" in x:
+                raise SystemExit("%s: `boot` needs soft_resets" % scenario["name"])
+            return ""
+        return " && $boot == %d" % int(x.get("boot", 0))
     for i, c in enumerate(control):
         out += [
             "  if $ctl%d == 0 && now_ms >= %d" % (i, int(c["at_ms"])),
@@ -225,7 +259,7 @@ def gdb_script(scenario, port, control_port=0):
         if poke["var"] not in POKE_VARS[image]:
             raise SystemExit("%s: unknown poke variable %r" % (scenario["name"], poke["var"]))
         out += [
-            "  if $poke%d == 0 && now_ms >= %d" % (i, int(poke["at_ms"])),
+            "  if $poke%d == 0 && now_ms >= %d%s" % (i, int(poke["at_ms"]), when(poke)),
             "    set var %s = %d" % (poke["var"], int(poke["value"])),
             "    set $poke%d = 1" % i,
             "  end",
@@ -237,7 +271,7 @@ def gdb_script(scenario, port, control_port=0):
         start = int(p["at_ms"])
         end = start + int(p.get("hold_ms", 60))
         out += [
-            "  if now_ms >= %d && now_ms < %d" % (start, end),
+            "  if now_ms >= %d && now_ms < %d%s" % (start, end, when(p)),
             "    set var raw_bitmap = raw_bitmap | %d" % (1 << KEYS.index(key)),
             "  end",
         ]

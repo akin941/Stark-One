@@ -42,6 +42,12 @@
 #               check_emu_image.py --image usb proves its two-name contract.
 #   esp-emulator-usb — test/emu/usb/*.toml on that image (STARK-1204…): it boots and
 #               nothing installs the USB stack; the HID scenes come with STARK-1206.
+#   emu-fwupdate-image — builds the emulator firmware-update test image (ADR-0044): the staging
+#               volume's MSC component replaced by a fake host, the volume seeded from the
+#               image's own binary; check_emu_image.py --image fwupdate proves its one-name
+#               contract and production's partition table.
+#   esp-emulator-fwupdate — test/emu/fwupdate/*.toml on that image (STARK-1506): a good image
+#               verified, applied, reset into and self-confirmed; bad ones refused, slot kept.
 #   esp-emulator-soak-run — the soaks (test/emu/soak/), one matrix entry each: V0.1 on the
 #               production image, V0.2 to V0.7 (STARK-0207, 0307, 0405, 0505, 0606, 0708;
 #               V0.3/V0.4 with the RMT loopback, V0.4 with the fake PN532 transport, V0.5
@@ -542,6 +548,69 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: stark-one-emu-usb-logs
+          path: build/emu/
+          if-no-files-found: ignore
+
+  emu-fwupdate-image:
+    name: emu-fwupdate-image
+    needs: firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the production build (for the comparison)
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-firmware
+          path: build
+
+      - name: Build the emulator firmware-update test image (pinned espressif/idf Docker image)
+        run: scripts/build.sh --docker --emu-fwupdate
+
+      - name: Verify the test image's dependencies.lock unchanged
+        run: |
+          if git status --porcelain -- test/emu/fwupdate_image/dependencies.lock | grep -q .; then
+            echo "::error::test/emu/fwupdate_image/dependencies.lock changed during the build."
+            git diff -- test/emu/fwupdate_image/dependencies.lock
+            exit 1
+          fi
+
+      - name: check_emu_image.py --image fwupdate (only the ADR-0044 substitution differs)
+        run: python3 scripts/check_emu_image.py --image fwupdate
+
+      - name: Upload the firmware-update test image for the emulator job
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-fwupdate-image
+          path: |
+            build/emu-fwupdate/merged-binary.bin
+            build/emu-fwupdate/stark-one-emu-fwupdate.elf
+          retention-days: 3
+          if-no-files-found: error
+
+  esp-emulator-fwupdate:
+    name: esp-emulator-fwupdate
+    needs: emu-fwupdate-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the firmware-update test image
+        uses: actions/download-artifact@v8
+        with:
+          name: stark-one-emu-fwupdate-image
+          path: build/emu-fwupdate
+
+      - name: scripts/test_emu.sh --image fwupdate
+        run: scripts/test_emu.sh --image fwupdate
+
+      - name: Upload firmware-update emulator logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-emu-fwupdate-logs
           path: build/emu/
           if-no-files-found: ignore
 

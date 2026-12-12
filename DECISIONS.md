@@ -3633,3 +3633,84 @@ The owner delegated product decisions.
 * A plan-wide numeric line budget for apps.
 * A V1 measurement showing a check or an apply so slow that a progress bar needs an estimate.
 * A second app needing to cancel a long service call (generalise the stop callback).
+
+## ADR-0044 — The firmware-update test image: the staging volume's fake host, a seed made from the image itself, resets the firmware does itself
+
+**Status:** accepted (2026-12-12), STARK-1506. Implements ADR-0040 §5 and ADR-0041 §3, and reverses
+neither. The owner delegated product decisions.
+
+**Context.**
+* STARK-1506 asks for a `fwupdate` test image (ADR-0037's pattern) with a fake host that stages an
+  image into `fwstage` and the dual-OTA layout in emulated flash. Two scenarios are asked for:
+  * stage → verify → apply → reset → self-confirm;
+  * a rejected image (a SHA-256 mismatch, then an older version) refused.
+* esp-emu models no USB OTG device (ADR-0036), so the real `stark_usb_msc` cannot run there.
+* Production's secure version is 0 (`CONFIG_BOOTLOADER_APP_SECURE_VERSION=0`), and every test image
+  must resolve production's sdkconfig exactly (`check_emu_image.py`).
+* The harness's resets were its own (`control = reset`, a new esp-emu run per phase). An apply ends
+  in a reset the firmware does itself (`esp_restart`), which restarts emulated time inside one run.
+
+**Decision.**
+1. **One substitution, production's partition table.** `test/emu/fwupdate_image` builds the
+   repository's main, every app and every component. It replaces `stark_usb_msc` and nothing else,
+   and uses production's `partitions.csv` row for row; `check_emu_image.py --image fwupdate` holds
+   both. The fake keeps the real API and ownership:
+   * an export mounts the volume as "the host" and puts the chosen file in place;
+   * a device mount and a release behave as in production.
+2. **A seed made from the image itself.** `stage.py` runs after the image's binary is built and
+   writes three files into the `fwstage` FAT image, which is flashed with the rest:
+   * `good.bin` is the binary itself.
+   * `badhash.bin` is the binary with the last byte of its appended SHA-256 flipped. Every check
+     passes until the hash.
+   * `other.bin` is the first 64 KB with another project's name in the descriptor.
+
+   At export, the host renames the file the GDB poke `emu_fw_file` picks to `firmware.bin`. It
+   renames rather than copies: the 4 MB volume has no room for a second full copy, and a copy would
+   only measure the emulator.
+3. **"Older version" cannot be staged; "wrong project" is the second bad image.**
+   * With a running secure version of 0, no image is older under anti-rollback. Raising it only in
+     the test image would break the identical-sdkconfig contract, and the emulated eFuse would then
+     carry it.
+   * The refusal stays host-tested (`test_fw_image.c`, FW_REJ_OLDER_VERSION). The emulator shows the
+     second refusal on a wrong-project image instead, which is refused at the descriptor.
+4. **Resets the firmware does itself.**
+   * A scenario may declare `soft_resets = N` with `reset_by_ms`. GDB counts boots by `now_ms`
+     going back, and presses and pokes take a `boot` index.
+   * Every boot before the last must reset by `reset_by_ms`; `end_ms` applies to the last boot.
+   * esp-emu 1.5's GDB stub survives an in-process reset, which 0.44.0's did not.
+   * The harness's unit tests cover the generated schedule.
+5. **CI.** There are two jobs: `emu-fwupdate-image`, which builds the image, checks the lock and
+   runs `check_emu_image`, and `esp-emulator-fwupdate`, which runs `test/emu/fwupdate/*.toml`. Two
+   scenes of about 70 s need no shards.
+
+**What the first run found.** The good image was refused as "image too large". On this target
+`off_t` is a signed 32-bit type, so the adapter's `st.st_size > (off_t)UINT32_MAX` compared against
+-1 and clamped every file to 4 GB. Every update on the device would have been refused. The host
+tests could not see it: the port is ESP-only. `stark_fwupdate.c` now widens the size to an unsigned
+64-bit value, and a refusal logs the file and slot sizes.
+
+**Measurements (emulated, this image only).**
+* For 1 418 848 B, the check takes about 2 s and the apply about 3.5 s. Emulated flash timing says
+  nothing about real flash: UNVERIFIED, STARK-1507.
+* The lowest internal `int_min` is 200 452 B, during the apply: the 4 KB read-back buffer and the
+  FAT mount. It is above the 200 000 B floor by 452 B (revisit trigger).
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| A test-only secure version > 0 in the fwupdate image | Breaks the identical-sdkconfig contract every image is checked against; the emulated eFuse would carry it |
+| Have the fake copy the file through the FAT at export | 1.4 MB of 512-byte safety-mode writes: minutes of emulated time measuring the emulator, and no room on the volume for a second copy |
+| Model the reset as a harness phase (`control = reset`) | The reset is the firmware's own, after the owner's confirmation: driving it from outside would not test `stark_fwupdate_restart` |
+| Stage a hand-made image | It would not boot; the self-confirm needs a real image of this project |
+
+**Consequences.**
+* `scripts/build.sh --emu-fwupdate` and `test_emu.sh --image fwupdate` are added; `test_emu.py`
+  gains `soft_resets`, `reset_by_ms` and `boot`.
+* STARK-1503's emulator acceptance (ADR-0041 §3) is met by `v15-fw-apply` and `v15-fw-refused`.
+* The emulator cannot cover real enumeration, the transfer, flash timing or a power loss during the
+  apply. These are STARK-1507's V1 checklist.
+
+**Revisit trigger:**
+* A production secure version above 0: stage an older image here.
+* The apply's `int_min` margin under 512 B, or any later task adding to it.

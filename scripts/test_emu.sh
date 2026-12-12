@@ -16,7 +16,9 @@
 #   test image (ADR-0035): scripts/build.sh --docker --emu-lf (build/emu-lf/; default
 #   scenarios test/emu/lf/*.toml); with --image usb, the USB test image (ADR-0037):
 #   scripts/build.sh --docker --emu-usb (build/emu-usb/; default scenarios
-#   test/emu/usb/*.toml)
+#   test/emu/usb/*.toml); with --image fwupdate, the firmware-update test image
+#   (ADR-0044): scripts/build.sh --docker --emu-fwupdate (build/emu-fwupdate/; default
+#   scenarios test/emu/fwupdate/*.toml)
 # Runs scripts/test_emu.py inside the pinned espressif/idf image (it provides
 # the Xtensa GDB) with the pinned, SHA-256-verified Linux esp-emu build for
 # this machine's architecture (scripts/install_esp_emu.sh). Logs:
@@ -65,7 +67,13 @@ if [[ "${1:-}" == "--image" ]]; then
             ELF=build/emu-usb/stark-one-emu-usb.elf
             BUILD_HINT="scripts/build.sh --docker --emu-usb"
             ;;
-        *) echo "ERROR: --image production|storage|radio|lf|usb" >&2; exit 2 ;;
+        fwupdate)
+            IMAGE=fwupdate
+            FIRMWARE=build/emu-fwupdate/merged-binary.bin
+            ELF=build/emu-fwupdate/stark-one-emu-fwupdate.elf
+            BUILD_HINT="scripts/build.sh --docker --emu-fwupdate"
+            ;;
+        *) echo "ERROR: --image production|storage|radio|lf|usb|fwupdate" >&2; exit 2 ;;
     esac
     shift 2
 fi
