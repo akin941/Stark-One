@@ -3,18 +3,18 @@
 # held again at the root it only buzzes (`ui: home at root`); OK+BACK
 # together is the reserved chord — logged, and nothing launches after it.
 name = "emu-v01-navigation"
-end_ms = 3950
+end_ms = 4150
 heap_min = 200000
 presses = [
-    { key = "DOWN", at_ms = 300, hold_ms = 60 },     # About -> Diagnostics
-    { key = "DOWN", at_ms = 450, hold_ms = 60 },     # -> Self-Test (row 3, STARK-0707)
-    { key = "DOWN", at_ms = 600, hold_ms = 60 },     # -> App Test (row 5)
-    { key = "OK", at_ms = 750, hold_ms = 60 },     # launch it
-    { key = "OK", at_ms = 1050, hold_ms = 60 },     # Confirm dialog
-    { key = "BACK", at_ms = 1350, hold_ms = 700 }, # long-BACK: home
-    { key = "BACK", at_ms = 2350, hold_ms = 700 }, # long-BACK at the root
-    { key = "OK", at_ms = 3250, hold_ms = 200 },   # OK+BACK chord
-    { key = "BACK", at_ms = 3280, hold_ms = 170 },
+    { key = "DOWN", at_ms = 500, hold_ms = 60 },     # About -> Diagnostics
+    { key = "DOWN", at_ms = 650, hold_ms = 60 },     # -> Self-Test (row 3, STARK-0707)
+    { key = "DOWN", at_ms = 800, hold_ms = 60 },     # -> App Test (row 5)
+    { key = "OK", at_ms = 950, hold_ms = 60 },     # launch it
+    { key = "OK", at_ms = 1250, hold_ms = 60 },     # Confirm dialog
+    { key = "BACK", at_ms = 1550, hold_ms = 700 }, # long-BACK: home
+    { key = "BACK", at_ms = 2550, hold_ms = 700 }, # long-BACK at the root
+    { key = "OK", at_ms = 3450, hold_ms = 200 },   # OK+BACK chord
+    { key = "BACK", at_ms = 3480, hold_ms = 170 },
 ]
 expect = [
     'menu: sel=5 "App Test"',
