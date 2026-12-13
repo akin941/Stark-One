@@ -603,6 +603,27 @@ inset and every label shifts right past them (`STARK_THEME_ICON_GAP`). `disabled
 stays a generic rendering state: nothing sets it from hardware before V0.5.
 `stark_app_t.icon` feeds the launcher.
 
+STARK-1602 specifics (the breadboard kit's 240x240 panel, ADR-0045): the height stays 240, so
+the status bar, the nine-row list and every vertical layout are unchanged; only the width
+narrows, from 40 to 30 cells of the 8-px font. Layouts take the width from
+`stark_ui_content_rect()` / `stark_display_width()`, never 320, and a screen that sizes text
+asks `stark_ui_text_cols(cell_w, list)`: the cells between the two `STARK_THEME_TEXT_X` insets,
+less the scroll bar with `list` (mono16: 38/37 at 320 px, 28/27 at 240; mono10: 50 at 320, 37
+at 240). The list menu gives the row to the value: a label that would run into its value, or
+touch it, keeps its whole glyphs up to one cell before the value, and a value wider than the
+row starts at the label inset. The dialog keeps its 280 px box where it fits with an 8 px
+margin each side; on a narrower content area the box is inset by that margin and shows up to
+seven message lines (`ui_dialog_layout_panel()`). Where a value would not fit 27 cells, an app
+shortens its wording rather than lose a digit, with a `NOTE:` at the site (I2C hints, notes
+and dumps of eight bytes a row; SPI and I2C result rows packed hex; GPIO's short measurement;
+the UART monitor's 12-byte hex and 37-character ASCII rows; Sub-GHz decodes twelve digits a row;
+an NFC record carried on into an indented second row; Self-Test's short summary and wrapped
+questions; the Storage, Modules, Diagnostics, Display Test, About and HID texts). At 320 px
+every screen draws exactly as before: the 320-px pins are unchanged. The host suites
+`test_ui_narrow*.c` run the same screens on a 240-px fake panel (`ui_port_set_width()`,
+`ui_port_narrow.h`): nothing is drawn right of the panel, each value-carrying text is compared
+glyph for glyph where the layout puts it, and the lists keep their nine rows and selection.
+
 Navigation contract, global and non-negotiable:
 
 | Key | Meaning |

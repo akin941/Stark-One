@@ -7,11 +7,14 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include "gfx_font.h"
 #include "stark_subghz.h"
 #include "subghz_rssi.h"
 #include "subghzapp.h"
 
-#define ROWS_MAX     18 /* a file view: 6 rows, 8 bins, the rest, and the list's 16 */
+#define ROWS_MAX                                                                                   \
+    20 /* a file view: 6 rows, 8 bins, the rest, and the list's 16; a decode on a                  \
+        * 240-px panel: 1 + 1 + 4 bursts of 1 + 3 hex rows + 1 (STARK-1602) */
 #define VALUE_SIZE   24
 #define LABEL_SIZE   20
 #define BAR_CELLS    12
@@ -331,8 +334,9 @@ static size_t row_text(bool enabled, const char *text)
     return row(s_labels[s_count], enabled);
 }
 
-#define DECODE_SHOWN     4u  /* distinct bursts the view lists; the log has them all */
-#define DECODE_HEX_CHARS 16u /* hex digits in a row */
+#define DECODE_SHOWN      4u  /* distinct bursts the view lists; the log has them all */
+#define DECODE_HEX_CHARS  16u /* hex digits in a row */
+#define DECODE_HEX_NARROW 12u /* ... where 16 and the clusters do not fit (240 px) */
 
 static const char *kind_label(uint8_t kind)
 {
@@ -357,6 +361,11 @@ static void decode_rows(void)
     if (r->unknown > 0) {
         value_unsigned(row("Unknown", true), "%lu", r->unknown);
     }
+    /* NOTE: a hex row and its clusters ("1200/2400 us") are 29 cells, more than a 240-px row. */
+    const size_t per =
+        DECODE_HEX_CHARS + 1u + 12u <= (size_t)stark_ui_text_cols(gfx_font_mono16.w, true)
+            ? DECODE_HEX_CHARS
+            : DECODE_HEX_NARROW;
     for (unsigned i = 0; i < r->n && i < DECODE_SHOWN; i++) {
         const subghz_dec_burst_t *b = &r->burst[i];
         char text[LABEL_SIZE];
@@ -364,9 +373,9 @@ static void decode_rows(void)
         (void)snprintf(text, sizeof text, "%s %u bits", kind_label(b->kind), (unsigned)b->bits);
         value_unsigned(row_text(true, text), "x%lu", b->repeats);
         subghz_dec_hex(b, hex, sizeof hex);
-        for (size_t at = 0, len = strlen(hex); at < len; at += DECODE_HEX_CHARS) {
+        for (size_t at = 0, len = strlen(hex); at < len; at += per) {
             char chunk[DECODE_HEX_CHARS + 1u];
-            (void)snprintf(chunk, sizeof chunk, "%.*s", (int)DECODE_HEX_CHARS, hex + at);
+            (void)snprintf(chunk, sizeof chunk, "%.*s", (int)per, hex + at);
             size_t hr = row_text(true, chunk);
             if (at == 0) {
                 if (b->kind == SUBGHZ_DEC_MANCHESTER) {

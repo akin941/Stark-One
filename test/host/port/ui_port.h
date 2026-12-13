@@ -32,6 +32,10 @@ size_t ui_port_render_count(void);
 gfx_rect_t ui_port_render_area(size_t i); /* as requested by stark_ui */
 void ui_port_set_band_h(int16_t band_h);  /* default: CONFIG_STARK_DISPLAY_BAND_H */
 void ui_port_display_fail_next(void);     /* next render returns STARK_ERR_TIMEOUT */
+/* The width stark_display_width() reports (STARK-1602: the 240x240 kit panel), at most and by
+ * default UI_PORT_W. The framebuffer keeps its UI_PORT_W stride: ui_port_pixel() and the hash see
+ * the columns right of a narrower panel, which nothing may draw (they stay UI_PORT_POISON). */
+void ui_port_set_width(int16_t w);
 bool ui_port_dump_ppm(const char *path);
 
 /* ---- buzzer --------------------------------------------------------- */

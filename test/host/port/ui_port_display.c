@@ -1,6 +1,8 @@
 /*
  * ui_port_display.c — host UI test port: stark_display.h over a 320x240
- * RGB565 framebuffer. stark_display_render() walks the area with the
+ * RGB565 framebuffer (a narrower panel, STARK-1602, reports a smaller width
+ * and fills only its left columns; the rest stay UI_PORT_POISON).
+ * stark_display_render() walks the area with the
  * production band arithmetic (display_bands.c), hands each band surface to
  * the callback exactly as the target does, then copies the band into the
  * framebuffer. Band buffers start poisoned, so a pixel a screen failed to
@@ -21,6 +23,7 @@ static uint16_t s_band[UI_PORT_W * UI_PORT_H];
 static gfx_rect_t s_renders[MAX_RENDERS];
 static size_t s_render_count;
 static int16_t s_band_h = CONFIG_STARK_DISPLAY_BAND_H;
+static int16_t s_w = UI_PORT_W; /* the width stark_display_width() reports */
 static bool s_fail_next;
 static bool s_ready;
 
@@ -48,7 +51,12 @@ stark_err_t stark_display_init(void)
 
 int16_t stark_display_width(void)
 {
-    return UI_PORT_W;
+    return s_w;
+}
+
+void ui_port_set_width(int16_t w)
+{
+    s_w = w > 0 && w <= UI_PORT_W ? w : UI_PORT_W;
 }
 
 int16_t stark_display_height(void)
@@ -78,7 +86,7 @@ stark_err_t stark_display_render(gfx_rect_t area, stark_render_fn fn, void *ctx)
         return STARK_ERR_TIMEOUT;
     }
     gfx_rect_t bands[MAX_BANDS];
-    size_t n = display_bands(area, UI_PORT_W, UI_PORT_H, s_band_h, bands, MAX_BANDS);
+    size_t n = display_bands(area, s_w, UI_PORT_H, s_band_h, bands, MAX_BANDS);
     for (size_t i = 0; i < n; i++) {
         const gfx_rect_t *b = &bands[i];
         size_t px = (size_t)b->w * (size_t)b->h;
@@ -103,7 +111,7 @@ const uint16_t *ui_port_fb(void)
 
 uint16_t ui_port_pixel(int x, int y)
 {
-    if (x < 0 || y < 0 || x >= UI_PORT_W || y >= UI_PORT_H) {
+    if (x < 0 || y < 0 || x >= UI_PORT_W || y >= UI_PORT_H) { /* storage, not s_w */
         return UI_PORT_POISON;
     }
     return s_fb[(size_t)y * UI_PORT_W + (size_t)x];

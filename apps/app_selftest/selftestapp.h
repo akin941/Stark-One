@@ -53,6 +53,9 @@ const char *stview_value(const strow_t *row, const stark_selftest_row_t *results
 /* The summary line for the home list: "7 pass  3 attested  0 fail  0 skip", and, while some checks
  * are not run, "6 pass  0 att  1 fail  1 skip  2 left" (a screen row holds 38 characters). */
 void stview_summary(const stark_selftest_row_t *results, size_t n, char *buf, size_t cap);
+/* The summary in at most 27 cells for a 240-px row (STARK-1602): "6 pass 3 att 1 fail 0 skip",
+ * and while checks are left "6 pass 0 att 1 fail 3 left" (the skips are in their rows). */
+void stview_summary_short(const stark_selftest_row_t *results, size_t n, char *buf, size_t cap);
 
 /* A result in words: "not run", "pass", "fail", "skip" or "attested". */
 const char *stview_result_word(stark_selftest_result_t r);

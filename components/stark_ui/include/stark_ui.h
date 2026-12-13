@@ -67,6 +67,15 @@ stark_err_t stark_ui_pop_to_root(void);
 /* The area below the status bar: where a screen draws (STARK-0103). */
 gfx_rect_t stark_ui_content_rect(void);
 
+/*
+ * The cells of a `cell_w`-pixel-wide monospace font (8 for gfx_font_mono16, 6 for mono10) one
+ * line of content holds between the text insets (STARK_THEME_TEXT_X on both sides); with `list`,
+ * a list menu row's, which also leaves room for the scroll bar. 37 list / 38 cells of mono16 on
+ * a 320-px panel, 27 / 28 on a 240-px one (STARK-1602): a screen whose value would not fit picks
+ * a shorter wording from it, so the 320-px layout keeps the long one.
+ */
+int16_t stark_ui_text_cols(int16_t cell_w, bool list);
+
 /* Adds `area` (logical coordinates) to s->damage (ui_damage_add()); empty
  * areas are ignored. */
 void stark_ui_invalidate(stark_screen_t *s, gfx_rect_t area);

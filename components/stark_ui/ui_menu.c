@@ -51,6 +51,40 @@ static gfx_rect_t row_rect(const ui_menu_t *m, size_t index)
                         STARK_THEME_ROW_H};
 }
 
+/*
+ * Where a label must end so it does not run into its row's value, which starts at *vx
+ * (STARK-1602: a 240-px row holds 27 cells). A label that ends at least a cell before the value
+ * is not limited (INT16_MAX), so every row that fits draws exactly as before. One that would
+ * collide with the value, or touch it, keeps its whole glyphs up to one cell before the value:
+ * the value is what the row is for. A value wider than the whole row moves to the label inset
+ * (*vx), hiding the label, and loses its end at the panel edge rather than its start.
+ */
+static int16_t label_limit(int16_t text_x, int16_t label_w, int16_t *vx)
+{
+    if (*vx < text_x) {
+        *vx = text_x;
+        return text_x;
+    }
+    const int16_t cell = gfx_font_mono16.w;
+    if (text_x + label_w + cell <= *vx) {
+        return INT16_MAX;
+    }
+    int16_t cells = (int16_t)((*vx - text_x - cell) / cell);
+    return (int16_t)(text_x + (cells > 0 ? cells * cell : 0));
+}
+
+/* gfx_text() in the menu font, with nothing drawn at or right of x_end. */
+static void text_until(gfx_surface_t *s, int16_t x, int16_t y, int16_t x_end, const char *text,
+                       uint16_t fg, uint16_t bg)
+{
+    gfx_rect_t saved = s->clip;
+    if (x_end < saved.x + saved.w) {
+        s->clip.w = (int16_t)(x_end > saved.x ? x_end - saved.x : 0);
+    }
+    (void)gfx_text(s, &gfx_font_mono16, x, y, text, fg, bg, true);
+    s->clip = saved;
+}
+
 static void draw_scrollbar(const ui_menu_t *m, gfx_surface_t *s)
 {
     gfx_rect_t list = list_rect();
@@ -105,14 +139,18 @@ static void menu_render(stark_screen_t *self, gfx_surface_t *s)
             }
             text_x = STARK_THEME_TEXT_X + UI_MENU_ICON_SIZE + STARK_THEME_ICON_GAP;
         }
-        (void)gfx_text(s, &gfx_font_mono16, text_x, (int16_t)(r.y + STARK_THEME_ROW_TEXT_Y),
-                       it->label, fg, bg, true);
         const char *value = m->value != NULL ? m->value(i, m->ctx) : NULL;
+        int16_t ty = (int16_t)(r.y + STARK_THEME_ROW_TEXT_Y);
+        int16_t label_end = INT16_MAX; /* the surface's clip is the only limit */
+        int16_t vx = 0;
         if (value != NULL) {
-            int16_t vx =
+            vx =
                 (int16_t)(r.x + r.w - STARK_THEME_TEXT_X - gfx_text_width(&gfx_font_mono16, value));
-            (void)gfx_text(s, &gfx_font_mono16, vx, (int16_t)(r.y + STARK_THEME_ROW_TEXT_Y), value,
-                           fg, bg, true);
+            label_end = label_limit(text_x, gfx_text_width(&gfx_font_mono16, it->label), &vx);
+        }
+        text_until(s, text_x, ty, label_end, it->label, fg, bg);
+        if (value != NULL) {
+            (void)gfx_text(s, &gfx_font_mono16, vx, ty, value, fg, bg, true);
         }
     }
     if (overflows(m)) {

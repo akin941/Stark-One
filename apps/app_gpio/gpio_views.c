@@ -232,3 +232,38 @@ bool gpioview_adjust(gpioapp_cfg_t *c, gpioview_row_t k, int dir)
             return false;
     }
 }
+
+void gpioview_meas_short(const stark_lab_meas_t *m, char *buf, size_t n)
+{
+    unsigned duty = m->duty_x10;
+    switch (m->status) {
+        case STARK_LAB_MEAS_OK:
+            if (m->hz_x100 >= 100000u) {
+                (void)snprintf(buf, n, "%u.%03ukHz %u.%u%%", (unsigned)(m->hz_x100 / 100000u),
+                               (unsigned)((m->hz_x100 % 100000u) / 100u), duty / 10u, duty % 10u);
+            } else {
+                (void)snprintf(buf, n, "%u.%02uHz %u.%u%%", (unsigned)(m->hz_x100 / 100u),
+                               (unsigned)(m->hz_x100 % 100u), duty / 10u, duty % 10u);
+            }
+            break;
+        case STARK_LAB_MEAS_TOO_FAST:
+            (void)snprintf(buf, n, "> 50 kHz");
+            break;
+        case STARK_LAB_MEAS_TOO_SLOW:
+            (void)snprintf(buf, n, "< 1 Hz");
+            break;
+        case STARK_LAB_MEAS_NO_SIGNAL:
+            (void)snprintf(buf, n, "%s", m->steady_high ? "steady high" : "steady low");
+            break;
+        case STARK_LAB_MEAS_OVERFLOW:
+            (void)snprintf(buf, n, "too many edges");
+            break;
+        case STARK_LAB_MEAS_GLITCH:
+            (void)snprintf(buf, n, "glitches");
+            break;
+        case STARK_LAB_MEAS_INVALID:
+        default:
+            (void)snprintf(buf, n, "bad timestamps");
+            break;
+    }
+}

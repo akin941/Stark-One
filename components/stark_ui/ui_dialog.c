@@ -115,8 +115,8 @@ static stark_err_t open_dialog(bool alert, const char *title, const char *messag
     s_dlg.ctx = ctx;
     (void)ui_utf8_copy(s_dlg.title, sizeof s_dlg.title, title);
     (void)ui_utf8_copy(s_dlg.message, sizeof s_dlg.message, message);
-    ui_dialog_layout(TITLE_FONT, BODY_FONT, HINT_FONT, s_dlg.title, s_dlg.message,
-                     stark_ui_content_rect(), &s_dlg.lay);
+    ui_dialog_layout_panel(TITLE_FONT, BODY_FONT, HINT_FONT, s_dlg.title, s_dlg.message,
+                           stark_ui_content_rect(), &s_dlg.lay);
     s_dlg.screen = (stark_screen_t){.name = s_dlg.title,
                                     .on_event = dialog_event,
                                     .on_exit = dialog_exit,

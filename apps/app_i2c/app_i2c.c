@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "gfx_font.h"
 #include "i2capp.h"
 #include "stark_app.h"
 #include "stark_event.h"
@@ -28,10 +29,11 @@
 #define SCAN_ROWS_MAX                                                                              \
     24u /* a bus has a handful of devices; the rest is one line saying how many                    \
          */
-#define ITEMS_MAX  (SCAN_ROWS_MAX + 2u)
-#define LABEL_MAX  12u /* "Device 0x68" */
-#define STATUS_MAX 16u
-#define NO_SEL     SIZE_MAX
+#define DUMP_ROWS_MAX (STARK_LAB_I2C_DUMP_SIZE / 8u) /* a dump on a narrow panel: 8 bytes a row */
+#define ITEMS_MAX     (SCAN_ROWS_MAX + 2u > DUMP_ROWS_MAX ? SCAN_ROWS_MAX + 2u : DUMP_ROWS_MAX)
+#define LABEL_MAX     12u /* "Device 0x68" */
+#define STATUS_MAX    16u
+#define NO_SEL        SIZE_MAX
 
 typedef enum { VIEW_HOME, VIEW_SCAN, VIEW_DEVICE, VIEW_READ, VIEW_WRITE, VIEW_DUMP } view_t;
 typedef enum { PENDING_NONE, PENDING_WRITE, PENDING_DUMP } pending_t;
@@ -71,6 +73,13 @@ static i2capp_edit_t edit_kind(void)
 }
 
 /* ---- rows of each view ------------------------------------------------------------------- */
+
+/* The cells a row has for its label, the gap and its value (STARK-1602: 37 on a 320-px panel, 27
+ * on a 240-px one). */
+static size_t row_cols(void)
+{
+    return (size_t)stark_ui_text_cols(gfx_font_mono16.w, true);
+}
 
 static void fill_home(void)
 {
@@ -113,20 +122,27 @@ static void fill_edit(void)
     s_row_count = i2cview_rows(edit_kind(), &s_cfg, s_result_len, s_rows);
     for (size_t i = 0; i < s_row_count; i++) {
         bool note = s_rows[i].kind == I2CROW_NOTE;
-        s_items[i] =
-            (ui_menu_item_t){.label = note ? i2cview_note(edit_kind()) : i2cview_label(&s_rows[i]),
-                             .disabled = note || s_rows[i].kind == I2CROW_RESULT};
+        s_items[i] = (ui_menu_item_t){.label = note ? i2cview_note_fit(edit_kind(), row_cols())
+                                                    : i2cview_label(&s_rows[i]),
+                                      .disabled = note || s_rows[i].kind == I2CROW_RESULT};
     }
     s_item_count = s_row_count;
 }
 
+static size_t dump_per_row(void)
+{
+    return i2cview_dump_per_row(row_cols());
+}
+
 static void fill_dump(void)
 {
-    for (size_t i = 0; i < I2CAPP_DUMP_ROWS; i++) {
-        i2cview_dump_label(i, s_labels[i], LABEL_MAX);
+    size_t per = dump_per_row();
+    size_t rows = STARK_LAB_I2C_DUMP_SIZE / per;
+    for (size_t i = 0; i < rows; i++) {
+        i2cview_dump_label_n(i, per, s_labels[i], LABEL_MAX);
         s_items[i] = (ui_menu_item_t){.label = s_labels[i]};
     }
-    s_item_count = I2CAPP_DUMP_ROWS;
+    s_item_count = rows;
 }
 
 static void fill(view_t view)
@@ -171,18 +187,37 @@ static const char *value_of(size_t index, void *ctx)
                 return buf;
             }
             return NULL;
-        case VIEW_SCAN:
-            return index < s_scan.n && index < SCAN_ROWS_MAX
-                       ? stark_lab_i2c_hint(s_scan.addr[index])
-                       : NULL;
+        case VIEW_SCAN: {
+            const char *hint = index < s_scan.n && index < SCAN_ROWS_MAX
+                                   ? stark_lab_i2c_hint(s_scan.addr[index])
+                                   : NULL;
+            size_t label = strlen(s_items[index].label) + 1u;
+            if (hint == NULL || label >= row_cols()) {
+                return hint;
+            }
+            i2cview_hint_fit(hint, row_cols() - label, buf, sizeof buf);
+            return buf;
+        }
         case VIEW_DEVICE:
             return NULL;
         case VIEW_READ:
-        case VIEW_WRITE:
-            return i2cview_value(&s_rows[index], &s_cfg, s_result, s_result_len, s_status, buf,
-                                 sizeof buf);
+        case VIEW_WRITE: {
+            const char *v = i2cview_value(&s_rows[index], &s_cfg, s_result, s_result_len, s_status,
+                                          buf, sizeof buf);
+            if (v != NULL && s_rows[index].kind == I2CROW_RESULT &&
+                strlen(s_items[index].label) + 1u + strlen(v) > row_cols()) {
+                /* NOTE: eight bytes spaced do not fit beside their label on a 240-px row; packed
+                 * they do, as in the dump. */
+                size_t from = (size_t)s_rows[index].idx * 8u;
+                size_t left = from < s_result_len ? s_result_len - from : 0u;
+                (void)stark_lab_i2c_hex_packed(s_result + from, left < 8u ? left : 8u, buf,
+                                               sizeof buf);
+                return buf;
+            }
+            return v;
+        }
         case VIEW_DUMP:
-            i2cview_dump_value(s_dump, index, buf, sizeof buf);
+            i2cview_dump_value_n(s_dump, index, dump_per_row(), buf, sizeof buf);
             return buf;
         default:
             return NULL;

@@ -46,7 +46,7 @@ typedef struct {
 
 /*
  * items must outlive the menu. Rows are 24 px below the status bar (nine
- * visible on 320x240) with the selection inverted and a scroll indicator at
+ * visible on 320x240 and on 240x240) with the selection inverted and a scroll indicator at
  * the right edge while the list overflows. Header rows are drawn in the
  * accent colour and skipped like disabled ones; when any item has an icon,
  * icons sit at the text inset and every label shifts right past them. Keys: UP/DOWN (press and
@@ -54,7 +54,10 @@ typedef struct {
  * BACK is left to stark_ui (pop). With `adjust` set, LEFT/RIGHT (press and
  * repeat) adjust the selected item instead of paging (a refusal buzzes);
  * with `value` set, each row shows its value right-aligned — a menu with
- * neither renders exactly as before (STARK-0205). Every selection change logs
+ * neither renders exactly as before (STARK-0205). A label that would run
+ * into its value (a narrow panel, STARK-1602) keeps its whole glyphs up to
+ * one cell before the value; a value wider than the row starts at the label
+ * inset and loses its end. Every selection change logs
  * `menu: sel=<n> "<label>"` at INFO and repaints only the two rows involved
  * unless the window scrolled.
  */

@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "gfx_font.h"
 #include "stark_app.h"
 #include "stark_caps.h"
 #include "stark_event.h"
@@ -56,8 +57,9 @@ static stark_lab_info_t s_info;
 static bool s_level_read;
 static char s_probe[12];
 static char s_last_state[12];
-static char s_meas[40]; /* the Measure row's text */
-static act_t s_pending; /* the action the confirmation is for */
+static char s_meas[40];       /* the Measure row's text */
+static char s_meas_short[24]; /* the same result for a 240-px row (STARK-1602) */
+static act_t s_pending;       /* the action the confirmation is for */
 
 /* the pulse or the measurement on the worker: the UI task alone starts it, the worker alone
  * writes `err` (and `meas`) */
@@ -318,6 +320,7 @@ static void measured(void)
 {
     if (s_job.err == STARK_OK) {
         stark_lab_meas_text(&s_job.meas, s_meas, sizeof s_meas);
+        gpioview_meas_short(&s_job.meas, s_meas_short, sizeof s_meas_short);
         STARK_LOGI("gpioapp", "pin %d measure %s", s_pin, s_meas);
     } else {
         s_meas[0] = '\0';
@@ -481,11 +484,16 @@ static const char *value_of(size_t index, void *ctx)
     if (index >= s_kind_count) {
         return NULL;
     }
+    /* NOTE: a result is only ever longer than a 240-px row when it is the last measurement, the
+     * one s_meas_short holds. */
+    bool fits = strlen(gpioview_label(s_kinds[index], s_info.mode == STARK_LAB_MODE_PWM)) + 1u +
+                    strlen(s_meas) <=
+                (size_t)stark_ui_text_cols(gfx_font_mono16.w, true);
     const gpioview_t v = {.cfg = &s_cfg,
                           .info = &s_info,
                           .level_read = s_level_read,
                           .probe = s_probe,
-                          .meas = s_meas};
+                          .meas = fits ? s_meas : s_meas_short};
     return gpioview_value(s_kinds[index], &v, buf, sizeof buf);
 }
 

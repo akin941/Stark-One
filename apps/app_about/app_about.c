@@ -25,6 +25,20 @@
 #define N_ROWS   7
 
 static char s_rows[N_ROWS][48]; /* "Firmware  " + a 31-char app version fits */
+
+/* Each row's label with its padding. NOTE: a 240-px panel holds 28 cells, so its labels are
+ * shorter and a 21-character version ("v1.0-3-gabc1234-dirty") still fits (STARK-1602). */
+static const char *const k_label_wide[N_ROWS] = {"Firmware  ", "ESP-IDF   ", "Chip      ",
+                                                 "Flash     ", "Board     ", "Free heap ",
+                                                 "Uptime    "};
+static const char *const k_label_narrow[N_ROWS] = {"FW     ", "IDF    ", "Chip   ", "Flash  ",
+                                                   "Board  ", "Heap   ", "Uptime "};
+
+static const char *label(int row)
+{
+    return stark_ui_text_cols(gfx_font_mono16.w, false) >= 38 ? k_label_wide[row]
+                                                              : k_label_narrow[row];
+}
 static esp_timer_handle_t s_timer;
 static stark_screen_t s_screen;
 
@@ -40,8 +54,8 @@ static void refresh_dynamic(void)
     char up[24];
     unsigned heap = (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     (void)ui_format_uptime((uint64_t)(esp_timer_get_time() / 1000000), up, sizeof up);
-    snprintf(s_rows[ROW_HEAP], sizeof s_rows[0], "Free heap %u B", heap);
-    snprintf(s_rows[ROW_UP], sizeof s_rows[0], "Uptime    %s", up);
+    snprintf(s_rows[ROW_HEAP], sizeof s_rows[0], "%s%u B", label(ROW_HEAP), heap);
+    snprintf(s_rows[ROW_UP], sizeof s_rows[0], "%s%s", label(ROW_UP), up);
     STARK_LOGI("about", "heap=%u uptime=%s", heap, up);
 }
 
@@ -73,12 +87,12 @@ static stark_err_t about_start(void **state)
     esp_chip_info(&chip);
     uint32_t flash = 0;
     (void)esp_flash_get_size(NULL, &flash);
-    snprintf(s_rows[0], sizeof s_rows[0], "Firmware  %s", esp_app_get_description()->version);
-    snprintf(s_rows[1], sizeof s_rows[0], "ESP-IDF   %s", esp_get_idf_version());
-    snprintf(s_rows[2], sizeof s_rows[0], "Chip      %s rev %u.%u", CONFIG_IDF_TARGET,
+    snprintf(s_rows[0], sizeof s_rows[0], "%s%s", label(0), esp_app_get_description()->version);
+    snprintf(s_rows[1], sizeof s_rows[0], "%s%s", label(1), esp_get_idf_version());
+    snprintf(s_rows[2], sizeof s_rows[0], "%s%s rev %u.%u", label(2), CONFIG_IDF_TARGET,
              (unsigned)(chip.revision / 100), (unsigned)(chip.revision % 100));
-    snprintf(s_rows[3], sizeof s_rows[0], "Flash     %" PRIu32 " MB", flash / (1024u * 1024u));
-    snprintf(s_rows[4], sizeof s_rows[0], "Board     %s", stark_board_name());
+    snprintf(s_rows[3], sizeof s_rows[0], "%s%" PRIu32 " MB", label(3), flash / (1024u * 1024u));
+    snprintf(s_rows[4], sizeof s_rows[0], "%s%s", label(4), stark_board_name());
     STARK_LOGI("about", "board=%s flash=%" PRIu32 "MB chip=%s", stark_board_name(),
                flash / (1024u * 1024u), CONFIG_IDF_TARGET);
     refresh_dynamic();

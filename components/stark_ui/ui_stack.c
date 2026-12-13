@@ -81,6 +81,16 @@ gfx_rect_t stark_ui_content_rect(void)
                         (int16_t)(stark_display_height() - STARK_THEME_STATUSBAR_H)};
 }
 
+int16_t stark_ui_text_cols(int16_t cell_w, bool list)
+{
+    if (cell_w <= 0) {
+        return 0;
+    }
+    int32_t w = (int32_t)stark_display_width() - 2 * STARK_THEME_TEXT_X -
+                (list ? STARK_THEME_SCROLLBAR_W : 0);
+    return (int16_t)(w > 0 ? w / cell_w : 0);
+}
+
 /* ---- stack ------------------------------------------------------------ */
 
 static stark_screen_t *top(void)

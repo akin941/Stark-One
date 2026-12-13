@@ -49,6 +49,19 @@ static void format_rows(char rows[ROWS][ROW_CHARS])
     (void)snprintf(rows[8], ROW_CHARS, "Events      %lu pub %lu drop %lu peak",
                    (unsigned long)d.ev_published, (unsigned long)d.ev_dropped,
                    (unsigned long)d.ev_max_depth);
+    const size_t cols = (size_t)stark_ui_text_cols(gfx_font_mono10.w, false);
+    if (strlen(rows[8]) > cols) {
+        /* NOTE: on a 240-px panel (37 cells) large counts lose the label's padding, then the
+         * label itself ("pub", "drop" and "peak" still say what they count), never a digit. */
+        (void)snprintf(rows[8], ROW_CHARS, "Events %lu pub %lu drop %lu peak",
+                       (unsigned long)d.ev_published, (unsigned long)d.ev_dropped,
+                       (unsigned long)d.ev_max_depth);
+    }
+    if (strlen(rows[8]) > cols) {
+        (void)snprintf(rows[8], ROW_CHARS, "%lu pub %lu drop %lu peak",
+                       (unsigned long)d.ev_published, (unsigned long)d.ev_dropped,
+                       (unsigned long)d.ev_max_depth);
+    }
     (void)snprintf(rows[9], ROW_CHARS, "Uptime      %lu s", (unsigned long)d.uptime_s);
     (void)snprintf(rows[11], ROW_CHARS, "Task         stack free (B)");
     stark_diag_task_t tasks[MAX_TASKS];

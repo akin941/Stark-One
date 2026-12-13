@@ -103,9 +103,23 @@ void uartview_stats_text(const stark_lab_uart_stats_t *st, char *buf, size_t n)
     (void)snprintf(buf, n, "rx %s  err %s  lost %s", rx, err, lost);
 }
 
+#define ROW_BYTES_HEX   16u
+#define ROW_BYTES_ASCII 48u
+
+static size_t s_row_cells = ROW_BYTES_ASCII;
+
+void uartview_set_row_cells(size_t cells)
+{
+    s_row_cells = cells > 3u ? cells : 3u; /* at least one byte as hex */
+}
+
 size_t uartview_per_row(bool hex)
 {
-    return hex ? 16u : 48u;
+    if (hex) {
+        size_t fit = (s_row_cells + 1u) / 3u; /* "xx " per byte, no space after the last */
+        return fit < ROW_BYTES_HEX ? fit : ROW_BYTES_HEX;
+    }
+    return s_row_cells < ROW_BYTES_ASCII ? s_row_cells : ROW_BYTES_ASCII;
 }
 
 size_t uartview_total_rows(bool hex, size_t count)
