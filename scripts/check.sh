@@ -78,12 +78,16 @@ check "no-wokwi-mention" \
 check "gpio-centralized" bash -c '
     violations=$(grep -rlE "driver/(gpio|spi_master|ledc|i2c)\.h" main/ components/ apps/ 2>/dev/null \
         | grep -v "^components/stark_board/" | grep -v "^components/stark_hal/" \
-        | grep -vx "components/stark_module/stark_module_spi.c")
+        | grep -vx "components/stark_module/stark_module_spi.c" \
+        | grep -vx "components/stark_nfc_transport/nfc_transport_spi.c")
     # NOTE: stark_module_spi.c is the third sanctioned SPI2 user (STARK-0503 AC 3, ARCHITECTURE
-    # section 8) and may include spi_master.h, and only that driver header.
-    if grep -qE "driver/(gpio|ledc|i2c)\.h" components/stark_module/stark_module_spi.c 2>/dev/null; then
-        violations="$violations components/stark_module/stark_module_spi.c"
-    fi
+    # section 8), and the RC522 port nfc_transport_spi.c another (STARK-1603, ADR-0045); each
+    # may include spi_master.h, and only that driver header.
+    for f in components/stark_module/stark_module_spi.c components/stark_nfc_transport/nfc_transport_spi.c; do
+        if grep -qE "driver/(gpio|ledc|i2c)\.h" "$f" 2>/dev/null; then
+            violations="$violations $f"
+        fi
+    done
     hal_violations=$(grep -rlE "driver/(spi_master|i2c)\.h" components/stark_hal/ 2>/dev/null || true)
     if [[ -n "$violations" || -n "$hal_violations" ]]; then
         if [[ -n "$violations" ]]; then

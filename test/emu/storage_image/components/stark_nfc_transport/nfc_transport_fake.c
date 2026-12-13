@@ -82,3 +82,29 @@ stark_err_t stark_nfc_transport_read(uint8_t *buf, size_t len, uint32_t timeout_
     follow_pokes();
     return fake_pn532_read(buf, len);
 }
+
+/* No RC522 on the test image (esp-emu models none, STARK-1603): the PN532 above is the
+ * emulator-verified reader, so the SPI port reports the board has none. */
+stark_err_t stark_nfc_transport_spi_open(void)
+{
+    return STARK_ERR_NOT_SUPPORTED;
+}
+
+void stark_nfc_transport_spi_close(void)
+{}
+
+stark_err_t stark_nfc_transport_spi_write(uint8_t reg, const uint8_t *buf, size_t len)
+{
+    (void)reg;
+    (void)buf;
+    (void)len;
+    return STARK_ERR_STATE;
+}
+
+stark_err_t stark_nfc_transport_spi_read(uint8_t reg, uint8_t *buf, size_t len)
+{
+    (void)reg;
+    (void)buf;
+    (void)len;
+    return STARK_ERR_STATE;
+}

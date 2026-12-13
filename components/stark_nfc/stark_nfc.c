@@ -1,9 +1,10 @@
 /*
  * stark_nfc.c — the NFC service's target port (stark_nfc.h): binds the pure
- * PN532 driver to stark_nfc_transport and FreeRTOS time, and runs the NFC
- * task. Every PN532 command after init is issued by that task, so the driver
- * is never shared; the pure poll state machine and reader decide what it
- * does (STARK-0403). Target-only.
+ * PN532 driver (or, when no PN532 answers, the RC522 driver, STARK-1603) to
+ * stark_nfc_transport and FreeRTOS time, and runs the NFC task. Every reader
+ * command after init is issued by that task, so the driver is never shared;
+ * the pure poll state machine and reader decide what it does (STARK-0403).
+ * Target-only.
  */
 #include "stark_nfc.h"
 #include <stdatomic.h>
@@ -13,11 +14,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "nfc_frontend.h"
 #include "nfc_ident.h"
 #include "nfc_poll.h"
 #include "nfc_reader.h"
 #include "nfc_writer.h"
 #include "pn532.h"
+#include "rc522.h"
 #include "sdkconfig.h"
 #include "stark_event.h"
 #include "stark_log.h"
@@ -26,6 +29,9 @@
 #define NFC_CORE 0 /* the UI task runs on core 1 */
 
 static pn532_t s_pn532;
+static rc522_t s_rc522;
+static nfc_frontend_t s_fe; /* the PN532's, or the RC522's once one was found instead */
+static bool s_rc522_active;
 static _Atomic int s_module = STARK_NFC_NOT_FITTED;
 static atomic_bool s_want_poll;
 
@@ -77,6 +83,20 @@ static void io_delay(void *ctx, uint32_t ms)
 
 static const pn532_io_t k_io = {io_write, io_read, io_now, io_delay, NULL};
 
+static stark_err_t rc_write(void *ctx, uint8_t reg, const uint8_t *buf, size_t len)
+{
+    (void)ctx;
+    return stark_nfc_transport_spi_write(reg, buf, len);
+}
+
+static stark_err_t rc_read(void *ctx, uint8_t reg, uint8_t *buf, size_t len)
+{
+    (void)ctx;
+    return stark_nfc_transport_spi_read(reg, buf, len);
+}
+
+static const rc522_io_t k_rc522_io = {rc_write, rc_read, io_now, io_delay, NULL};
+
 static void publish(int32_t what)
 {
     stark_event_t e = {.type = STARK_EVT_SYSTEM};
@@ -120,7 +140,7 @@ static void apply_field(void)
     if (want == s_field || stark_nfc_module() != STARK_NFC_READY) {
         return;
     }
-    if (pn532_field(&s_pn532, want) != STARK_OK) {
+    if (s_fe.field(s_fe.ctx, want) != STARK_OK) {
         return; /* the next poll's error counts towards a module loss */
     }
     s_field = want;
@@ -137,10 +157,8 @@ static void poll_once(uint32_t now)
         if (!nfc_poll_recover_due(&s_poll, now)) {
             return;
         }
-        uint8_t ic = 0;
-        uint8_t ver = 0;
-        uint8_t rev = 0;
-        stark_err_t err = pn532_detect(&s_pn532, &ic, &ver, &rev);
+        nfc_chip_t chip;
+        stark_err_t err = s_fe.detect(s_fe.ctx, &chip);
         if (nfc_poll_recovered(&s_poll, err, now) == NFC_POLL_BACK) {
             atomic_store(&s_module, STARK_NFC_READY);
             s_field = false; /* detection leaves it off; apply_field() turns it on again */
@@ -151,10 +169,10 @@ static void poll_once(uint32_t now)
     }
     bool found = false;
     nfc_tag_t tag;
-    stark_err_t err = nfc_reader_poll(&s_pn532, &found, &tag);
+    stark_err_t err = nfc_reader_poll(&s_fe, &found, &tag);
     switch (nfc_poll_result(&s_poll, err, found, &tag, now)) {
         case NFC_POLL_TAG:
-            nfc_reader_read(&s_pn532, &tag, &s_work);
+            nfc_reader_read(&s_fe, &tag, &s_work);
             set_tag(&s_work);
             log_tag(&s_work);
             publish(STARK_NFC_EVT_TAG);
@@ -176,7 +194,7 @@ static void poll_once(uint32_t now)
             break;
     }
     if (found) {
-        nfc_reader_release(&s_pn532);
+        nfc_reader_release(&s_fe);
     }
 }
 
@@ -184,7 +202,7 @@ static void poll_once(uint32_t now)
 static void write_once(uint32_t now)
 {
     uint16_t pages = 0;
-    stark_err_t err = nfc_writer_write(&s_pn532, &s_write_tag, s_write_msg, s_write_len, &pages);
+    stark_err_t err = nfc_writer_write(&s_fe, &s_write_tag, s_write_msg, s_write_len, &pages);
     atomic_store(&s_write_err, err);
     if (err == STARK_OK) {
         STARK_LOGI("nfc", "write ok %u pages", (unsigned)pages);
@@ -206,7 +224,7 @@ static void dump_once(void)
     bool has = s_has_tag;
     tag = s_snap.tag;
     (void)xSemaphoreGive(s_lock);
-    stark_err_t err = has ? nfc_reader_dump(&s_pn532, &tag, s_dump_out) : STARK_ERR_NOT_FOUND;
+    stark_err_t err = has ? nfc_reader_dump(&s_fe, &tag, s_dump_out) : STARK_ERR_NOT_FOUND;
     atomic_store(&s_dump_err, err);
     if (err == STARK_OK) {
         STARK_LOGI("nfc", "dump %u pages", (unsigned)s_dump_out->n_pages);
@@ -217,11 +235,30 @@ static void dump_once(void)
     publish(err == STARK_OK ? STARK_NFC_EVT_DUMP_DONE : STARK_NFC_EVT_DUMP_FAILED);
 }
 
+static void log_found(const nfc_chip_t *chip)
+{
+    if (s_rc522_active) {
+        STARK_LOGI("nfc", "rc522 version=0x%02X", (unsigned)chip->ver);
+    } else {
+        STARK_LOGI("nfc", "pn532 fw %u.%u", (unsigned)chip->ver, (unsigned)chip->rev);
+    }
+}
+
+/* Does the reader answer? The PN532 by an address ACK, the RC522 (SPI has no ACK) by
+ * its VersionReg. */
+static bool reader_answers(void)
+{
+    if (s_rc522_active) {
+        return rc522_present(&s_rc522) == STARK_OK;
+    }
+    return stark_nfc_transport_present(CONFIG_STARK_NFC_I2C_TIMEOUT_MS) == STARK_OK;
+}
+
 /* No app polls: follow the reader, field off (STARK-0504). */
 static void idle_once(void)
 {
     bool ready = stark_nfc_module() == STARK_NFC_READY;
-    bool answered = stark_nfc_transport_present(CONFIG_STARK_NFC_I2C_TIMEOUT_MS) == STARK_OK;
+    bool answered = reader_answers();
     switch (nfc_idle_step(&s_idle, answered, ready)) {
         case NFC_IDLE_LOST:
             atomic_store(&s_module, STARK_NFC_LOST);
@@ -229,20 +266,22 @@ static void idle_once(void)
             publish(STARK_NFC_EVT_MODULE);
             break;
         case NFC_IDLE_DETECT: {
-            uint8_t ic = 0;
-            uint8_t ver = 0;
-            uint8_t rev = 0;
-            stark_err_t err = pn532_detect(&s_pn532, &ic, &ver, &rev);
+            nfc_chip_t chip;
+            stark_err_t err = s_fe.detect(s_fe.ctx, &chip);
             if (err == STARK_OK) {
                 s_idle_err = STARK_OK;
                 s_field = false; /* detection leaves it off */
                 nfc_poll_init(&s_poll);
                 atomic_store(&s_module, STARK_NFC_READY);
-                STARK_LOGI("nfc", "pn532 fw %u.%u", (unsigned)ver, (unsigned)rev);
+                log_found(&chip);
                 publish(STARK_NFC_EVT_MODULE);
             } else if (err != s_idle_err) {
                 s_idle_err = err; /* something answers, and it is not a reader we can use */
-                STARK_LOGW("nfc", "device at 0x24 is not usable: %s", stark_err_str(err));
+                if (s_rc522_active) {
+                    STARK_LOGW("nfc", "rc522 is not usable: %s", stark_err_str(err));
+                } else {
+                    STARK_LOGW("nfc", "device at 0x24 is not usable: %s", stark_err_str(err));
+                }
             }
             break;
         }
@@ -385,42 +424,82 @@ stark_err_t stark_nfc_take(stark_nfc_read_t *out)
     return has ? STARK_OK : STARK_ERR_NOT_FOUND;
 }
 
-stark_err_t stark_nfc_init(void)
+/*
+ * The RC522 on SPI2, tried only when no PN532 answers (ADR-0045). True when one is ready;
+ * quiet when the board has no RC522 wired, so a PN532 board logs exactly as before.
+ */
+static bool try_rc522(void)
 {
-    stark_err_t err = stark_nfc_transport_open();
-    if (err == STARK_ERR_NOT_SUPPORTED) {
-        atomic_store(&s_module, STARK_NFC_NOT_FITTED);
-        STARK_LOGI("nfc", "not fitted");
-        return STARK_OK;
+    if (stark_nfc_transport_spi_open() != STARK_OK) {
+        return false;
     }
+    rc522_bind(&s_rc522, &k_rc522_io);
+    uint8_t version = 0;
+    stark_err_t err = rc522_detect(&s_rc522, &version);
     if (err != STARK_OK) {
-        atomic_store(&s_module, STARK_NFC_ABSENT);
-        STARK_LOGW("nfc", "no module (%s)", stark_err_str(err));
-        return STARK_OK;
+        if (err == STARK_ERR_NOT_SUPPORTED) {
+            STARK_LOGW("nfc", "unexpected rc522 version 0x%02X", (unsigned)version);
+        } else {
+            STARK_LOGI("nfc", "no rc522 (%s)", stark_err_str(err));
+        }
+        stark_nfc_transport_spi_close();
+        return false;
     }
-    pn532_bind(&s_pn532, &k_io);
+    nfc_frontend_rc522(&s_fe, &s_rc522);
+    s_rc522_active = true;
+    atomic_store(&s_module, STARK_NFC_READY);
+    STARK_LOGI("nfc", "rc522 version=0x%02X", (unsigned)version);
+    return true;
+}
+
+static stark_err_t start_task(void)
+{
     nfc_poll_init(&s_poll);
-    s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
-    uint8_t ic = 0;
-    uint8_t ver = 0;
-    uint8_t rev = 0;
-    err = pn532_detect(&s_pn532, &ic, &ver, &rev);
-    if (err == STARK_OK) {
-        atomic_store(&s_module, STARK_NFC_READY);
-        STARK_LOGI("nfc", "pn532 fw %u.%u", (unsigned)ver, (unsigned)rev);
-    } else if (err == STARK_ERR_NOT_SUPPORTED) {
-        atomic_store(&s_module, STARK_NFC_ABSENT);
-        s_idle_err = err;
-        STARK_LOGW("nfc", "unexpected chip 0x%02x", (unsigned)ic);
-    } else {
-        atomic_store(&s_module, STARK_NFC_ABSENT);
-        STARK_LOGI("nfc", "no module (%s)", stark_err_str(err));
+    if (s_lock == NULL) {
+        s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
     }
     /* The task runs with or without a reader: it notices one arriving (STARK-0504). */
     s_task = xTaskCreateStaticPinnedToCore(nfc_task, "stark_nfc",
                                            (uint32_t)(sizeof s_stack / sizeof s_stack[0]), NULL,
                                            CONFIG_STARK_NFC_TASK_PRIO, s_stack, &s_tcb, NFC_CORE);
     return s_task != NULL ? STARK_OK : STARK_ERR_NO_MEM;
+}
+
+stark_err_t stark_nfc_init(void)
+{
+    stark_err_t err = stark_nfc_transport_open();
+    if (err == STARK_ERR_NOT_SUPPORTED) {
+        if (try_rc522()) {
+            return start_task();
+        }
+        atomic_store(&s_module, STARK_NFC_NOT_FITTED);
+        STARK_LOGI("nfc", "not fitted");
+        return STARK_OK;
+    }
+    if (err != STARK_OK) {
+        if (try_rc522()) {
+            return start_task();
+        }
+        atomic_store(&s_module, STARK_NFC_ABSENT);
+        STARK_LOGW("nfc", "no module (%s)", stark_err_str(err));
+        return STARK_OK;
+    }
+    pn532_bind(&s_pn532, &k_io);
+    nfc_frontend_pn532(&s_fe, &s_pn532);
+    nfc_chip_t chip;
+    err = s_fe.detect(s_fe.ctx, &chip);
+    if (err == STARK_OK) {
+        atomic_store(&s_module, STARK_NFC_READY);
+        log_found(&chip);
+    } else if (err == STARK_ERR_NOT_SUPPORTED) {
+        atomic_store(&s_module, STARK_NFC_ABSENT);
+        s_idle_err = err;
+        STARK_LOGW("nfc", "unexpected chip 0x%02x", (unsigned)chip.ic);
+    } else if (err != STARK_ERR_NOT_FOUND || !try_rc522()) {
+        atomic_store(&s_module, STARK_NFC_ABSENT);
+        STARK_LOGI("nfc", "no module (%s)", stark_err_str(err));
+    }
+    return start_task();
 }
 
 stark_nfc_module_t stark_nfc_module(void)

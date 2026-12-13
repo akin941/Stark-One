@@ -41,6 +41,7 @@ static void io_delay(void *ctx, uint32_t ms)
 
 static const pn532_io_t k_io = {io_write, io_read, io_now, io_delay, NULL};
 static pn532_t s_d;
+static nfc_frontend_t s_fe; /* the reader's seam over s_d (STARK-1603) */
 static stark_nfc_read_t s_read;
 static uint8_t s_msg[NFC_NDEF_MAX + 16];
 
@@ -53,6 +54,7 @@ void setUp(void)
 {
     fake_pn532_reset();
     pn532_bind(&s_d, &k_io);
+    nfc_frontend_pn532(&s_fe, &s_d);
     TEST_ASSERT_EQUAL(STARK_OK, pn532_field(&s_d, true));
 }
 
@@ -84,9 +86,9 @@ static void read_back(void)
 {
     bool found = false;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     TEST_ASSERT_TRUE(found);
-    nfc_reader_read(&s_d, &tag, &s_read);
+    nfc_reader_read(&s_fe, &tag, &s_read);
     TEST_ASSERT_EQUAL(STARK_OK, s_read.read_err);
 }
 
@@ -111,7 +113,7 @@ static void test_uri_written_and_read_back(void)
     nfc_tag_t tag = tag_of(place(BLANK_215));
     size_t n = uri_message("https://example.com/stark");
     uint16_t pages = 0;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_d, &tag, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_fe, &tag, s_msg, n, &pages));
     TEST_ASSERT_EQUAL((2 + n + 1 + 3) / 4, pages);
     read_back();
     TEST_ASSERT_TRUE(s_read.ndef_present);
@@ -132,7 +134,7 @@ static void test_text_over_an_existing_message(void)
     TEST_ASSERT_EQUAL(STARK_OK, ndef_text_make("en", "STARK ONE lab", payload, sizeof payload, &r));
     size_t n = ndef_encode(&r, 1, s_msg, sizeof s_msg);
     uint16_t pages = 0;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_d, &tag, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_fe, &tag, s_msg, n, &pages));
     read_back();
     TEST_ASSERT_EQUAL_MEMORY(s_msg, s_read.ndef, n);
 }
@@ -144,10 +146,10 @@ static void test_capacity_boundary(void)
     uint16_t cap = nfc_t2_ndef_capacity(496); /* NTAG215: CC size 0x3E */
     memset(s_msg, 0xA5, sizeof s_msg);
     uint16_t pages = 0;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_d, &tag, s_msg, cap, &pages));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_fe, &tag, s_msg, cap, &pages));
     read_back();
     TEST_ASSERT_EQUAL(cap, s_read.ndef_len);
-    TEST_ASSERT_EQUAL(STARK_ERR_NO_SPACE, nfc_writer_write(&s_d, &tag, s_msg, cap + 1u, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_NO_SPACE, nfc_writer_write(&s_fe, &tag, s_msg, cap + 1u, &pages));
     TEST_ASSERT_EQUAL(0, pages);
 }
 
@@ -156,16 +158,16 @@ static void test_refusals_write_nothing(void)
     uint16_t pages = 0;
     size_t n = uri_message("https://example.org/lab");
     nfc_tag_t ro = tag_of(place(READ_ONLY));
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_SUPPORTED, nfc_writer_write(&s_d, &ro, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_SUPPORTED, nfc_writer_write(&s_fe, &ro, s_msg, n, &pages));
     nfc_tag_t bad = tag_of(place(BAD_MAGIC));
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_SUPPORTED, nfc_writer_write(&s_d, &bad, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_SUPPORTED, nfc_writer_write(&s_fe, &bad, s_msg, n, &pages));
     nfc_tag_t blank = tag_of(&k_fake_catalog[BLANK_215].tag);
     place(0); /* another tag in the field than the one confirmed */
-    TEST_ASSERT_EQUAL(STARK_ERR_STATE, nfc_writer_write(&s_d, &blank, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_STATE, nfc_writer_write(&s_fe, &blank, s_msg, n, &pages));
     fake_pn532_tag(NULL);
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_writer_write(&s_d, &blank, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_writer_write(&s_fe, &blank, s_msg, n, &pages));
     nfc_tag_t classic = tag_of(place(CLASSIC_1K)); /* refuses the unauthenticated CC read */
-    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_writer_write(&s_d, &classic, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_writer_write(&s_fe, &classic, s_msg, n, &pages));
     TEST_ASSERT_EQUAL(0, fake_pn532_stats()->writes);
 }
 
@@ -180,7 +182,7 @@ static void test_vanish_after_each_page(void)
         place(BLANK_215);
         fake_pn532_vanish_after(k);
         uint16_t pages = 0;
-        stark_err_t err = nfc_writer_write(&s_d, &tag, s_msg, n, &pages);
+        stark_err_t err = nfc_writer_write(&s_fe, &tag, s_msg, n, &pages);
         if (err == STARK_OK) {
             completed = true;
             TEST_ASSERT_GREATER_THAN(4, k);
@@ -198,11 +200,11 @@ static void test_faults_mid_write(void)
     size_t n = uri_message("https://example.com/stark");
     fake_pn532_fault(FAKE_BAD_DCS, 2);
     uint16_t pages = 0;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_d, &tag, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_writer_write(&s_fe, &tag, s_msg, n, &pages));
     read_back();
     TEST_ASSERT_EQUAL_MEMORY(s_msg, s_read.ndef, n);
     fake_pn532_fault(FAKE_BUS_ERROR, -1);
-    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_writer_write(&s_d, &tag, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_writer_write(&s_fe, &tag, s_msg, n, &pages));
 }
 
 /* Lock bits the CC does not mention: the writes are ignored, the read-back
@@ -215,7 +217,7 @@ static void test_locked_pages_caught_by_read_back(void)
     nfc_tag_t tag = tag_of(&t);
     size_t n = uri_message("https://example.com/stark");
     uint16_t pages = 0;
-    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_writer_write(&s_d, &tag, s_msg, n, &pages));
+    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_writer_write(&s_fe, &tag, s_msg, n, &pages));
 }
 
 /* The TLV page by page: header, message, Terminator, zero padding. */

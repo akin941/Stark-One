@@ -904,6 +904,9 @@ stark_err_t        stark_nfc_write_ndef(const uint8_t *uid, uint8_t uid_len,
 stark_err_t stark_nfc_transport_open(void);  /* PN532 at 0x24 on stark_board_i2c_bus() */
 stark_err_t stark_nfc_transport_write(const uint8_t *buf, size_t len, uint32_t timeout_ms);
 stark_err_t stark_nfc_transport_read(uint8_t *buf, size_t len, uint32_t timeout_ms);
+stark_err_t stark_nfc_transport_spi_open(void); /* RC522 on SPI2 at nfc_spi_cs (STARK-1603) */
+stark_err_t stark_nfc_transport_spi_write(uint8_t reg, const uint8_t *buf, size_t len);
+stark_err_t stark_nfc_transport_spi_read(uint8_t reg, uint8_t *buf, size_t len);
 ```
 
 The pure core owns every decision: `ndef.c` (NDEF, STARK-0401), `pn532_frame.c` (frames,
@@ -953,6 +956,29 @@ Host tests inject `test/fake/fake_pn532.c`; the emulator test
 image substitutes `stark_nfc_transport` with one built on the same fake
 (`check_emu_image.py` allows exactly that and the medium). No production file names the
 fake.
+
+**The RC522 frontend (STARK-1603, ADR-0045).** The reader, writer and dump talk to a
+frontend (`nfc_frontend.h`, private): `detect`, `field`, `poll` (one 106 kbit/s type A
+target → UID/ATQA/SAK), `exchange` (a frame to the selected tag), `release`, plus a `ctx`;
+reselect stays generic (poll again, compare the UID). `nfc_frontend_pn532()` wraps the
+PN532 driver with exactly the commands the reader issued before (InListPassiveTarget,
+InDataExchange, InRelease). `nfc_frontend_rc522()` wraps `rc522.c`, a pure MFRC522 driver
+over a register-level io: soft reset and VersionReg (0x91/0x92 genuine, 0x88/0x12/0xB2
+clones), WUPA, bit-oriented anticollision and select over cascade levels 1..3 (BCC,
+cascade tag 0x88), CRC_A computed in software both ways, the 4-bit ACK/NAK, HLTA, a 25 ms
+chip timer for "no answer" and a 50 ms deadline for a chip that never finishes. RF trouble
+during a poll is "no tag", as the PN532 reports a failed activation. It never writes
+MFAuthent, never handles a key and never switches Crypto1 on: Classic and ISO-DEP are
+identified only, as on the PN532 path. `stark_nfc_init()` detects the PN532 first, exactly
+as before; only when that is `NOT_FOUND` (or the board has no I²C) and the board wires
+`nfc_spi_cs` does it open the SPI port (4 MHz, mode 0, RST pulsed) and try the RC522,
+logging `nfc: rc522 version=0x92`. The idle check then reads VersionReg instead of probing
+an address. Host tests run the same catalogue, dump, write and vanish flows through it
+against `test/fake/fake_rc522.c` (a register model with up to two tags; it counts
+MFAuthent so the tests prove it never comes).
+NOTE: the PN532 remains the emulator-verified path — esp-emu models no RC522, and the test
+image's substitute transport reports no SPI reader. The RC522 path is host-tested only and
+UNVERIFIED on hardware until the kit's bring-up (timing, CollPos with RxAlign, clones).
 
 ### 6.9f `stark_module` (L3) and `stark_module_transport` (L1) — STARK-0501…0505, ADR-0021
 
@@ -1315,7 +1341,7 @@ breakout (`0x0B01`, `0x00000008`).
 | `stark_storage` | V0.2 | Implemented (§6.9b, STARK-0201…0203, 0206): mount state machine, task, medium port, removal, eject, file helpers, log file |
 | `stark_settings` | V0.2 | Implemented (§6.9c, STARK-0204); edited in the Settings app (STARK-0205), which commits on exit |
 | `stark_ir` | V0.3 | Codec core, RX and gated TX implemented (§6.9d, STARK-0301…0304); the IR app (Lab category, receive + save, STARK-0305); browse/replay per STARK-0306 |
-| `stark_nfc` + `stark_nfc_transport` | V0.4 | NDEF, PN532 framing and driver, transport and detection implemented (§6.9e, STARK-0401/0402); the rest planned (ADR-0020, TASKS STARK-0403…0405). Pure L2 cores in `stark_nfc` — NDEF, PN532 framing and protocol driver over an **injected** transport, Type 2 operations, identification, poll state machine, reader, writer, dump format — and the L3 NFC task (polling only while an app asks; RF field off otherwise). `stark_nfc_transport` (L1) is the only code on the I²C bus: ESP-IDF `i2c_master` to the PN532 at 0x24 on `stark_board_i2c_bus()`. Tests inject `test/fake/fake_pn532.c`; the emulator test image substitutes the transport component with one built on it. No raw-command passthrough, no authentication, emulation or UID writes |
+| `stark_nfc` + `stark_nfc_transport` | V0.4 | NDEF, PN532 framing and driver, transport and detection implemented (§6.9e, STARK-0401/0402); the rest planned (ADR-0020, TASKS STARK-0403…0405). Pure L2 cores in `stark_nfc` — NDEF, PN532 framing and protocol driver over an **injected** transport, Type 2 operations, identification, poll state machine, reader, writer, dump format — and the L3 NFC task (polling only while an app asks; RF field off otherwise). `stark_nfc_transport` (L1) is the only code on the I²C bus: ESP-IDF `i2c_master` to the PN532 at 0x24 on `stark_board_i2c_bus()`. Tests inject `test/fake/fake_pn532.c`; the emulator test image substitutes the transport component with one built on it. STARK-1603: a frontend seam (`nfc_frontend.h`) and a pure MFRC522 driver (`rc522.c`, host-tested against `test/fake/fake_rc522.c`) behind the same reader/writer/dump, tried only when no PN532 answers; `stark_nfc_transport` gains the RC522's SPI2 port (`nfc_transport_spi.c`). UNVERIFIED on hardware; the emulator keeps the PN532 path. No raw-command passthrough, no authentication, emulation or UID writes |
 | `stark_module` + `stark_module_transport` | V0.5 | Descriptor, discovery, capabilities, arbitration and the IR/NFC retrofit implemented (§6.9f, STARK-0501…0504); the inspector and gated launcher implemented (STARK-0505); ADR-0009 revisit per STARK-0506 (ADR-0021). Enumerates expansion modules (I²C ID EEPROM), introduces capability bits and `caps_required`, arbitrates bus/CS. A capability is effective only once a driver confirms it. Tests inject `test/fake/fake_24c02.c`; the emulator test image substitutes the transport. **Nothing of this exists before V0.5** — no bits, no fields, no stubs |
 | `stark_subghz` + `stark_subghz_transport` | V0.6 | Chip detection, the 433 MHz register profiles and the capability implemented (§6.9g, STARK-0601); RSSI meter, band scan and the Sub-GHz app implemented (§6.9g, STARK-0602); raw capture, the `rf` file, save and the saved view implemented (§6.9g, STARK-0603); the generic PWM/PPM/Manchester decoders and the read-only analysis view implemented (§6.9g, STARK-0604); the fixed transmit policy and the gated replay of a saved capture implemented (§6.9g, STARK-0605). Tests inject `test/fake/fake_cc1101.c`; the emulator test image substitutes the transport |
 | `stark_lab` + `stark_lab_transport` | V0.7 | Pin safety, the pad calls and the fifth and last test-image substitution implemented (§6.9h, STARK-0701); the GPIO app with PWM and pulse outputs implemented (§6.9h, STARK-0702); frequency and duty measurement from timestamped edges implemented (§6.9h, STARK-0703); the I²C scanner implemented (§6.9h, STARK-0704); the UART tool implemented (§6.9h, STARK-0705); the SPI probe implemented (§6.9h, STARK-0706); the self-test is implemented in `stark_diag` and the root (§6.9a, STARK-0707). Tests inject `test/fake/fake_lab.c`; the emulator test image substitutes the transport. **V0.7 is complete (software / lab-protocol verified, STARK-0708):** the soak, the measurements and the restated budget are in docs/measurements.md and ADR-0023's 0708 addendum, the physical half is ROADMAP V1 exit 13 (`docs/bringup/v1-labtools.md`) |
@@ -1346,7 +1372,7 @@ app_main()
  ├─ selftest_target_init()                 – registers the ten self-test checks and the report export (STARK-0707)
  ├─ stark_storage_init()                   – storage task; mounts in the background (STARK-0201)
  ├─ stark_ir_init()                        – RMT RX channel + IR task, RX off (STARK-0303)
- ├─ stark_nfc_init()                       – PN532 detection on the I2C bus, field off (STARK-0402)
+ ├─ stark_nfc_init()                       – PN532 detection on I2C, else an RC522 on SPI2, field off (STARK-0402/1603)
  ├─ stark_module_init()                    – slots read twice, then a 1 s polling task (STARK-0502)
  ├─ stark_lab_init()                       – opens the lab transport, logs the pins on offer; no task (STARK-0701)
  └─ stark_subghz_init()                    – the Sub-GHz task: claims a slot that declares a radio (STARK-0601)
@@ -1384,7 +1410,8 @@ asserts on the **presence and ordering** of that line, never on the number in it
   task), `stark_storage_medium` (the microSD, called only from `stark_storage` under
   its mutex — the storage task or an app worker) and `stark_module_spi.c` (a claimed
   module's driver, STARK-0503; the CC1101's, through `stark_subghz_transport`, STARK-0601; the lab's SPI probe, through
-  `stark_lab_transport` and a lease on a function-less slot, STARK-0706). ESP-IDF's `spi_master` bus lock keeps their transactions
+  `stark_lab_transport` and a lease on a function-less slot, STARK-0706), plus the kit's RC522 NFC reader
+  (`nfc_transport_spi.c`, called only from the NFC task, STARK-1603). ESP-IDF's `spi_master` bus lock keeps their transactions
   apart; `check_layers.py` fails any other direct SPI2 use (the probe calls `stark_module_spi_*`, never the driver).
 * Only the event bus crosses task boundaries. No shared mutable globals between tasks.
 * All allocation happens during init. The render and input paths are allocation-free.
@@ -1440,10 +1467,10 @@ to set differently (ADR-0010).
   | --- | --- |
   | universal | `stark_err` (any layer may require it; it requires nothing) |
   | L0 | `stark_board` |
-  | L1 | `stark_hal`, `stark_log`, `stark_storage_medium` (the SD port, ADR-0018), `stark_nfc_transport` (the PN532's I²C port, ADR-0020), `stark_module_transport` (ID EEPROMs' I²C port, ADR-0021), `stark_wifi_transport` (the esp_wifi promiscuous port, receive-only, ADR-0027/0028), `stark_ble_transport` (the NimBLE observer port, receive-only, ADR-0029), `stark_usb_transport` (the native USB port as one HID keyboard, esp_tinyusb, installed only from the HID app, ADR-0036/0037), `stark_usb_msc` (the `fwstage` volume as one USB MSC interface, installed only when the Firmware Update app arms it, ADR-0042) |
+  | L1 | `stark_hal`, `stark_log`, `stark_storage_medium` (the SD port, ADR-0018), `stark_nfc_transport` (the PN532's I²C port, ADR-0020, and the RC522's SPI port, ADR-0045), `stark_module_transport` (ID EEPROMs' I²C port, ADR-0021), `stark_wifi_transport` (the esp_wifi promiscuous port, receive-only, ADR-0027/0028), `stark_ble_transport` (the NimBLE observer port, receive-only, ADR-0029), `stark_usb_transport` (the native USB port as one HID keyboard, esp_tinyusb, installed only from the HID app, ADR-0036/0037), `stark_usb_msc` (the `fwstage` volume as one USB MSC interface, installed only when the Firmware Update app arms it, ADR-0042) |
   | (L3, a port) | `stark_subghz_transport` (the CC1101's SPI and GDO port, ADR-0022), `stark_lf_transport` (the LF module's carrier, envelope and 1-Wire port, read-only, ADR-0034/0035) and `stark_lab_transport` (the lab's pad, I²C, SPI and UART port, ADR-0023): hardware ports like the three above, but they use `stark_module`'s lease, SPI device or table, so they are classed L3 and reach `stark_module` over a same-layer edge |
   | L2 | `stark_gfx` (surfaces, primitives, text) `stark_onewire` (CRC-8, ROM search, DS18B20, the read-only command table, STARK-1103, ADR-0034) — the all-pure components |
-  | L3 | `stark_event`, `stark_input` (each an L2 core plus an L3 port), `stark_display`, `stark_buzzer`, `stark_diag`, `stark_storage` (L2 core + L3 task), `stark_settings` (L2 core + L3 NVS port), `stark_ir` (L2 codec core + L3 RMT port), `stark_nfc` (L2 NFC core + L3 PN532 task), `stark_module` (L2 descriptor and discovery core + L3 task), `stark_subghz` (L2 register, driver and service cores + L3 task), `stark_lab` (L2 pad cores + L3 service, STARK-0701), `stark_wifi` (L2 dissector/survey/wifi_svc cores + L3 service task, STARK-1001…1005/ADR-0028), `stark_ble` (L2 ble_adv/ble_svc cores + L3 service task, STARK-1002…1006/ADR-0029), `stark_lf` (L2 Manchester/EM4100/HID decoders and the module-owner decision + the L3 binding that holds the LF module's lease, STARK-1101…1104/ADR-0034/0035), `stark_hid` (L2 key map, reports, parser, policy, runner and session + the L3 binding that owns the USB stack, STARK-1201…1205/ADR-0036), `stark_power` (the L2 idle policy + the L3 service that owns the backlight level and filters the waking key through `stark_ui`'s hooks, STARK-1301/1302, ADR-0038), `stark_fwupdate` (the L2 staged-image verifier, its SHA-256, the update state machine and verify-then-write, STARK-1502/1503; the L3 service and OTA adapter `stark_fwupdate.c`, the only `esp_ota` includer, ADR-0040/0041) |
+  | L3 | `stark_event`, `stark_input` (each an L2 core plus an L3 port), `stark_display`, `stark_buzzer`, `stark_diag`, `stark_storage` (L2 core + L3 task), `stark_settings` (L2 core + L3 NVS port), `stark_ir` (L2 codec core + L3 RMT port), `stark_nfc` (L2 NFC core + L3 PN532/RC522 task), `stark_module` (L2 descriptor and discovery core + L3 task), `stark_subghz` (L2 register, driver and service cores + L3 task), `stark_lab` (L2 pad cores + L3 service, STARK-0701), `stark_wifi` (L2 dissector/survey/wifi_svc cores + L3 service task, STARK-1001…1005/ADR-0028), `stark_ble` (L2 ble_adv/ble_svc cores + L3 service task, STARK-1002…1006/ADR-0029), `stark_lf` (L2 Manchester/EM4100/HID decoders and the module-owner decision + the L3 binding that holds the LF module's lease, STARK-1101…1104/ADR-0034/0035), `stark_hid` (L2 key map, reports, parser, policy, runner and session + the L3 binding that owns the USB stack, STARK-1201…1205/ADR-0036), `stark_power` (the L2 idle policy + the L3 service that owns the backlight level and filters the waking key through `stark_ui`'s hooks, STARK-1301/1302, ADR-0038), `stark_fwupdate` (the L2 staged-image verifier, its SHA-256, the update state machine and verify-then-write, STARK-1502/1503; the L3 service and OTA adapter `stark_fwupdate.c`, the only `esp_ota` includer, ADR-0040/0041) |
   | L4 | `stark_ui`, `stark_app` |
   | L5 | every `apps/app_*` |
   | root | `main` — the composition root, may require anything |

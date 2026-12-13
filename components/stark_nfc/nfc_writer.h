@@ -1,6 +1,6 @@
 /*
  * nfc_writer.h — private to stark_nfc: writing an NDEF message to a Type 2
- * tag (TASKS.md STARK-0404, ADR-0020 §5). Pure, over the PN532 driver.
+ * tag (TASKS.md STARK-0404, ADR-0020 §5). Pure, over a frontend (nfc_frontend.h).
  *
  * Only the tag the user confirmed (same UID), only with a CC that grants
  * write access, only from page 4 and only inside the CC's data area: never
@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "nfc_types.h"
-#include "pn532.h"
+#include "nfc_frontend.h"
 #include "stark_err.h"
 
 /*
@@ -22,5 +22,5 @@
  * read-back failed, or the read-back differs (the tag may hold a partial
  * write — never reported as done). *pages: pages written.
  */
-stark_err_t nfc_writer_write(pn532_t *d, const nfc_tag_t *expect, const uint8_t *msg, size_t len,
-                             uint16_t *pages);
+stark_err_t nfc_writer_write(const nfc_frontend_t *fe, const nfc_tag_t *expect, const uint8_t *msg,
+                             size_t len, uint16_t *pages);

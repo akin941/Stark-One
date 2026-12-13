@@ -13,6 +13,13 @@ config STARK_NFC_I2C_TIMEOUT_MS
     range 5 1000
     default 50
 
+config STARK_NFC_SPI_HZ
+    int "NFC: RC522 SPI clock (Hz)"
+    range 100000 10000000
+    default 4000000
+    help
+        The MFRC522 supports up to 10 MHz; 4 MHz tolerates breadboard wiring (ADR-0045).
+
 config STARK_NFC_POLL_MS
     int "NFC: poll period while an app polls (ms)"
     range 100 2000
