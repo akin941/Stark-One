@@ -493,7 +493,12 @@ full-size SD module, an IR receiver and an LED driver, six keys, a buzzer and an
 
 **Tasks:** STARK-1600 … STARK-1605 in [TASKS.md](TASKS.md).
 
-**Status: in progress, opened 2026-12-13 (STARK-1600).**
+**Status: software complete (build-verified / host-tested), 2026-12-13.**
+* Exits 1–4 are met: the kit image builds in CI (`firmware-kit`); 13 narrow-layout suites and 19
+  RC522 tests run on the host; every emulator scene is unchanged; the guide and its PDF are in
+  `docs/bringup/kit/`.
+* Exit 5 is the owner's bring-up and is not claimed: the panel's colour/orientation defaults, the
+  RC522's timing and the shared-MISO behaviour are UNVERIFIED until the guide's checklist is run.
 
 ---
 

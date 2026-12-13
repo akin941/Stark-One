@@ -8543,6 +8543,27 @@ narrow layout, every check and emulator image green, and README/ROADMAP carrying
 
 **Deps.** STARK-1601 … 1604.
 
+**As built (2026-12-13).** ADR-0045.
+
+* **STARK-1601.** `board_devkitc1_kit.c` holds the kit's pin table, and `board_init.c` is now shared
+  by both boards. SPI3 serves a panel with its own bus, using mode 3 when the panel has no CS.
+  `stark_board_validate` gains two rules: the panel's bus pins are both set or both -1, and a panel
+  without CS has its own bus. The ST7789 driver is ESP-IDF's built-in `esp_lcd_new_panel_st7789`.
+  The kit defaults are RGB order, inversion on, no swap, no mirror and gaps 0, all to be confirmed
+  at bring-up. The default board's boot `int_min` is unchanged at 207 940 B.
+* **STARK-1602.** `stark_ui_text_cols()`, a list-row rule that cuts a label one cell before its
+  value, and a narrow dialog layout. Fourteen apps shorten or wrap where a value would be lost, each
+  with a NOTE. There are 13 `test_ui_narrow*` suites, and every frame at 320 px is pixel-identical.
+* **STARK-1603.** The frontend seam (`nfc_frontend.h`) puts PN532 and RC522 behind one interface.
+  `rc522.c` is pure. `nfc_transport_spi.c` is the RC522's port on SPI2. The fakes assert that
+  MFAuthent is never written. The new tests are `stark_rc522_tests` (10) and
+  `stark_nfc_rc522_tests` (9). All 9 NFC emulator scenes pass unchanged.
+* **STARK-1604.** `docs/bringup/kit/wiring.html` is rendered to a 14-page `wiring.pdf` by
+  `scripts/render_kit_pdf.sh`. The guide marks what could not be verified: the regulator's rating,
+  the SD and IR module pin orders, and MISO release.
+* **Checks.** Host tests: 134 of 134. `check.sh`, fmt and tidy are clean. The production and kit
+  builds have 0 warnings, and `v0-boot` and `v01-navigation` pass.
+
 ---
 
 ## Task hygiene rules for the implementing agent

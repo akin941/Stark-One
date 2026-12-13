@@ -81,6 +81,15 @@ architecture, own module standard, own PCB, own enclosure.
 > * **What is left for V1.** The battery waits for the V1 parts. The backlight current and the
 >   timings on hardware are V1 gates (`docs/bringup/v1-power.md`, ROADMAP V1 exit 17).
 >
+> **V1 breadboard kit: software complete (2026-12-13; STARK-1600 … 1605, ADR-0045).** The
+> owner's parts run the same firmware as a board variant (`scripts/build.sh --kit`):
+> * a DevKitC-1 N16R8;
+> * a 1.3" ST7789 240×240 panel on its own SPI bus;
+> * an RC522 reader beside the PN532 path.
+>
+> Every screen lays out at 240 px. The build guide, in Turkish with a PDF, is in
+> [docs/bringup/kit/](docs/bringup/kit/). Nothing on the kit's hardware is verified yet.
+>
 > **V2 USB firmware update: complete (software / emulator-verified, 2026-12-12; STARK-1500 … 1507,
 > ADR-0040 … ADR-0044).**
 > * **What it does.** The owner arms Update firmware, and the device shows one removable disk on
