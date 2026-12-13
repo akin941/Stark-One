@@ -628,7 +628,7 @@ esp-emu's flash is not real flash, so no duration below says anything about the 
 | Figure | Value | Source | State |
 | --- | --- | --- | --- |
 | Internal RAM at the app's open (`fw-open` int) | 210 576 B, the same in all four boots of the soak | `soak/v15-soak` | ✅ emulator |
-| Lowest internal `int_min`, check and apply | 200 452 B, during the apply: 452 B above the floor (the 4 KB read-back buffer and the FAT mount) | `v15-fw-apply`, `soak/v15-soak` (14 points) | ✅ emulator; ADR-0044 revisit trigger |
+| Lowest internal `int_min`, check and apply | 200 452 B at STARK-1507. It is 202 564 B since STARK-1605, which moved the NFC, I2C and Sub-GHz view tables to PSRAM after the narrow layout crossed the floor | `v15-fw-apply`, `soak/v15-soak` | ✅ emulator; ADR-0044 revisit trigger met and answered |
 | `fw-check` and `fw-apply` int, pass to pass | spread 0 B over three passes | `soak/v15-soak` | ✅ emulator |
 | Production boot `int_min` with the dual-OTA layout and the MSC path linked | 207 940 B | `v0-boot` | ✅ emulator |
 | Production binary | 1 420 064 B in a 4 MB slot | `build/stark-one.bin` | ✅ build |

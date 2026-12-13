@@ -7,6 +7,7 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include "esp_attr.h"
 #include "gfx_font.h"
 #include "stark_subghz.h"
 #include "subghz_rssi.h"
@@ -27,9 +28,11 @@ static bool s_ready;
 static bool s_seen_ready; /* a module was ready at some point in this session */
 static uint32_t s_hz = SGAPP_DEFAULT_HZ;
 static subghz_mod_t s_mod = SUBGHZ_MOD_OOK;
-static ui_menu_item_t s_items[ROWS_MAX];
-static char s_values[ROWS_MAX][VALUE_SIZE];
-static char s_labels[ROWS_MAX][LABEL_SIZE];
+/* NOTE: view tables live in PSRAM (STARK-1605): the narrow layout grew them, and the
+ * 200000 B internal floor has no room left (ADR-0044 revisit trigger). */
+static EXT_RAM_BSS_ATTR ui_menu_item_t s_items[ROWS_MAX];
+static EXT_RAM_BSS_ATTR char s_values[ROWS_MAX][VALUE_SIZE];
+static EXT_RAM_BSS_ATTR char s_labels[ROWS_MAX][LABEL_SIZE];
 static bool s_has_value[ROWS_MAX];
 static size_t s_count;
 static size_t s_again_row = NO_ROW;
