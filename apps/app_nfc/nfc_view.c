@@ -23,7 +23,8 @@ static bool s_has_tag;
  * 200000 B internal floor has no room left (ADR-0044 revisit trigger). */
 static EXT_RAM_BSS_ATTR ui_menu_item_t s_items[ROWS_MAX];
 static EXT_RAM_BSS_ATTR char s_labels[NDEF_MAX_RECORDS + 1][LABEL_SIZE];
-static EXT_RAM_BSS_ATTR char s_more[NDEF_MAX_RECORDS][LABEL_SIZE]; /* a record's second row on a narrow panel */
+static EXT_RAM_BSS_ATTR char s_more[NDEF_MAX_RECORDS]
+                                   [LABEL_SIZE]; /* a record's second row on a narrow panel */
 static char s_values[4][24];
 static EXT_RAM_BSS_ATTR const char *s_value_of[ROWS_MAX];
 static size_t s_count;
