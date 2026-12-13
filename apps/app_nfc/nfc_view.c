@@ -19,11 +19,13 @@
  * UI task, and nothing else touches it (ADR-0042 §5). */
 static EXT_RAM_BSS_ATTR stark_nfc_read_t s_read;
 static bool s_has_tag;
-static ui_menu_item_t s_items[ROWS_MAX];
-static char s_labels[NDEF_MAX_RECORDS + 1][LABEL_SIZE];
-static char s_more[NDEF_MAX_RECORDS][LABEL_SIZE]; /* a record's second row on a narrow panel */
+/* NOTE: view tables live in PSRAM (STARK-1605): the narrow layout grew them, and the
+ * 200000 B internal floor has no room left (ADR-0044 revisit trigger). */
+static EXT_RAM_BSS_ATTR ui_menu_item_t s_items[ROWS_MAX];
+static EXT_RAM_BSS_ATTR char s_labels[NDEF_MAX_RECORDS + 1][LABEL_SIZE];
+static EXT_RAM_BSS_ATTR char s_more[NDEF_MAX_RECORDS][LABEL_SIZE]; /* a record's second row on a narrow panel */
 static char s_values[4][24];
-static const char *s_value_of[ROWS_MAX];
+static EXT_RAM_BSS_ATTR const char *s_value_of[ROWS_MAX];
 static size_t s_count;
 static size_t s_write_row = (size_t)-1;
 static size_t s_save_row = (size_t)-1;

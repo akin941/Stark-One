@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "esp_attr.h"
 #include "gfx_font.h"
 #include "i2capp.h"
 #include "stark_app.h"
@@ -44,8 +45,10 @@ enum { DEV_HEADER, DEV_READ, DEV_DUMP, DEV_WRITE, DEV_ROWS };
 static view_t s_view;
 static ui_menu_t s_menu;
 static bool (*s_menu_event)(stark_screen_t *self, const stark_event_t *e);
-static ui_menu_item_t s_items[ITEMS_MAX];
-static char s_labels[ITEMS_MAX][LABEL_MAX];
+/* NOTE: view tables live in PSRAM (STARK-1605): the narrow layout grew them, and the
+ * 200000 B internal floor has no room left (ADR-0044 revisit trigger). */
+static EXT_RAM_BSS_ATTR ui_menu_item_t s_items[ITEMS_MAX];
+static EXT_RAM_BSS_ATTR char s_labels[ITEMS_MAX][LABEL_MAX];
 static size_t s_item_count;
 
 static uint32_t s_hz = STARK_LAB_I2C_SPEED_100K;

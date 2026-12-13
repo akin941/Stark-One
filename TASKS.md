@@ -8561,6 +8561,11 @@ narrow layout, every check and emulator image green, and README/ROADMAP carrying
 * **STARK-1604.** `docs/bringup/kit/wiring.html` is rendered to a 14-page `wiring.pdf` by
   `scripts/render_kit_pdf.sh`. The guide marks what could not be verified: the regulator's rating,
   the SD and IR module pin orders, and MISO release.
+* **The floor.** CI caught that the narrow layout's row tables and the RC522 state cost 815 B of
+  internal statics. That put the fwupdate image's apply at `int_min` 199 620 B, under the floor:
+  the ADR-0044 revisit trigger. The NFC, I2C and Sub-GHz view tables moved to PSRAM
+  (`EXT_RAM_BSS_ATTR`), as STARK-1503 did for the IR lists. The apply's lowest `int_min` is now
+  202 564 B. The floor is not lowered.
 * **Checks.** Host tests: 134 of 134. `check.sh`, fmt and tidy are clean. The production and kit
   builds have 0 warnings, and `v0-boot` and `v01-navigation` pass.
 
