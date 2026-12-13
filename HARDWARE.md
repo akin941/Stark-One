@@ -94,7 +94,9 @@ One bus, `SPI2_HOST`, shared by panel / SD / Sub-GHz with independent CS lines.
 
 * `stark_board_init()` calls `spi_bus_initialize(SPI2_HOST, …)` once; devices attach
   afterwards.
-* Max transfer size sized for one band: `320 × BAND_H × 2` bytes (default 25 600).
+* Max transfer size sized for one band: `STARK_DISPLAY_WIDTH × BAND_H × 2` bytes (default
+  320 × 40 × 2 = 25 600; the panel width comes from the Kconfig panel choice). The breadboard
+  kit's CS-less panel has a bus of its own, `SPI3_HOST`, sized the same way (§2.5).
 * Clock: 40 MHz for the panel on PCB; **20 MHz on breadboard** — long jumper wires
   will not survive 40 MHz. Kconfig `STARK_DISPLAY_SPI_HZ`.
 * SD runs at 20 MHz max and re-negotiates per transaction (the ESP-IDF SPI driver
@@ -184,6 +186,48 @@ GPIOs; a header of spare lab pins is a V1 hardware requirement.
   touched at all while NFC is confirmed, and the SPI probe is refused on any slot whose module declares a function (ADR-0023 §6).
 * The measured current, drive and measurement accuracy are V1 checks
   (`docs/bringup/v1-labtools.md`, ROADMAP V1 exit 13).
+
+---
+
+### 2.5 Breadboard kit (ADR-0045)
+
+A second board variant, Kconfig `STARK_BOARD_DEVKITC1_KIT` (`stark_board_name()` =
+`devkitc1-kit`), for the owner's breadboard kit: an ESP32-S3-DevKitC-1 N16R8 with a GMT130-V1.0
+1.3" IPS 240x240 ST7789 panel (no CS pin: CS is tied low on the module), an RC522 NFC reader
+and an HW-203 SD module on SPI, a 38 kHz IR receiver, an IR LED through a BC337-40, six
+buttons, a passive buzzer and an LED with 330 Ω. No PN532, CC1101 or module ID EEPROMs. The
+default board (§2.1–§2.4) and the production and emulator images are unchanged. The map lives
+in `components/stark_board/board_devkitc1_kit.c`; built by `scripts/build.sh --kit`
+(`boards/devkitc1-kit/sdkconfig.defaults`, docs/DEVELOPMENT.md).
+
+| Signal | GPIO | Notes |
+| --- | --- | --- |
+| SPI2 SCLK / MOSI / MISO | 12 / 11 / 13 | shared bus: SD + RC522 (unchanged pins) |
+| SD_CS | 8 | unchanged |
+| NFC_CS (RC522 SDA/SS) | 40 | `nfc_spi_cs`; pulled up at boot like `SD_CS` |
+| NFC_RST (RC522 RST) | 41 | `nfc_spi_rst`; active-low reset, driven high from boot |
+| TFT on SPI3: SCLK / MOSI | 10 / 3 | `tft_sclk`, `tft_mosi`: the panel's own bus, `SPI3_HOST`, no MISO |
+| TFT_DC / TFT_RST / TFT_BL | 9 / 14 / 21 | unchanged |
+| TFT_CS | -1 | no CS on the GMT130: SPI mode 3, which is why the panel needs a bus of its own |
+| Keys UP DOWN LEFT RIGHT OK BACK | 4 5 6 7 15 16 | unchanged |
+| BUZZER / LED_STATUS | 17 / 18 | unchanged |
+| I2C SDA / SCL | 1 / 2 | unchanged (nothing on it in the kit) |
+| IR_TX / IR_RX | 47 / 48 | unchanged |
+| LAB_UART TX / RX | 38 / 39 | unchanged |
+| module slot 0 / 1 | all -1 | the kit has no module connector or ID EEPROMs |
+
+* **Panel:** `STARK_DISPLAY_PANEL_ST7789_240` (240x240, ESP-IDF's built-in
+  `esp_lcd_new_panel_st7789`), 20 MHz on the breadboard. The ST7789 defaults are RGB order,
+  colour inversion on, no swap or mirror, X/Y gap 0 (`STARK_DISPLAY_X_GAP`/`_Y_GAP`; a mirrored
+  orientation needs an 80-pixel gap). They are the usual values for this module and are
+  **unverified** until the kit's bring-up.
+* **SPI clocks:** panel 20 MHz on SPI3, RC522 4 MHz on SPI2, SD as §2.3.
+* **Lab pins:** the kit offers `LAB_UART_TX/RX` only (§2.4); with no module slot, 40 and 41 belong
+  to the RC522 and are `RESERVED`. GPIO 3 (`TFT_MOSI`) is a strapping pin (JTAG source select),
+  sampled only at reset, so driving it afterwards is harmless.
+* **Emulator:** esp-emu models an ILI9341 only, so the kit image is build-verified (CI
+  `firmware-kit`) and never run in the emulator. Its hardware behaviour is unverified until the
+  owner's bring-up.
 
 ---
 

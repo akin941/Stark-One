@@ -5,9 +5,15 @@
 # Also writes build/merged-binary.bin (idf.py merge-bin): the single flash
 # image the esp-emulator tier runs (scripts/test_emu.sh, docs/VALIDATION.md).
 #
-# Usage:  scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf | --emu-usb]
+# Usage:  scripts/build.sh [--docker] [--kit | --emu-storage | --emu-radio | --emu-lf | --emu-usb
+#                                      | --emu-fwupdate]
 #
 #   --docker       Build inside the pinned espressif/idf Docker image.
+#   --kit          Build the production firmware for the breadboard kit
+#                  (ADR-0045, HARDWARE.md §2.5) into build/kit/: the project's
+#                  sdkconfig defaults plus boards/devkitc1-kit/sdkconfig.defaults,
+#                  with its own build/kit/sdkconfig (the root sdkconfig is not
+#                  touched). Flash it with esptool from build/kit (docs/DEVELOPMENT.md).
 #   --emu-storage  Build the emulator storage test image instead
 #                  (test/emu/storage_image, ADR-0018) into build/emu-storage/.
 #   --emu-radio    Build the emulator radio test image instead
@@ -30,6 +36,7 @@ EMU_RADIO=false
 EMU_LF=false
 EMU_USB=false
 EMU_FWUPDATE=false
+KIT=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -51,8 +58,11 @@ for arg in "$@"; do
         --emu-fwupdate)
             EMU_FWUPDATE=true
             ;;
+        --kit)
+            KIT=true
+            ;;
         *)
-            echo "Usage: scripts/build.sh [--docker] [--emu-storage | --emu-radio | --emu-lf | --emu-usb]" >&2
+            echo "Usage: scripts/build.sh [--docker] [--kit | --emu-storage | --emu-radio | --emu-lf | --emu-usb | --emu-fwupdate]" >&2
             exit 2
             ;;
     esac
@@ -61,11 +71,11 @@ done
 cd "$PROJECT_ROOT"
 
 picked=0
-for f in "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF" "$EMU_USB" "$EMU_FWUPDATE"; do
+for f in "$KIT" "$EMU_STORAGE" "$EMU_RADIO" "$EMU_LF" "$EMU_USB" "$EMU_FWUPDATE"; do
     [[ "$f" == "true" ]] && picked=$((picked + 1))
 done
 if [[ "$picked" -gt 1 ]]; then
-    echo "ERROR: --emu-storage, --emu-radio, --emu-lf, --emu-usb and --emu-fwupdate build different images; pick one" >&2
+    echo "ERROR: --kit, --emu-storage, --emu-radio, --emu-lf, --emu-usb and --emu-fwupdate build different images; pick one" >&2
     exit 2
 fi
 
@@ -83,6 +93,14 @@ ROOT_IN="$PROJECT_ROOT"
 [[ "$USE_DOCKER" == "true" ]] && ROOT_IN=/p
 IDF_ARGS=()
 OUT="build/stark-one.elf, build/merged-binary.bin"
+if [[ "$KIT" == "true" ]]; then
+    # The production project with one more defaults file; ESP-IDF still adds each
+    # file's .esp32s3 companion (sdkconfig.defaults.esp32s3) on its own.
+    IDF_ARGS=(-B "$ROOT_IN/build/kit"
+              -D "SDKCONFIG=$ROOT_IN/build/kit/sdkconfig"
+              -D "SDKCONFIG_DEFAULTS=$ROOT_IN/sdkconfig.defaults;$ROOT_IN/boards/devkitc1-kit/sdkconfig.defaults")
+    OUT="build/kit/stark-one.elf, build/kit/flash_args, build/kit/merged-binary.bin"
+fi
 if [[ "$EMU_STORAGE" == "true" ]]; then
     IDF_ARGS=(-C "$ROOT_IN/test/emu/storage_image" -B "$ROOT_IN/build/emu-storage"
               -D "SDKCONFIG=$ROOT_IN/build/emu-storage/sdkconfig")

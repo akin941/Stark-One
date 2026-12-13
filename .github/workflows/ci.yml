@@ -3,6 +3,11 @@
 #   lint      — clang-format --check + check.sh + check_layers.py (STARK-0100) + check_pins.py + check_caps.py (STARK-0902)
 #               + gitleaks (STARK-0004/0006)
 #   firmware  — idf.py build (pinned espressif/idf image) + idf.py size (STARK-0004)
+#   firmware-kit — the same firmware for the breadboard kit (ADR-0045: scripts/build.sh --kit,
+#               boards/devkitc1-kit/sdkconfig.defaults, ST7789 panel) into build/kit, zero
+#               warnings; uploads its flash files (flash_args + bootloader, partition table, OTA
+#               data, app) as stark-one-kit-firmware. Build-verified only: esp-emu models an
+#               ILI9341, so no emulator job runs it.
 #   host      — scripts/test_host.sh on ubuntu-latest + macos-latest (STARK-0005)
 #   esp-emulator — Tier 3: the built firmware runs in Espressif's pinned,
 #               SHA-256-verified esp-emulator (scripts/test_emu.sh,
@@ -179,6 +184,38 @@ jobs:
         with:
           name: stark-one-size-report
           path: size-report.txt
+          if-no-files-found: error
+
+  firmware-kit:
+    name: firmware-kit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Warnings are errors in our components (cmake/stark_flags.cmake), so a warning fails
+      # this step exactly as it fails the firmware job.
+      - name: idf.py build + merge-bin, breadboard kit (pinned espressif/idf Docker image)
+        run: scripts/build.sh --docker --kit
+
+      - name: Verify dependencies.lock unchanged
+        run: |
+          if git status --porcelain -- dependencies.lock | grep -q .; then
+            echo "::error::dependencies.lock changed during the kit build — commit the update explicitly."
+            git diff -- dependencies.lock
+            exit 1
+          fi
+
+      - name: Upload the kit firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: stark-one-kit-firmware
+          path: |
+            build/kit/flash_args
+            build/kit/bootloader/bootloader.bin
+            build/kit/partition_table/partition-table.bin
+            build/kit/ota_data_initial.bin
+            build/kit/stark-one.bin
           if-no-files-found: error
 
   host:
