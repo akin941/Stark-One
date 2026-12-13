@@ -1,7 +1,8 @@
 /*
  * stark_nfc.h — L3 NFC service (TASKS.md STARK-0402…0405, ADR-0020):
- * a PN532 on the shared I2C bus, reached through stark_nfc_transport. The
- * pure core (ndef.h, pn532.c and friends) makes every protocol decision.
+ * a PN532 on the shared I2C bus, or (STARK-1603, ADR-0045) an MFRC522 on the
+ * shared SPI2 bus, reached through stark_nfc_transport. The pure core (ndef.h,
+ * pn532.c, rc522.c and friends) makes every protocol decision.
  *
  * Module state changes and tag events are published as STARK_EVT_SYSTEM /
  * STARK_SYS_NFC with system.arg = one of STARK_NFC_EVT_*.
@@ -26,7 +27,7 @@
 #define STARK_NFC_EVT_DUMP_FAILED  7
 
 typedef enum {
-    STARK_NFC_NOT_FITTED, /* the board has no I2C pins */
+    STARK_NFC_NOT_FITTED, /* the board has no I2C pins (and no RC522) */
     STARK_NFC_ABSENT,     /* nothing (or not a PN532) answers at 0x24 */
     STARK_NFC_READY,
     STARK_NFC_LOST /* answered, then stopped answering (STARK-0403, STARK-0504) */
@@ -36,7 +37,9 @@ typedef enum {
  * Opens the transport and detects the module (GetFirmwareVersion,
  * SAMConfiguration, one passive retry, field off). Logs `nfc: pn532 fw
  * <ver>.<rev>`, `nfc: no module (<err>)`, `nfc: unexpected chip 0x<ic>` or
- * `nfc: not fitted`. A missing module is not an error: returns STARK_OK and
+ * `nfc: not fitted`. Only when no PN532 answers and the board wires an RC522
+ * (nfc_spi_cs) is that tried, logging `nfc: rc522 version=0x<v>` when found.
+ * A missing module is not an error: returns STARK_OK and
  * stark_nfc_module() says what was found. With an I2C bus the NFC task runs
  * either way and follows the reader while no app polls (field off, STARK-0504);
  * each change publishes STARK_NFC_EVT_MODULE.

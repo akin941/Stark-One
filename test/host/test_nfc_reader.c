@@ -40,6 +40,7 @@ static void io_delay(void *ctx, uint32_t ms)
 
 static const pn532_io_t k_io = {io_write, io_read, io_now, io_delay, NULL};
 static pn532_t s_d;
+static nfc_frontend_t s_fe; /* the reader's seam over s_d (STARK-1603) */
 static stark_nfc_read_t s_out;
 static stark_nfc_read_t s_again;
 
@@ -47,6 +48,7 @@ void setUp(void)
 {
     fake_pn532_reset();
     pn532_bind(&s_d, &k_io);
+    nfc_frontend_pn532(&s_fe, &s_d);
     TEST_ASSERT_EQUAL(STARK_OK, pn532_field(&s_d, true));
 }
 void tearDown(void)
@@ -64,9 +66,9 @@ static void read_tag(stark_nfc_read_t *out)
 {
     bool found = false;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     TEST_ASSERT_TRUE(found);
-    nfc_reader_read(&s_d, &tag, out);
+    nfc_reader_read(&s_fe, &tag, out);
 }
 
 static void assert_entry(const fake_catalog_entry_t *e, const stark_nfc_read_t *r)
@@ -169,9 +171,9 @@ static void test_faults_mid_read(void)
     assert_entry(e, &s_out);
     bool found = false;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     fake_pn532_fault(FAKE_NEVER_READY, 1); /* armed after the poll: GET_VERSION times out */
-    nfc_reader_read(&s_d, &tag, &s_out);
+    nfc_reader_read(&s_fe, &tag, &s_out);
     TEST_ASSERT_EQUAL(STARK_ERR_TIMEOUT, s_out.read_err);
     TEST_ASSERT_FALSE(s_out.ndef_present);
     read_tag(&s_out); /* the next read is clean */
@@ -182,15 +184,15 @@ static void test_poll_without_tag_or_field(void)
 {
     bool found = true;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     TEST_ASSERT_FALSE(found);
     place(&k_fake_catalog[0]);
     TEST_ASSERT_EQUAL(STARK_OK, pn532_field(&s_d, false));
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     TEST_ASSERT_FALSE(found); /* no field, no tag */
     TEST_ASSERT_EQUAL(1, fake_pn532_stats()->list_field_off);
     fake_pn532_fault(FAKE_NO_DEVICE, -1);
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_poll(&s_fe, &found, &tag));
 }
 
 static void test_odd_uid_length_rejected(void)
@@ -200,7 +202,7 @@ static void test_odd_uid_length_rejected(void)
     fake_pn532_tag(&t);
     bool found = false;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_ERR_IO, nfc_reader_poll(&s_fe, &found, &tag));
     TEST_ASSERT_FALSE(found);
 }
 
@@ -208,13 +210,13 @@ static void test_reselect(void)
 {
     place(&k_fake_catalog[0]);
     read_tag(&s_out);
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_reselect(&s_d, &s_out.tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_reselect(&s_fe, &s_out.tag));
     place(&k_fake_catalog[3]);
-    TEST_ASSERT_EQUAL(STARK_ERR_STATE, nfc_reader_reselect(&s_d, &s_out.tag));
+    TEST_ASSERT_EQUAL(STARK_ERR_STATE, nfc_reader_reselect(&s_fe, &s_out.tag));
     fake_pn532_tag(NULL);
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_reselect(&s_d, &s_out.tag));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_reselect(&s_fe, &s_out.tag));
     fake_pn532_fault(FAKE_NO_DEVICE, -1);
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_reselect(&s_d, &s_out.tag));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_reselect(&s_fe, &s_out.tag));
 }
 
 /* The tag is swapped between the poll and the read: the chip no longer has a
@@ -225,9 +227,9 @@ static void test_swap_between_poll_and_read(void)
     place(&k_fake_catalog[4]);
     bool found = false;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     place(&k_fake_catalog[0]);
-    nfc_reader_read(&s_d, &tag, &s_out);
+    nfc_reader_read(&s_fe, &tag, &s_out);
     TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, s_out.read_err);
     TEST_ASSERT_EQUAL(NFC_TECH_ULTRALIGHT, s_out.tag.tech); /* ATQA 0044, SAK 00, no version */
     TEST_ASSERT_FALSE(s_out.ndef_present);
@@ -248,17 +250,17 @@ static void test_exchange_rejects(void)
     uint8_t out[40];
     size_t got;
     static const uint8_t cmd[8] = {0};
-    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, nfc_reader_exchange(&s_d, cmd, 7, out, 4, &got));
-    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, nfc_reader_exchange(&s_d, cmd, 2, out, 33, &got));
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, nfc_reader_exchange(&s_fe, cmd, 7, out, 4, &got));
+    TEST_ASSERT_EQUAL(STARK_ERR_INVALID_ARG, nfc_reader_exchange(&s_fe, cmd, 2, out, 33, &got));
     /* no tag selected: the chip reports a target timeout */
     TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND,
-                      nfc_reader_exchange(&s_d, (const uint8_t[]){0x30, 0x00}, 2, out, 16, &got));
+                      nfc_reader_exchange(&s_fe, (const uint8_t[]){0x30, 0x00}, 2, out, 16, &got));
     place(&k_fake_catalog[2]); /* Classic refuses an unauthenticated READ */
     bool found;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
     TEST_ASSERT_EQUAL(STARK_ERR_IO,
-                      nfc_reader_exchange(&s_d, (const uint8_t[]){0x30, 0x04}, 2, out, 16, &got));
+                      nfc_reader_exchange(&s_fe, (const uint8_t[]){0x30, 0x04}, 2, out, 16, &got));
 }
 
 int main(void)

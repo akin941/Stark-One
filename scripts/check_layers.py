@@ -32,7 +32,7 @@ LAYERS = {
     "stark_hal": 1,
     "stark_log": 1,
     "stark_storage_medium": 1,  # hardware port (ADR-0018 §2)
-    "stark_nfc_transport": 1,  # the PN532's I2C port (ADR-0020 §2)
+    "stark_nfc_transport": 1,  # the PN532's I2C port (ADR-0020 §2), the RC522's SPI port (ADR-0045)
     "stark_module_transport": 1,  # ID EEPROMs' I2C port (ADR-0021 §6)
     "stark_usb_transport": 1,  # the native USB port, esp_tinyusb (ADR-0036, STARK-1204)
     "stark_usb_msc": 1,  # the fwstage volume as one USB MSC interface (ADR-0042, STARK-1504)
@@ -197,8 +197,10 @@ def check_component(name, deps):
 
 
 # Who may put a device on SPI2 (ARCHITECTURE.md §8): the panel and microSD go
-# through esp_lcd and sdspi; only this file calls the driver directly (STARK-0503).
-SPI_USERS = {"components/stark_module/stark_module_spi.c"}
+# through esp_lcd and sdspi; only these files call the driver directly: a claimed
+# module's device (STARK-0503) and the kit's RC522 NFC reader (STARK-1603, ADR-0045).
+SPI_USERS = {"components/stark_module/stark_module_spi.c",
+             "components/stark_nfc_transport/nfc_transport_spi.c"}
 
 
 def check_spi_users(root):

@@ -42,6 +42,7 @@ static void io_delay(void *ctx, uint32_t ms)
 
 static const pn532_io_t k_io = {io_write, io_read, io_now, io_delay, NULL};
 static pn532_t s_d;
+static nfc_frontend_t s_fe; /* the reader's seam over s_d (STARK-1603) */
 static stark_nfc_read_t s_read;
 static nfc_dump_t s_dump, s_back;
 static char s_text[8192];
@@ -50,6 +51,7 @@ void setUp(void)
 {
     fake_pn532_reset();
     pn532_bind(&s_d, &k_io);
+    nfc_frontend_pn532(&s_fe, &s_d);
     TEST_ASSERT_EQUAL(STARK_OK, pn532_field(&s_d, true));
 }
 void tearDown(void)
@@ -81,9 +83,9 @@ static void dump_entry(size_t i)
     fake_pn532_tag(&e->tag);
     bool found = false;
     nfc_tag_t tag;
-    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_d, &found, &tag));
-    nfc_reader_read(&s_d, &tag, &s_read); /* the snapshot the app dumps from */
-    TEST_ASSERT_EQUAL_MESSAGE(STARK_OK, nfc_reader_dump(&s_d, &s_read.tag, &s_dump), e->label);
+    TEST_ASSERT_EQUAL(STARK_OK, nfc_reader_poll(&s_fe, &found, &tag));
+    nfc_reader_read(&s_fe, &tag, &s_read); /* the snapshot the app dumps from */
+    TEST_ASSERT_EQUAL_MESSAGE(STARK_OK, nfc_reader_dump(&s_fe, &s_read.tag, &s_dump), e->label);
 }
 
 static void test_round_trip_every_catalogue_tag(void)
@@ -163,10 +165,10 @@ static void test_dump_failures(void)
     dump_entry(0);
     nfc_tag_t tag = s_read.tag;
     fake_pn532_tag(&k_fake_catalog[3].tag); /* another tag */
-    TEST_ASSERT_EQUAL(STARK_ERR_STATE, nfc_reader_dump(&s_d, &tag, &s_dump));
+    TEST_ASSERT_EQUAL(STARK_ERR_STATE, nfc_reader_dump(&s_fe, &tag, &s_dump));
     fake_pn532_tag(&k_fake_catalog[0].tag);
     fake_pn532_vanish_after(3); /* leaves mid-dump */
-    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_dump(&s_d, &tag, &s_dump));
+    TEST_ASSERT_EQUAL(STARK_ERR_NOT_FOUND, nfc_reader_dump(&s_fe, &tag, &s_dump));
     TEST_ASSERT_EQUAL(12, s_dump.n_pages); /* three READs of four pages made it */
 }
 
