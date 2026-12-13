@@ -4,6 +4,7 @@
  * allocation; every string is written into the caller's buffer or is a constant.
  */
 #include <stdio.h>
+#include <string.h>
 #include "i2capp.h"
 
 #define RESULT_PER_ROW 8u
@@ -251,4 +252,62 @@ void i2cview_dump_message(uint8_t addr, char *buf, size_t n)
 {
     (void)snprintf(buf, n, "Dump 0x%02x: reads 256 bytes. A read can change a device's state.",
                    (unsigned)addr);
+}
+
+size_t i2cview_dump_per_row(size_t cols)
+{
+    return cols >= 2u + 1u + 32u ? 16u : 8u;
+}
+
+void i2cview_dump_label_n(size_t row, size_t per_row, char *buf, size_t n)
+{
+    (void)snprintf(buf, n, "%02x", (unsigned)((row * per_row) & 0xFFu));
+}
+
+void i2cview_dump_value_n(const uint8_t *dump, size_t row, size_t per_row, char *buf, size_t n)
+{
+    size_t rows = per_row > 0u ? STARK_LAB_I2C_DUMP_SIZE / per_row : 0u;
+    if (rows == 0u) {
+        buf[0] = '\0';
+        return;
+    }
+    (void)stark_lab_i2c_hex_packed(dump + (row % rows) * per_row, per_row, buf, n);
+}
+
+/* Copies at most `cols` characters of `src` (the hints are ASCII). */
+static void copy_cols(const char *src, size_t len, size_t cols, char *buf, size_t n)
+{
+    size_t take = len < cols ? len : cols;
+    (void)snprintf(buf, n, "%.*s", (int)take, src);
+}
+
+void i2cview_hint_fit(const char *hint, size_t cols, char *buf, size_t n)
+{
+    static const char k_may[] = "may be ";
+    const size_t may = sizeof k_may - 1u;
+    size_t len = strlen(hint);
+    if (len <= cols) {
+        copy_cols(hint, len, cols, buf, n);
+        return;
+    }
+    /* NOTE: a narrow row keeps the hedge and the part name, which is what a lookup by address
+     * can offer; the device class before it is what goes. */
+    const char *open = strchr(hint, '(');
+    const char *close = open != NULL ? strchr(open, ')') : NULL;
+    if (open != NULL && close != NULL && may + (size_t)(close - open - 1) <= cols) {
+        (void)snprintf(buf, n, "%s%.*s", k_may, (int)(close - open - 1), open + 1);
+        return;
+    }
+    if (strncmp(hint, k_may, may) == 0) {
+        copy_cols(hint + may, len - may, cols, buf, n);
+        return;
+    }
+    copy_cols(hint, len, cols, buf, n);
+}
+
+const char *i2cview_note_fit(i2capp_edit_t edit, size_t cols)
+{
+    const char *note = i2cview_note(edit);
+    /* NOTE: the same warning in fewer cells for a 240-px row. */
+    return strlen(note) <= cols ? note : "Reads can change state";
 }

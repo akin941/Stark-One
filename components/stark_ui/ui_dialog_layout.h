@@ -9,12 +9,17 @@
 #include <stdint.h>
 #include "gfx_font.h"
 
-#define UI_DIALOG_W         280 /* box width, centred in the content area */
-#define UI_DIALOG_BORDER    2
-#define UI_DIALOG_PAD       6
-#define UI_DIALOG_MAX_LINES 4   /* message lines shown; the rest are clipped */
-#define UI_DIALOG_TITLE_MAX 32  /* bytes incl. NUL */
-#define UI_DIALOG_MSG_MAX   160 /* bytes incl. NUL */
+#define UI_DIALOG_W            280 /* box width, centred in the content area */
+#define UI_DIALOG_BORDER       2
+#define UI_DIALOG_PAD          6
+#define UI_DIALOG_MAX_LINES    4 /* message lines shown; the rest are clipped */
+/* A content area narrower than the box and its margins (a 240-px panel, STARK-1602): the box
+ * keeps this margin on each side and shows up to this many lines, so a message of
+ * UI_DIALOG_MSG_MAX bytes is still read whole in the narrower box. */
+#define UI_DIALOG_MARGIN       8
+#define UI_DIALOG_NARROW_LINES 7
+#define UI_DIALOG_TITLE_MAX    32  /* bytes incl. NUL */
+#define UI_DIALOG_MSG_MAX      160 /* bytes incl. NUL */
 
 typedef struct {
     gfx_rect_t box;     /* the whole dialog, border included */
@@ -33,6 +38,15 @@ typedef struct {
 void ui_dialog_layout(const gfx_font_t *title_font, const gfx_font_t *body_font,
                       const gfx_font_t *hint_font, const char *title, const char *message,
                       gfx_rect_t content, ui_dialog_layout_t *out);
+
+/*
+ * ui_dialog_layout() for the content area of the panel the dialog opens on: as it is where the
+ * box and two UI_DIALOG_MARGINs fit (320 px: the same layout), otherwise inset by the margin and
+ * with up to UI_DIALOG_NARROW_LINES message lines (STARK-1602).
+ */
+void ui_dialog_layout_panel(const gfx_font_t *title_font, const gfx_font_t *body_font,
+                            const gfx_font_t *hint_font, const char *title, const char *message,
+                            gfx_rect_t content, ui_dialog_layout_t *out);
 
 /*
  * Copies src into dst (cap bytes, cap >= 1), truncating on a UTF-8 code

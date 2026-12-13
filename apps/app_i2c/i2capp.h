@@ -91,6 +91,21 @@ void i2cview_addr_text(uint8_t addr, char *buf, size_t n);
 void i2cview_dump_label(size_t row, char *buf, size_t n);
 void i2cview_dump_value(const uint8_t *dump, size_t row, char *buf, size_t n);
 
+/* ---- a narrow panel (STARK-1602: 27 cells in a 240-px row) ---------------------------------- */
+
+/* Bytes per dump row with `cols` cells in a row: 16 when "00", a gap and 32 hex digits fit, else
+ * 8 (32 rows); and the row's offset label and packed hex for that many bytes. */
+size_t i2cview_dump_per_row(size_t cols);
+void i2cview_dump_label_n(size_t row, size_t per_row, char *buf, size_t n);
+void i2cview_dump_value_n(const uint8_t *dump, size_t row, size_t per_row, char *buf, size_t n);
+
+/* A scan hint in at most `cols` cells: the hint as it is when it fits, else "may be" and what the
+ * parentheses name ("may be ADXL345"), else the hint without "may be ", else its first cells. */
+void i2cview_hint_fit(const char *hint, size_t cols, char *buf, size_t n);
+
+/* The editor's reminder in at most `cols` cells: i2cview_note() or a shorter wording. */
+const char *i2cview_note_fit(i2capp_edit_t edit, size_t cols);
+
 /* The confirmation texts (at most 159 bytes): the write's names address, register and bytes. */
 void i2cview_write_message(uint8_t addr, const i2capp_cfg_t *c, char *buf, size_t n);
 void i2cview_dump_message(uint8_t addr, char *buf, size_t n);

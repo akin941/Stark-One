@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include "gfx_font.h"
 #include "modulesapp.h"
 #include "stark_log.h"
 #include "stark_module.h"
@@ -124,7 +125,11 @@ const ui_menu_item_t *modulesview_detail(size_t index, size_t *count)
         add("Unknown", hex, false); /* a future module: listed, ignored */
     }
     if (e->kind == STARK_MODULE_SLOT && e->declared != 0) {
-        add("Declared", "not proof of identity", false);
+        /* NOTE: "Declared" and the long wording are 30 cells, more than a 240-px row. */
+        add("Declared",
+            stark_ui_text_cols(gfx_font_mono16.w, true) >= 30 ? "not proof of identity"
+                                                              : "not proof of ID",
+            false);
     }
     for (size_t i = 0; i < s_count; i++) {
         STARK_LOGI("modules", "detail %s: %s", s_items[i].label, s_values[i]);

@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "gfx_font.h"
 #include "spiapp.h"
 #include "stark_app.h"
 #include "stark_event.h"
@@ -104,8 +105,20 @@ static const char *value_of(size_t index, void *ctx)
     if (s_view == VIEW_HOME) {
         return index < s_slot_count ? spiview_slot_value(&s_st->slots[index]) : NULL;
     }
-    return spiview_value(&s_st->rows[index], &s_st->cfg, s_st->rx, s_result_len, s_st->status, buf,
-                         sizeof buf);
+    const spiview_row_t *row = &s_st->rows[index];
+    const char *v =
+        spiview_value(row, &s_st->cfg, s_st->rx, s_result_len, s_st->status, buf, sizeof buf);
+    if (v != NULL && row->kind == SPIROW_HEX &&
+        strlen(s_st->items[index].label) + 1u + strlen(v) >
+            (size_t)stark_ui_text_cols(gfx_font_mono16.w, true)) {
+        /* NOTE: eight bytes spaced do not fit beside "MISO 16-23" on a 240-px row (STARK-1602);
+         * packed they do. */
+        size_t from = (size_t)row->idx * SPIAPP_RESULT_PER;
+        size_t left = from < s_result_len ? s_result_len - from : 0u;
+        (void)stark_lab_i2c_hex_packed(
+            s_st->rx + from, left < SPIAPP_RESULT_PER ? left : SPIAPP_RESULT_PER, buf, sizeof buf);
+    }
+    return v;
 }
 
 /* Moves the selection to `want` (the menu re-initialises its model with the first row selected). */

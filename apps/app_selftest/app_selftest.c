@@ -85,6 +85,11 @@ static void refresh(void)
     size_t total = stark_selftest_results(s_st->results, STARK_SELFTEST_MAX);
     s_check_count = total < STARK_SELFTEST_MAX ? total : STARK_SELFTEST_MAX;
     stview_summary(s_st->results, s_check_count, s_st->summary, sizeof s_st->summary);
+    if (strlen(s_st->summary) > (size_t)stark_ui_text_cols(gfx_font_mono16.w, false)) {
+        /* NOTE: a 240-px row (28 cells without a value beside it, 38 on 320 px): the counts in
+         * fewer words, the skips left out while checks are left */
+        stview_summary_short(s_st->results, s_check_count, s_st->summary, sizeof s_st->summary);
+    }
     s_row_count = stview_rows(s_check_count, s_st->rows);
     for (size_t i = 0; i < s_row_count; i++) {
         s_st->items[i] = (ui_menu_item_t){
@@ -175,8 +180,19 @@ static void walk_render(stark_screen_t *self, gfx_surface_t *s)
     }
     (void)gfx_text(s, &gfx_font_mono16, x, (int16_t)(y + 4), stview_step_title(s_shown),
                    STARK_THEME_ACCENT, STARK_THEME_BG, true);
-    (void)gfx_text(s, &gfx_font_mono16, x, (int16_t)(y + 28), stview_step_text(s_shown),
-                   STARK_THEME_FG, STARK_THEME_BG, true);
+    /* The question wraps where it does not fit one line (a 240-px panel, STARK-1602) and what
+     * follows moves down by the extra lines. */
+    const gfx_rect_t q = {x, (int16_t)(y + 28), (int16_t)(c.w - 2 * x),
+                          (int16_t)(c.y + c.h - (y + 28))};
+    int16_t lines = gfx_text_lines(&gfx_font_mono16, stview_step_text(s_shown), q.w);
+    if (lines > 1) {
+        (void)gfx_text_box(s, &gfx_font_mono16, q, 0, stview_step_text(s_shown), STARK_THEME_FG,
+                           STARK_THEME_BG, true);
+        y = (int16_t)(y + (lines - 1) * gfx_font_mono16.h);
+    } else {
+        (void)gfx_text(s, &gfx_font_mono16, x, q.y, stview_step_text(s_shown), STARK_THEME_FG,
+                       STARK_THEME_BG, true);
+    }
     if (s_shown == STWALK_BUTTONS) {
         char prompt[40];
         stview_buttons_prompt(&s_walk, now_ms(), prompt, sizeof prompt);

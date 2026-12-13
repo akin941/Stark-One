@@ -84,3 +84,7 @@ void gpioview_home_label(int pin, const char *name, char *buf, size_t n);
 /* "100 Hz", "1 kHz", "10 us", "1 ms", "1 s". */
 void gpioview_freq_text(uint32_t hz, char *buf, size_t n);
 void gpioview_width_text(uint32_t us, char *buf, size_t n);
+
+/* A measurement in at most 16 cells, for a 240-px row where stark_lab_meas_text() does not fit
+ * beside "Measure" (STARK-1602): "1.000kHz 25.0%", "> 50 kHz", "steady low", "too many edges". */
+void gpioview_meas_short(const stark_lab_meas_t *m, char *buf, size_t n);

@@ -7,6 +7,8 @@
  */
 #include <inttypes.h>
 #include <stdio.h>
+#include <string.h>
+#include "gfx_font.h"
 #include "stark_app.h"
 #include "stark_log.h"
 #include "stark_storage.h"
@@ -36,9 +38,16 @@ static void refresh_status(void)
     switch (state) {
         case STARK_STORAGE_MOUNTED:
             if (stark_storage_space(&space) == STARK_OK) {
-                (void)snprintf(
-                    s_status, sizeof s_status, "Mounted, %" PRIu32 " of %" PRIu32 " MB free",
-                    (uint32_t)(space.free_bytes >> 20), (uint32_t)(space.total_bytes >> 20));
+                uint32_t free_mb = (uint32_t)(space.free_bytes >> 20);
+                uint32_t total_mb = (uint32_t)(space.total_bytes >> 20);
+                (void)snprintf(s_status, sizeof s_status,
+                               "Mounted, %" PRIu32 " of %" PRIu32 " MB free", free_mb, total_mb);
+                if (strlen(s_status) > (size_t)stark_ui_text_cols(gfx_font_mono16.w, true)) {
+                    /* NOTE: a 32 GB card's figures do not fit a 240-px row after "Mounted, "
+                     * (STARK-1602); the figures stay, and Eject says it is mounted. */
+                    (void)snprintf(s_status, sizeof s_status, "%" PRIu32 " of %" PRIu32 " MB free",
+                                   free_mb, total_mb);
+                }
             } else {
                 (void)snprintf(s_status, sizeof s_status, "Mounted");
             }

@@ -54,8 +54,12 @@ void uartview_settings_text(size_t baud, size_t fmt, char *buf, size_t n);
 void uartview_stats_text(const stark_lab_uart_stats_t *st, char *buf, size_t n);
 void uartview_count_text(uint32_t v, char *buf, size_t n);
 
-/* Bytes per monitor row: 16 as hex, 48 as ASCII. */
+/* Bytes per monitor row: 16 as hex, 48 as ASCII, on a row of 48 or more mono10 cells (320 px, the
+ * default). uartview_set_row_cells() gives the cells a row of the panel holds (STARK-1602: 37 on a
+ * 240-px one); fewer than that take fewer bytes, (cells + 1) / 3 as hex and `cells` as ASCII, so a
+ * row is never cut. Every function below counts rows with it. */
 size_t uartview_per_row(bool hex);
+void uartview_set_row_cells(size_t cells);
 
 /* How many rows `count` bytes make (the oldest may be partial: rows are aligned to the newest
  * byte), how far the view can scroll back with `visible` rows on screen, and which rows show when

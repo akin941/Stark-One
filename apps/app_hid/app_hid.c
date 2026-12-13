@@ -149,9 +149,12 @@ static void run_render(stark_screen_t *self, gfx_surface_t *s)
     int16_t y = (int16_t)(c.y + 8);
     (void)gfx_text(s, &gfx_font_mono16, x, y, "Typing into the computer", STARK_THEME_ACTIVE,
                    STARK_THEME_BG, true);
-    (void)gfx_text(s, &gfx_font_mono16, x, (int16_t)(y + LINE_DY),
-                   hidapp_loaded() != NULL ? hidapp_loaded() : "", STARK_THEME_FG, STARK_THEME_BG,
-                   true);
+    const char *name = hidapp_loaded() != NULL ? hidapp_loaded() : "";
+    /* NOTE: a 32-character name is 29 cells too many for a 240-px panel in the 8x16 font; in the
+     * 6x10 one it fits whole (STARK-1602). */
+    const gfx_font_t *font =
+        gfx_text_width(&gfx_font_mono16, name) <= c.w - 2 * x ? &gfx_font_mono16 : &gfx_font_mono10;
+    (void)gfx_text(s, font, x, (int16_t)(y + LINE_DY), name, STARK_THEME_FG, STARK_THEME_BG, true);
     uint16_t line = 0u;
     uint32_t keys = 0u;
     stark_hid_progress(&line, &keys);

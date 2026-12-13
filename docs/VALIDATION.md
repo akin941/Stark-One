@@ -192,6 +192,19 @@ A golden is recorded only after the rendered frame (`build-host/*.ppm`) was look
 a deliberate visual change updates it in the same commit. A one-pixel shift of the
 menu text inset fails it.
 
+The breadboard kit's 240×240 panel (STARK-1602, ADR-0045): `ui_port_set_width()` narrows
+the fake panel, keeping the 320-px framebuffer stride, so the columns right of it stay
+poisoned. Thirteen `test_ui_narrow*.c` suites, each linking what its 320-px suite links
+(`stark_narrow_ui_test()` in `test/host/CMakeLists.txt`), run the launcher, status bar,
+dialog, the V0 screens and the Settings, IR, NFC, Sub-GHz, Storage, Modules, Diagnostics,
+Self-Test, GPIO, I2C, SPI and UART screens at 240 px with `ui_port_narrow.h`: nothing drawn
+right of the panel and every pixel on it drawn; each value-carrying text compared glyph for
+glyph with a reference `gfx_text()` where the layout puts it, ending on the panel; a menu
+row's right inset left blank; the scroll bar in the last four columns; and the lists keeping
+nine rows, moving and scrolling their selection as at 320 px. About, Hello, Wi-Fi, HID,
+125 kHz and Firmware Update have no host UI port; they build for the kit and their layouts
+were reviewed by reading. The 320-px pins are unchanged.
+
 ### 3.4 V0.1 and later
 
 TASKS.md V0.1 reads with this mapping (ADR-0017): a "Wokwi scenario" is an emulator

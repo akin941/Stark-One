@@ -61,14 +61,32 @@ const char *stview_value(const strow_t *row, const stark_selftest_row_t *results
     }
 }
 
-void stview_summary(const stark_selftest_row_t *results, size_t n, char *buf, size_t cap)
+static void count_results(const stark_selftest_row_t *results, size_t n, unsigned count[5])
 {
-    unsigned count[5] = {0};
     for (size_t i = 0; i < n; i++) {
         if ((unsigned)results[i].result < 5u) {
             count[results[i].result]++;
         }
     }
+}
+
+void stview_summary_short(const stark_selftest_row_t *results, size_t n, char *buf, size_t cap)
+{
+    unsigned count[5] = {0};
+    count_results(results, n, count);
+    if (count[ST_NOT_RUN] == 0u) {
+        (void)snprintf(buf, cap, "%u pass %u att %u fail %u skip", count[ST_PASS],
+                       count[ST_ATTESTED], count[ST_FAIL], count[ST_SKIP]);
+    } else {
+        (void)snprintf(buf, cap, "%u pass %u att %u fail %u left", count[ST_PASS],
+                       count[ST_ATTESTED], count[ST_FAIL], count[ST_NOT_RUN]);
+    }
+}
+
+void stview_summary(const stark_selftest_row_t *results, size_t n, char *buf, size_t cap)
+{
+    unsigned count[5] = {0};
+    count_results(results, n, count);
     if (count[ST_NOT_RUN] == 0u) {
         (void)snprintf(buf, cap, "%u pass  %u attested  %u fail  %u skip", count[ST_PASS],
                        count[ST_ATTESTED], count[ST_FAIL], count[ST_SKIP]);

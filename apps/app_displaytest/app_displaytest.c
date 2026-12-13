@@ -68,8 +68,12 @@ static void display_render(stark_screen_t *self, gfx_surface_t *s)
     }
     gfx_fill(s, (gfx_rect_t){0, (int16_t)(c.y + 144), c.w, (int16_t)(c.h - 144)}, STARK_THEME_BG);
     const int16_t tx = STARK_THEME_TEXT_X;
-    (void)gfx_text(s, &gfx_font_mono16, tx, (int16_t)(c.y + DT_ASCII_DY),
-                   "The quick brown fox 0123456789", STARK_THEME_FG, STARK_THEME_BG, true);
+    /* NOTE: the full line is 30 cells; a 240-px panel shows the shorter one whole (STARK-1602). */
+    const char *ascii = stark_ui_text_cols(gfx_font_mono16.w, false) >= 30
+                            ? "The quick brown fox 0123456789"
+                            : "Quick brown fox 0123456789";
+    (void)gfx_text(s, &gfx_font_mono16, tx, (int16_t)(c.y + DT_ASCII_DY), ascii, STARK_THEME_FG,
+                   STARK_THEME_BG, true);
     (void)gfx_text(s, &gfx_font_mono16, tx, (int16_t)(c.y + DT_SAMPLE16_DY), DT_SAMPLE_UTF8,
                    STARK_THEME_FG, STARK_THEME_BG, true);
     (void)gfx_text(s, &gfx_font_mono10, tx, (int16_t)(c.y + DT_SAMPLE10_DY), DT_SAMPLE_UTF8,

@@ -517,6 +517,18 @@ static void apply_format(void)
 /* ---- the monitor --------------------------------------------------------------------------------
  */
 
+/* Runs of spaces become one. */
+static void squeeze_spaces(char *t)
+{
+    size_t w = 0;
+    for (size_t r = 0; t[r] != '\0'; r++) {
+        if (t[r] != ' ' || w == 0 || t[w - 1] != ' ') {
+            t[w++] = t[r];
+        }
+    }
+    t[w] = '\0';
+}
+
 static void mon_render(stark_screen_t *self, gfx_surface_t *s)
 {
     (void)self;
@@ -532,6 +544,9 @@ static void mon_render(stark_screen_t *self, gfx_surface_t *s)
     (void)gfx_text(s, &gfx_font_mono16, (int16_t)(x + w + 16), c.y, s_hex ? "HEX" : "ASCII",
                    STARK_THEME_FG, STARK_THEME_BG, true);
     uartview_stats_text(&st, line, sizeof line);
+    if (gfx_text_width(&gfx_font_mono16, line) > c.w - 2 * x) {
+        squeeze_spaces(line); /* NOTE: "rx 1.2M err 3 lost 4": a 240-px row keeps every count */
+    }
     bool errors = st.framing + st.parity + st.overrun > 0u || st.lost > 0u;
     (void)gfx_text(s, &gfx_font_mono16, x, (int16_t)(c.y + HEAD_H), line,
                    errors ? STARK_THEME_ERROR : STARK_THEME_FG, STARK_THEME_BG, true);
@@ -857,6 +872,7 @@ static void uart_exit(stark_screen_t *self)
 static stark_err_t uart_start(void **state)
 {
     (void)state;
+    uartview_set_row_cells((size_t)stark_ui_text_cols(gfx_font_mono10.w, false));
     s_view = VIEW_HOME;
     s_busy = BUSY_NONE;
     s_leaving = false;

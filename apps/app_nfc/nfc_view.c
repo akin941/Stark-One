@@ -4,13 +4,15 @@
  * NDEF record, and `Write URI` — enabled only for a writable Type 2 tag.
  */
 #include <stdio.h>
+#include <string.h>
 
 #include "esp_attr.h"
+#include "gfx_font.h"
 #include "ndef.h"
 #include "nfcapp.h"
 #include "stark_log.h"
 
-#define ROWS_MAX   (5 + NDEF_MAX_RECORDS + 2)
+#define ROWS_MAX   (5 + 2 * NDEF_MAX_RECORDS + 2) /* a record may take two rows (STARK-1602) */
 #define LABEL_SIZE 40
 
 /* NOTE: the view's copy of the read (about 900 B) in PSRAM: stark_nfc_take() copies into it on the
@@ -19,6 +21,7 @@ static EXT_RAM_BSS_ATTR stark_nfc_read_t s_read;
 static bool s_has_tag;
 static ui_menu_item_t s_items[ROWS_MAX];
 static char s_labels[NDEF_MAX_RECORDS + 1][LABEL_SIZE];
+static char s_more[NDEF_MAX_RECORDS][LABEL_SIZE]; /* a record's second row on a narrow panel */
 static char s_values[4][24];
 static const char *s_value_of[ROWS_MAX];
 static size_t s_count;
@@ -66,6 +69,39 @@ const stark_nfc_read_t *nfcview_writable(const char **why)
     return NULL;
 }
 
+/* Bytes of the first `cells` code points of `s`. */
+static size_t utf8_prefix(const char *s, size_t cells)
+{
+    size_t bytes = 0;
+    for (size_t c = 0; c < cells && s[bytes] != '\0'; c++) {
+        bytes++;
+        while (((unsigned char)s[bytes] & 0xC0u) == 0x80u) {
+            bytes++;
+        }
+    }
+    return bytes;
+}
+
+/*
+ * A record's row: its text as one row, as a 320-px row shows it (at most LABEL_SIZE - 1 = 39
+ * cells, the inset and scroll bar margin included), else cut after what a row holds with the rest
+ * on a second, indented row (a 240-px panel, STARK-1602): the text is the record's content, so
+ * none of it is clipped away.
+ */
+static void record_rows(char *text, char *more)
+{
+    size_t cols = (size_t)stark_ui_text_cols(gfx_font_mono16.w, true);
+    size_t cut = utf8_prefix(text, cols);
+    if (text[cut] == '\0' || cols + 2u >= LABEL_SIZE - 1u || cols < 3u) {
+        row(text, NULL, false);
+        return;
+    }
+    (void)snprintf(more, LABEL_SIZE, "  %s", text + cut);
+    text[cut] = '\0';
+    row(text, NULL, false);
+    row(more, NULL, false);
+}
+
 static void tag_rows(void)
 {
     const nfc_tag_t *t = &s_read.tag;
@@ -88,7 +124,7 @@ static void tag_rows(void)
     } else if (s_read.ndef_present && ndef_parse(s_read.ndef, s_read.ndef_len, &m) == STARK_OK) {
         for (uint8_t i = 0; i < m.count; i++) {
             ndef_describe(&m.rec[i], s_labels[i], LABEL_SIZE);
-            row(s_labels[i], NULL, false);
+            record_rows(s_labels[i], s_more[i]);
         }
     } else if (s_read.ndef_present) {
         row("NDEF: malformed", NULL, false);

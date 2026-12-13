@@ -44,9 +44,9 @@ static size_t fitting_prefix(const gfx_font_t *f, const char *s, int16_t max_w)
     return bytes;
 }
 
-void ui_dialog_layout(const gfx_font_t *title_font, const gfx_font_t *body_font,
-                      const gfx_font_t *hint_font, const char *title, const char *message,
-                      gfx_rect_t content, ui_dialog_layout_t *out)
+static void layout_lines(const gfx_font_t *title_font, const gfx_font_t *body_font,
+                         const gfx_font_t *hint_font, const char *title, const char *message,
+                         gfx_rect_t content, int16_t max_lines, ui_dialog_layout_t *out)
 {
     if (title == NULL) {
         title = "";
@@ -59,8 +59,8 @@ void ui_dialog_layout(const gfx_font_t *title_font, const gfx_font_t *body_font,
     int16_t inner_w = (int16_t)(w - 2 * inset);
 
     int16_t lines = gfx_text_lines(body_font, message, inner_w);
-    if (lines > UI_DIALOG_MAX_LINES) {
-        lines = UI_DIALOG_MAX_LINES;
+    if (lines > max_lines) {
+        lines = max_lines;
     }
     int16_t body_h = (int16_t)(lines * body_font->h);
     int16_t h = (int16_t)(2 * inset + title_font->h + UI_DIALOG_PAD + body_h +
@@ -77,4 +77,27 @@ void ui_dialog_layout(const gfx_font_t *title_font, const gfx_font_t *body_font,
                              hint_font->h};
     out->lines = lines;
     out->title_bytes = fitting_prefix(title_font, title, inner_w);
+}
+
+void ui_dialog_layout(const gfx_font_t *title_font, const gfx_font_t *body_font,
+                      const gfx_font_t *hint_font, const char *title, const char *message,
+                      gfx_rect_t content, ui_dialog_layout_t *out)
+{
+    layout_lines(title_font, body_font, hint_font, title, message, content, UI_DIALOG_MAX_LINES,
+                 out);
+}
+
+void ui_dialog_layout_panel(const gfx_font_t *title_font, const gfx_font_t *body_font,
+                            const gfx_font_t *hint_font, const char *title, const char *message,
+                            gfx_rect_t content, ui_dialog_layout_t *out)
+{
+    if (content.w >= UI_DIALOG_W + 2 * UI_DIALOG_MARGIN) {
+        layout_lines(title_font, body_font, hint_font, title, message, content, UI_DIALOG_MAX_LINES,
+                     out);
+        return;
+    }
+    gfx_rect_t inset = {(int16_t)(content.x + UI_DIALOG_MARGIN), content.y,
+                        (int16_t)(content.w - 2 * UI_DIALOG_MARGIN), content.h};
+    layout_lines(title_font, body_font, hint_font, title, message, inset, UI_DIALOG_NARROW_LINES,
+                 out);
 }
