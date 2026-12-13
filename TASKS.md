@@ -8472,6 +8472,79 @@ timing, a power-loss during apply); README, ROADMAP and docs/DEVELOPMENT carry t
 
 ---
 
+# Breadboard kit: the owner's parts (V1 prototype) — ADR-0045
+
+**Scope source:** [ROADMAP.md](ROADMAP.md) "V1 prototype — the breadboard kit" and ADR-0045. The
+owner's breadboard has a 1.3" ST7789 240×240 panel with no CS line and an RC522 NFC reader, not
+the 2.8" ILI9341 and PN532 that V0 was built around. This milestone makes one firmware drive both
+sets of parts, chosen by a board variant, and writes the owner's build guide. The default board,
+the production image and every emulator image are unchanged.
+
+## STARK-1600 — open the breadboard-kit milestone (ADR-0045)
+
+**Goal.** Record the decision, the pin map and the task breakdown before the code lands.
+
+**AC.**
+1. ADR-0045 names the board variant, the kit's pin map, the second SPI bus for a panel without CS,
+   the ST7789 panel choice, the RC522 frontend, and what stays UNVERIFIED.
+2. ROADMAP carries the milestone, and TASKS lists STARK-1601 … 1605.
+
+## STARK-1601 — the kit board profile and the ST7789 panel
+
+**Goal.** `STARK_BOARD_DEVKITC1_KIT` with the ADR-0045 pin map, a panel on its own SPI3 bus when it
+has no CS, and the Kconfig panel choice (ILI9341 320×240 by default, ST7789 240×240 for the kit).
+
+**AC.**
+1. `scripts/build.sh --docker --kit` builds with zero warnings; CI job `firmware-kit` builds it and
+   uploads the flash files.
+2. The default build's pin map, panel and behaviour are unchanged; the emulator boots it as before.
+3. HARDWARE §2.5 holds the kit's pin table; DEVELOPMENT documents the build and the local flash.
+
+## STARK-1602 — every screen on a 240-px-wide panel
+
+**Goal.** Every screen lays out from the display's width, so a 240×240 panel loses no value.
+
+**AC.**
+1. A host test renders the launcher, the dialog, the status bar and every app's main screens at
+   240×240: nothing outside the surface, and no value cut.
+2. At 320 px every existing host test and emulator scene passes unchanged.
+
+## STARK-1603 — an RC522 frontend for stark_nfc
+
+**Goal.** stark_nfc drives an RC522 on SPI2 through the same reader, writer and dump flows as the
+PN532, behind a frontend seam. The PN532 path is unchanged and found first.
+
+**AC.**
+1. The pure RC522 driver and the seam are host-tested against a fake MFRC522: every catalogue tag
+   identified as on the PN532 path, NTAG read, dump and NDEF write, cascade levels, timeouts and
+   CRC errors. MFAuthent is never written (SECURITY_SCOPE).
+2. Every NFC emulator scene (PN532) passes unchanged.
+3. The RC522 on hardware is UNVERIFIED until the kit's bring-up.
+
+## STARK-1604 — the kit's build guide
+
+**Goal.** `docs/bringup/kit/` holds the owner's build guide in Turkish: every connection as module
+pin → GPIO → voltage, wiring diagrams, the build order with a check per step, flashing,
+troubleshooting and a blank checklist. It is rendered to `wiring.pdf` by `scripts/render_kit_pdf.sh`.
+
+**AC.**
+1. Every pin in the guide matches HARDWARE §2.5 and `components/stark_board`.
+2. The PDF renders from the HTML in the repository; no external resources.
+
+## STARK-1605 — kit exit: integration and status
+
+**Goal.** The four pieces together on one branch: the kit image built with the RC522 frontend and the
+narrow layout, every check and emulator image green, and README/ROADMAP carrying the status.
+
+**AC.**
+1. CI green on the integrated branch, `firmware-kit` included.
+2. README, ROADMAP and VALIDATION state: build-verified and host-tested, UNVERIFIED on hardware
+   until the owner runs the guide's checklist.
+
+**Deps.** STARK-1601 … 1604.
+
+---
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

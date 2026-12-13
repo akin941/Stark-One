@@ -477,6 +477,26 @@ simulated milestones (ADR-0011):
 
 ---
 
+## V1 prototype — the breadboard kit (ADR-0045)
+
+**Goal:** the owner's breadboard builds and runs the firmware with the parts they have: an
+ESP32-S3-DevKitC-1 N16R8 and a 1.3" ST7789 240×240 panel without CS. It also has an RC522 reader, a
+full-size SD module, an IR receiver and an LED driver, six keys, a buzzer and an LED.
+
+**Exit criteria:**
+1. `scripts/build.sh --kit` builds the kit image with zero warnings, in CI.
+2. Every screen lays out at 240×240 (host-tested). At 320 px nothing changes.
+3. The RC522 frontend is host-tested over the PN532 path's flows. The PN532 path and every emulator
+   scene are unchanged.
+4. `docs/bringup/kit/` (Turkish, with a PDF) gives every connection, voltage and step.
+5. The owner's bring-up with the guide's checklist: UNVERIFIED until it is run.
+
+**Tasks:** STARK-1600 … STARK-1605 in [TASKS.md](TASKS.md).
+
+**Status: in progress, opened 2026-12-13 (STARK-1600).**
+
+---
+
 ## V1 hardware — custom PCB
 
 **Scope:** KiCad schematic + 4-layer layout, power tree (USB-C, Li-ion charge,

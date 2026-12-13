@@ -3714,3 +3714,73 @@ tests could not see it: the port is ESP-only. `stark_fwupdate.c` now widens the 
 **Revisit trigger:**
 * A production secure version above 0: stage an older image here.
 * The apply's `int_min` margin under 512 B, or any later task adding to it.
+
+## ADR-0045 — The breadboard kit: the owner's ST7789 panel and RC522 reader, as a board variant
+
+**Status:** accepted (2026-12-13), STARK-1600. It extends ADR-0001 (the DevKitC-1 target), ADR-0004
+(the panel) and ADR-0020 (NFC), and reverses none of them. The owner chose to adapt the firmware to
+the parts they have rather than buy the ILI9341 and the PN532.
+
+**Context.**
+* The owner's breadboard has an ESP32-S3-DevKitC-1 N16R8, the target board. Two parts differ from
+  the V0 design:
+  * the panel is a GMT130-V1.0: 1.3", 240×240, ST7789, SPI, and its CS is tied low on the module;
+  * the NFC reader is an RC522 (NXP MFRC522) on SPI, not a PN532 on I²C.
+* A panel without CS treats every byte on its bus as its own, so it cannot share SPI2 with the
+  card. It needs SPI mode 3, because with no CS edge to frame a transfer, the clock idles high.
+* The UI already takes its size from `stark_display_width()`, and the theme forbids the literal
+  320/240 in apps (STARK-0103). The height stays 240, so only the width changes.
+* stark_nfc's reader, writer and dump flows sit on four PN532 calls (poll, reselect, exchange,
+  release), which is a natural seam.
+
+**Decision.**
+1. **A board variant, not a fork.** `STARK_BOARD_DEVKITC1_KIT` ("devkitc1-kit") is a second pin map
+   in `components/stark_board`. `boards/devkitc1-kit/sdkconfig.defaults` selects it and the panel,
+   and `scripts/build.sh --kit` builds it into `build/kit`. The default board, the production
+   image and every emulator image are unchanged. No feature `#ifdef`: the board and the panel are
+   Kconfig choices, like the orientation already is.
+2. **The kit's pin map** (normative in HARDWARE §2.5):
+   * Every V0 pin is kept.
+   * The panel moves to its own **SPI3** bus: SCLK 10 (the old TFT_CS), MOSI 3, with DC 9, RST 14
+     and BL 21, and no CS.
+   * SPI2 (12/11/13) keeps the card (CS 8) and gains the RC522: CS 40, RST 41.
+   * The kit has no module connector or ID EEPROMs, so both module slots are unwired (-1). That
+     frees 40/41.
+   * GPIO 3 is a strapping pin that matters only with a JTAG eFuse this project never burns.
+3. **The panel is a Kconfig choice:** ILI9341 320×240 (default) or ST7789 240×240, through ESP-IDF's
+   `esp_lcd`. The logical size comes from the choice. Inversion, mirroring and the RAM gap are
+   Kconfig values, confirmed at bring-up.
+4. **Every screen lays out from the width.** Screens that assumed 320 px derive from the content
+   rectangle. A host test renders them at 240×240, and at 320 px nothing changes.
+5. **An NFC frontend seam.** Below it are the unchanged PN532 driver and a new pure RC522 driver:
+   ISO/IEC 14443-3 type A REQA, anticollision and select for cascade levels 1–3, CRC_A, and the NTAG
+   READ, WRITE and GET_VERSION commands. Its transport is an SPI port on SPI2. Detection tries the
+   PN532 first exactly as today, then the RC522 when the board wires it.
+   * SECURITY_SCOPE holds. There is no MIFARE Classic authentication, no key handling, no UID
+     change and no emulation. Classic and ISO-DEP are identified only, as on the PN532 path.
+6. **The owner's build guide** is `docs/bringup/kit/`, in Turkish because the owner reads Turkish.
+   It covers every connection with its voltage, the diagrams, the build order with a check per step,
+   flashing, troubleshooting and a blank checklist. It renders to a PDF with headless Chrome.
+7. **What is verified.**
+   * The kit image is build-verified in CI.
+   * The narrow layout and the RC522 driver are host-tested.
+   * esp-emu models an ILI9341 and a PN532 only, so the emulator never runs the kit image.
+   * Everything on the kit's hardware is UNVERIFIED until the owner runs the guide's checklist.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Buy a 2.8" ILI9341 and a PN532 | The owner chose to use the parts they have |
+| Share SPI2 with the CS-less panel | The panel would take the card's and the reader's bytes as pixels and commands |
+| A 240×240 window onto a 320×240 frame buffer | A quarter of every screen would be off the glass |
+| Choose the NFC chip at build time | Detection at run time keeps one image per board and the PN532 path unchanged |
+| A second firmware tree for the kit | One firmware, board variants (ADR-0025) |
+
+**Consequences.** The kit cannot take a CC1101 or an ID-EEPROM module until the owner wires a
+module connector; that is a later pin-map revision. The default board's documents and checklists
+stand as they are. The kit's own checklist is the guide's.
+
+**Revisit trigger:**
+* The owner's bring-up finds a panel or reader default wrong: fix the Kconfig default and record it.
+* A module is added to the kit: give it pins in a revised kit map.
