@@ -30,9 +30,11 @@ typedef struct {
 } stark_board_module_slot_t;
 
 typedef struct {
-    int sclk, mosi, miso; /* shared SPI2 bus */
-    int tft_cs, tft_dc, tft_rst, tft_bl;
-    int key[STARK_KEY_COUNT]; /* UP DOWN LEFT RIGHT OK BACK */
+    int sclk, mosi, miso;                /* shared SPI2 bus */
+    int tft_cs, tft_dc, tft_rst, tft_bl; /* tft_cs -1: a panel without CS (SPI mode 3, own bus) */
+    int tft_sclk, tft_mosi;      /* >= 0: the panel has its own bus, SPI3_HOST; -1: shares SPI2 */
+    int nfc_spi_cs, nfc_spi_rst; /* RC522 on the shared SPI2; -1 when absent */
+    int key[STARK_KEY_COUNT];    /* UP DOWN LEFT RIGHT OK BACK */
     int buzzer, led_status;
     int sd_cs;            /* -1 when absent */
     int i2c_sda, i2c_scl; /* -1 when absent */
@@ -60,7 +62,10 @@ struct i2c_master_bus_t *stark_board_i2c_bus(void);
 
 /*
  * Configures the status LED as output, the six key GPIOs as inputs with
- * pull-ups, and initialises the shared SPI2 bus. Does not touch the panel.
+ * pull-ups, and initialises the shared SPI2 bus (and SPI3_HOST on
+ * tft_sclk/tft_mosi when the panel has a bus of its own). Pulls every SPI2
+ * chip select up and holds an RC522's reset line high. Does not touch the
+ * panel.
  * Validates the pin map first (see stark_board_validate()) and returns
  * immediately on failure without touching any GPIO — it does not log and
  * it does not panic (no such facility has an owner yet; L0 must not
@@ -91,8 +96,10 @@ void stark_board_led_busy(bool on);
  * Pure validation: rejects a pin map where two assigned (non -1) pins
  * collide, or where any assigned pin falls in the reserved ranges
  * 26-37 (internal flash/PSRAM), 19-20 (USB D-/D+), 43-46 (UART0 console
- * + two strapping pins) — TASKS.md STARK-0006. No ESP-IDF dependency —
- * host-testable.
+ * + two strapping pins) — TASKS.md STARK-0006. Also STARK_ERR_INVALID_ARG
+ * when only one of tft_sclk/tft_mosi is assigned, or when tft_cs is -1 on
+ * a panel that shares SPI2 (a CS-less panel needs its own bus, ADR-0045).
+ * No ESP-IDF dependency — host-testable.
  */
 stark_err_t stark_board_validate(const stark_board_pins_t *pins);
 

@@ -24,6 +24,10 @@ static stark_board_pins_t board_map(void)
         .tft_dc = 9,
         .tft_rst = 14,
         .tft_bl = 21,
+        .tft_sclk = -1,
+        .tft_mosi = -1,
+        .nfc_spi_cs = -1,
+        .nfc_spi_rst = -1,
         .key = {4, 5, 6, 7, 15, 16},
         .buzzer = 17,
         .led_status = 18,
@@ -187,6 +191,25 @@ static void test_validate_counts_the_lab_pins(void)
     TEST_ASSERT_EQUAL_UINT(3, stark_board_lab_pins_of(&s_map, NULL, 0));
 }
 
+/* ADR-0045: the kit's panel bus and RC522 lines are owned, so RESERVED; with no module slot the
+ * kit offers the two lab pins only, and 40/41 (slot 0's lines on the default board) are not. */
+static void test_kit_map_offers_only_the_lab_pins(void)
+{
+    s_map.tft_cs = -1;
+    s_map.tft_sclk = 10;
+    s_map.tft_mosi = 3;
+    s_map.nfc_spi_cs = 40;
+    s_map.nfc_spi_rst = 41;
+    s_map.module[0] = (stark_board_module_slot_t){.cs = -1, .irq0 = -1, .irq1 = -1, .en = -1};
+    TEST_ASSERT_EQUAL(STARK_OK, stark_board_validate(&s_map));
+    TEST_ASSERT_EQUAL_UINT(2, stark_board_lab_pins_of(&s_map, NULL, 0));
+    const int owned[] = {s_map.tft_sclk, s_map.tft_mosi, s_map.nfc_spi_cs, s_map.nfc_spi_rst, 42};
+    for (size_t i = 0; i < sizeof(owned) / sizeof(owned[0]); i++) {
+        TEST_ASSERT_FALSE(offered_number(owned[i]));
+    }
+    TEST_ASSERT_EQUAL(STARK_PIN_LAB, stark_board_pin_class_of(&s_map, 38, NULL));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -198,5 +221,6 @@ int main(void)
     RUN_TEST(test_numbers_outside_the_chip_are_never_offered);
     RUN_TEST(test_wrappers_use_the_active_map);
     RUN_TEST(test_validate_counts_the_lab_pins);
+    RUN_TEST(test_kit_map_offers_only_the_lab_pins);
     return UNITY_END();
 }

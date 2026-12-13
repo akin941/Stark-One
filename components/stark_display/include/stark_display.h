@@ -1,5 +1,6 @@
 /*
- * stark_display.h — L3, owns the ILI9341 panel (ARCHITECTURE.md §6.5).
+ * stark_display.h — L3, owns the panel (ARCHITECTURE.md §6.5): the ILI9341
+ * by default, or the breadboard kit's ST7789 (Kconfig STARK_DISPLAY_PANEL).
  *
  * Panel bring-up (STARK-0015) and the band render API every screen draws
  * through (STARK-0016). No ESP-IDF types in this header.
@@ -11,17 +12,19 @@
 #include "stark_gfx.h"
 
 /*
- * Attaches the panel to the SPI2 bus stark_board_init() created (so call
+ * Attaches the panel to the SPI bus stark_board_init() created (so call
  * that first), resets and initialises it in the Kconfig orientation
  * (320x240 landscape by default), turns the backlight on (LEDC channel 1)
  * and allocates the two DMA band buffers (all display allocation happens
- * here). Logs `display: init 320x240 band=40 bufs=2x25600`. Errors are translated to stark_err_t;
- * the caller treats a failure as boot-critical (stark_panic()).
- * STARK_ERR_STATE if already initialised.
+ * here). Logs `display: init <W>x<H> band=<lines> bufs=2x<bytes>`
+ * (`display: init 320x240 band=40 bufs=2x25600` by default). Errors are
+ * translated to stark_err_t; the caller treats a failure as boot-critical
+ * (stark_panic()). STARK_ERR_STATE if already initialised.
  */
 stark_err_t stark_display_init(void);
 
-/* Logical size after rotation: 320 x 240. */
+/* Logical size after rotation, from the panel choice: 320 x 240 by default, 240 x 240 on the
+ * ST7789. */
 int16_t stark_display_width(void);
 int16_t stark_display_height(void);
 

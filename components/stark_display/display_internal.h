@@ -11,8 +11,9 @@
 #include "freertos/semphr.h"
 #include "sdkconfig.h"
 
-#define DISPLAY_W           320
-#define DISPLAY_H           240
+/* Logical size after rotation, from the Kconfig panel choice (320x240 ILI9341 by default). */
+#define DISPLAY_W           CONFIG_STARK_DISPLAY_WIDTH
+#define DISPLAY_H           CONFIG_STARK_DISPLAY_HEIGHT
 #define DISPLAY_BAND_H      CONFIG_STARK_DISPLAY_BAND_H
 #define DISPLAY_BAND_PIXELS ((size_t)DISPLAY_W * DISPLAY_BAND_H)
 #define DISPLAY_NUM_BUFS    2

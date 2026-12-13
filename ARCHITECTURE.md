@@ -162,12 +162,17 @@ const char *stark_err_str(stark_err_t err);
 ### 6.1 `stark_board` (L0)
 
 Sole source of truth for hardware wiring. Selected by Kconfig:
-`STARK_BOARD_DEVKITC1` (default, also used by Wokwi) | `STARK_BOARD_PCB_R1` (later).
+`STARK_BOARD_DEVKITC1` (default, also used by Wokwi) | `STARK_BOARD_DEVKITC1_KIT` (the
+breadboard kit, ADR-0045, HARDWARE §2.5) | `STARK_BOARD_PCB_R1` (later). Each variant is one pin
+table (`board_devkitc1.c`, `board_devkitc1_kit.c`); `stark_board_init()` is shared
+(`board_init.c`).
 
 ```c
 typedef struct {
     int      sclk, mosi, miso;          /* shared SPI2 bus */
-    int      tft_cs, tft_dc, tft_rst, tft_bl;
+    int      tft_cs, tft_dc, tft_rst, tft_bl; /* tft_cs -1: panel without CS (mode 3, own bus) */
+    int      tft_sclk, tft_mosi;        /* >= 0: the panel's own bus, SPI3_HOST; -1: shares SPI2 */
+    int      nfc_spi_cs, nfc_spi_rst;   /* RC522 on the shared SPI2; -1 when absent (ADR-0045) */
     int      key[STARK_KEY_COUNT];      /* UP DOWN LEFT RIGHT OK BACK */
     int      buzzer, led_status;
     int      sd_cs;                     /* -1 when absent */
@@ -180,7 +185,7 @@ typedef struct {
 
 const stark_board_pins_t *stark_board_pins(void);
 const char               *stark_board_name(void);
-stark_err_t               stark_board_init(void);   /* clocks, SPI2 + I2C buses, common GPIO */
+stark_err_t               stark_board_init(void);   /* clocks, SPI2 (+ SPI3 for an own panel bus) + I2C, common GPIO */
 stark_err_t               stark_board_heartbeat_start(void); /* status LED, 1 Hz 10 % */
 struct i2c_master_bus_t  *stark_board_i2c_bus(void); /* I2C_NUM_0 on I2C_SDA/SCL; NULL if absent (STARK-0402) */
 
@@ -420,10 +425,14 @@ stark_err_t stark_display_set_backlight(uint8_t pct);
 ```
 
 Implementation: `esp_lcd_panel_io_spi` + `esp_lcd_ili9341` (registry component, pinned
-`==2.1.0`, fallback `==2.0.2` — ADR-0004),
-SPI2_HOST, `esp_lcd_panel_draw_bitmap` per band. Two DMA-capable band buffers of
-`320 × STARK_DISPLAY_BAND_H` (default 40 → 25.6 kB each, 51.2 kB total) in internal
-RAM, ping-ponged so rendering overlaps the DMA transfer. `stark_display_render()` walks
+`==2.1.0`, fallback `==2.0.2` — ADR-0004), or, with `STARK_DISPLAY_PANEL_ST7789_240` (the
+breadboard kit, ADR-0045), ESP-IDF's built-in `esp_lcd_new_panel_st7789`;
+SPI2_HOST, or SPI3_HOST when the board gives the panel its own bus (`tft_sclk >= 0`; a panel
+without CS runs in SPI mode 3), `esp_lcd_panel_draw_bitmap` per band. The logical size comes
+from the panel choice (`STARK_DISPLAY_WIDTH` × `_HEIGHT`: 320×240 default, 240×240 ST7789). Two
+DMA-capable band buffers of `STARK_DISPLAY_WIDTH × STARK_DISPLAY_BAND_H` (default 320 × 40 →
+25.6 kB each, 51.2 kB total) in internal RAM, ping-ponged so rendering overlaps the DMA
+transfer. `stark_display_render()` walks
 the requested area band by band; the UI never sees this.
 
 STARK-0016 specifics: the band grid is fixed (rows `[k·BAND_H, (k+1)·BAND_H)`); for each
@@ -1393,11 +1402,13 @@ gains options adds its line there in the same change:
 
 | Symbol | Default | Purpose |
 | --- | --- | --- |
-| `STARK_BOARD_*` | `DEVKITC1` | Board variant → pin map |
+| `STARK_BOARD_*` | `DEVKITC1` | Board variant → pin map (`DEVKITC1_KIT`: the breadboard kit, ADR-0045) |
+| `STARK_DISPLAY_PANEL_*` | `ILI9341` (`ST7789_240` on the kit) | Panel controller → `STARK_DISPLAY_WIDTH` × `_HEIGHT` (320×240 / 240×240) |
 | `STARK_DISPLAY_BAND_H` | 40 | Band height in lines |
 | `STARK_DISPLAY_SPI_HZ` | 40000000 | 20 MHz recommended on breadboard |
-| `STARK_DISPLAY_SWAP_XY` / `_MIRROR_X` / `_MIRROR_Y` | y / n / n | Rotation: default = landscape 320×240 (MADCTL MV, "rotation 1"); replaces a single `ROTATION` symbol (STARK-0015) |
-| `STARK_DISPLAY_BGR` / `_INVERT` | y / n | Panel colour order / inversion — fix colours here, never in `stark_gfx` |
+| `STARK_DISPLAY_SWAP_XY` / `_MIRROR_X` / `_MIRROR_Y` | y / n / n (n / n / n on the ST7789) | Rotation: default = landscape 320×240 (MADCTL MV, "rotation 1"); replaces a single `ROTATION` symbol (STARK-0015) |
+| `STARK_DISPLAY_BGR` / `_INVERT` | y / n (n / y on the ST7789) | Panel colour order / inversion — fix colours here, never in `stark_gfx` |
+| `STARK_DISPLAY_X_GAP` / `_Y_GAP` | 0 / 0 | Panel RAM offset (`esp_lcd_panel_set_gap`), applied only when non-zero; a mirrored 240×240 ST7789 needs 80 |
 | `STARK_INPUT_POLL_MS` | 5 | Key sampling period |
 | `STARK_EVENT_QUEUE_LEN` | 32 | Ring capacity |
 | `STARK_UI_TARGET_FPS` | 30 | Render cap |

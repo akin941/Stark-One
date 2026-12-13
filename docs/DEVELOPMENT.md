@@ -100,7 +100,31 @@ idf.py build
 scripts/build.sh --docker
 ```
 
-### 3.3 Build Output
+### 3.3 Breadboard Kit Build (ADR-0045)
+
+The owner's breadboard kit (HARDWARE.md §2.5: 240x240 ST7789 on its own SPI3 bus, RC522 + SD on
+SPI2) is the production firmware with one more defaults file,
+`boards/devkitc1-kit/sdkconfig.defaults` (kit board, ST7789 panel, 20 MHz panel clock):
+
+```bash
+scripts/build.sh --docker --kit     # -> build/kit/ (its own build/kit/sdkconfig)
+```
+
+The root `sdkconfig` and `build/` of the production build are not touched. Docker on macOS
+cannot reach the USB port, so flash with a local esptool (`python3 -m pip install esptool`),
+from `build/kit`, where `flash_args` lists the bootloader, partition table, OTA data and app
+at their offsets:
+
+```bash
+cd build/kit && python3 -m esptool --chip esp32s3 -p PORT -b 460800 write_flash @flash_args
+```
+
+`PORT` is the DevKitC-1's serial port (`/dev/cu.usbserial-*` or `/dev/cu.usbmodem*` on macOS).
+CI (`firmware-kit`) builds the kit with zero warnings and uploads these files as
+`stark-one-kit-firmware`. The emulator never runs this image (esp-emu models an ILI9341
+only): its hardware behaviour is unverified until bring-up.
+
+### 3.4 Build Output
 
 - ELF: `build/stark-one.elf`
 - Binary images: `build/flash_*_40m.bin`, `build/partition_table.bin`
@@ -271,7 +295,7 @@ All scripts use `set -euo pipefail` and return non-zero on errors.
 | Script            | Purpose |
 |-------------------|---------|
 | `scripts/setup.sh`   | Verify ESP-IDF version matches `.idf-version` |
-| `scripts/build.sh`   | Build locally or via `--docker` |
+| `scripts/build.sh`   | Build locally or via `--docker`; `--kit` builds the breadboard kit into `build/kit` (§3.3, ADR-0045) |
 | `scripts/fmt.sh`     | Format sources with clang-format (`--check` for CI) |
 | `scripts/check.sh`   | Repository structure, shell syntax, ADR-0010 compliance, layer rules, script unit tests |
 | `scripts/check_layers.py` | Component dependency layer rules (ARCHITECTURE §10, STARK-0100) |

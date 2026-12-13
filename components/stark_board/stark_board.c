@@ -14,7 +14,15 @@ stark_err_t stark_board_validate(const stark_board_pins_t *pins)
     }
 
     /* Every scalar/array pin field, upper-bounded generously. */
-    int assigned[7 + STARK_KEY_COUNT + 9 + 4 * STARK_BOARD_MODULE_SLOTS];
+    /* A panel bus of its own needs both lines; a panel without CS needs that bus (ADR-0045). */
+    if ((pins->tft_sclk == -1) != (pins->tft_mosi == -1)) {
+        return STARK_ERR_INVALID_ARG;
+    }
+    if (pins->tft_cs == -1 && pins->tft_sclk == -1) {
+        return STARK_ERR_INVALID_ARG;
+    }
+
+    int assigned[7 + 4 + STARK_KEY_COUNT + 9 + 4 * STARK_BOARD_MODULE_SLOTS];
     int count = 0;
 
 #define STARK_BOARD_COLLECT(pin)                                                                   \
@@ -31,6 +39,10 @@ stark_err_t stark_board_validate(const stark_board_pins_t *pins)
     STARK_BOARD_COLLECT(pins->tft_dc);
     STARK_BOARD_COLLECT(pins->tft_rst);
     STARK_BOARD_COLLECT(pins->tft_bl);
+    STARK_BOARD_COLLECT(pins->tft_sclk);
+    STARK_BOARD_COLLECT(pins->tft_mosi);
+    STARK_BOARD_COLLECT(pins->nfc_spi_cs);
+    STARK_BOARD_COLLECT(pins->nfc_spi_rst);
     for (int i = 0; i < STARK_KEY_COUNT; i++) {
         STARK_BOARD_COLLECT(pins->key[i]);
     }
