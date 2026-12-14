@@ -8691,6 +8691,31 @@ breadboard explainer use it. The column numbers moved 2 units down so the inner 
 no longer runs through them. Wiring, pin map and firmware are unchanged. Hardware
 verification: UNVERIFIED.
 
+## STARK-1610 — kit route B for the owner's wide ESP32 board
+
+**Goal.** The owner's ESP32-S3 board is wider than route B assumed: its headers are 1.0 inch
+apart, so on one breadboard only one side keeps a free hole. Redraw route B for that board so the
+core device still builds on the 830-point board alone, and name ESP32 pins by their printed
+labels; the owner's board does not print J1 or J3.
+
+**AC.**
+1. In `assembly-b.pdf` the ESP32's J1 sits in row i with its free holes in j42…j63. J3 sits in
+   row a, and no step wires anything to J3.
+2. The core device (stages 1–6) needs no J3 pin. The bottom − rail is fed by a long jumper from
+   the top − rail, and the display's BLK goes to the 3V3 rail.
+3. RC522 and IR, whose GPIOs are all on J3, are removed from route B. The guide says why, and
+   ADR-0046 records the decision.
+4. Step texts name each ESP32 pin by the label printed next to it; "J1" and "J3" do not appear
+   in the steps. Stage 2 says how to tell the two rows apart by their labels.
+5. Route A's cover says to use route B on a wide board.
+
+**Deps.** STARK-1609.
+
+**As built (2026-12-15).** Route B now has nine stages: 1–6 core, then 7–9 LED, buzzer and SD,
+all optional. `esp_hole()` rejects J3. The ESP32 drawing labels its rows "arka sıra" and "ön
+sıra". The firmware and pin map are unchanged. GPIO21 still drives BLK in the firmware but
+reaches nothing on this build. Hardware verification: UNVERIFIED.
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

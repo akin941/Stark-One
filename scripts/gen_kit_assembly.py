@@ -1079,7 +1079,9 @@ def build():
              '<code>scripts/build.sh --docker --kit</code> · Bu kılavuz <b>nereye ne takılacağını'
              '</b> anlatır; her bağlantının elektriksel açıklaması <code>wiring.pdf</code>\'tedir. '
              'İkisi aynı pin haritasını kullanır. <b>İkinci yol:</b> ana cihazı (ESP32 + ekran + '
-             'butonlar) tek büyük board\'a kuran <code>assembly-b.pdf</code>.<br><b>Durum:</b> bu yerleşim henüz gerçek donanımda '
+             'butonlar) tek büyük board\'a kuran <code>assembly-b.pdf</code>.<br><b>Geniş kart:</b> '
+             'ESP32 kartının iki pin sırası arası 25,4 mm ise (takınca yalnız bir tarafta boş '
+             'delik kalıyorsa) bu kılavuz olmaz; <code>assembly-b.pdf</code>\'yi kullan.<br><b>Durum:</b> bu yerleşim henüz gerçek donanımda '
              'denenmedi; ilk kurulumun aynı zamanda ilk doğrulamadır.</p>')
     o.append('<figure>%s<figcaption>Bitmiş kurulum (Aşama 12 sonu). Küçük board arkada: yalnız '
              'ESP32. Büyük board önde: solda oyun kolu düzeninde butonlar, sağda ekran; raylar, '

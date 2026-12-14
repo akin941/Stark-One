@@ -3784,3 +3784,37 @@ stand as they are. The kit's own checklist is the guide's.
 **Revisit trigger:**
 * The owner's bring-up finds a panel or reader default wrong: fix the Kconfig default and record it.
 * A module is added to the kit: give it pins in a revised kit map.
+
+## ADR-0046 — Kit route B on a wide ESP32 board: nothing on J3, RC522 and IR left out
+
+**Status.** Accepted (2026-12-15, STARK-1610).
+
+**Context.** The owner's ESP32-S3 N16R8 board has its headers 1.0 inch apart, not the 0.9 inch
+that the kit guides assumed. On one breadboard only one header keeps a free hole beside it. Route
+B is meant to build the core device on the 830-point board alone.
+
+**Decision.**
+1. **Placement.** J1 goes in row i with its free holes in j. J3 goes in row a, with no free hole,
+   and nothing in route B is wired to it.
+2. **Core device.** Its pins are all on J1, except two that are on J3:
+   * The display's BLK (GPIO21) goes to the 3V3 rail instead, so the backlight is always on.
+     The firmware still drives GPIO21, which reaches nothing.
+   * The bottom − rail took its GND from a J3 pin. It now takes it from the top − rail over a
+     long jumper.
+3. **RC522 and IR are left out of route B.** Their GPIOs (40, 41, 47, 48) are all on J3.
+4. **The pin map does not change.** J1 has one spare GPIO (46, a strapping pin), and the five
+   J3 signals do not fit into it. A remap would also break route A and wiring.pdf.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Route A instead | The 400-point board has the same geometry, so it shows the same problem |
+| Wires laid under the ESP32 before pressing it in | Fragile, and hard for a first build |
+| J3 hanging past the board's edge, reached with female leads | Needs the board raised; left for later |
+| Remap the J3 signals to J1 | Not enough free J1 GPIOs |
+
+**Consequences.** Route B builds a working core device plus LED, buzzer and SD. NFC and IR need
+another layout, such as two boards with the ESP32 spanning the gap.
+
+**Revisit trigger:** the owner wants NFC or IR on the wide board.
