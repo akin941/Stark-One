@@ -8602,30 +8602,35 @@ UNVERIFIED on hardware, like the rest of the kit.
 ## STARK-1607 — compact kit: the display on the board, the buttons as a D-pad
 
 **Goal.** At the owner's request, the core device (ESP32, display, buttons) becomes compact. The
-display plugs into the 830-point board instead of lying on the table, and the buttons form a
-game-pad: a D-pad on the left, with OK and BACK beside it. SD and RC522 stay off the board and
-become optional stages. The pin map is unchanged.
+display plugs into the 830-point board and lies on it instead of on the table, and the buttons
+form a game-pad: a D-pad on the left, with OK and BACK beside it. SD and RC522 stay off the board
+and become optional stages. The pin map is unchanged.
 
 **AC.**
-1. `assembly.html`/`.pdf` show the display in a56…a62 and the D-pad. The figures and the steps
-   still come from `scripts/gen_kit_assembly.py`, and `kit-assembly-reproducible` stays green.
-2. The display's VCC cannot be taken from the 5V rail beside it: it goes straight to the ESP32's
-   second 3V3 pin (J1-2).
+1. `assembly.html`/`.pdf` show the display on the board and the D-pad. The figures and the
+   steps still come from `scripts/gen_kit_assembly.py`, and `kit-assembly-reproducible` stays
+   green.
+2. The display's VCC cannot come from 5V. It goes to the 3V3 rail next to its header; the 5V
+   rail is under the module, on the far edge.
 3. Buttons placed inside one half (UP, DOWN) carry the continuity rule: the pair of legs that
    beeps unpressed goes in one column.
 
 **Deps.** STARK-1606.
 
 **As built (2026-12-14).**
-* **Display.** The header is in a56…a62, and the module lies face up over the board's front
-  edge on a support. GND runs from d56 to the bottom GND rail at column 52, which the module does
-  not cover. VCC goes to J1-2.
+* **Display.** The GMT130 is about 27.5 × 39 mm. Its header is in f57…f63, just behind the
+  channel, and the module lies face up over the channel and the lower half, overhanging the front
+  edge by under 1 cm. It cannot sit wholly on the board: the holes it covers are unusable, so the
+  header's strips must keep their free holes (g–j) outside the module, which puts the header
+  mid-board. GND and VCC take short jumpers from j57 and j58 to the top GND and 3V3 rails. The
+  signals land in i59…i63.
+* **Moved parts.** The SPI2 junction moved to columns 44/46/48 and the IR receiver to f50…f52;
+  columns 54–63 of the lower half stay empty under the display.
 * **Buttons.** LEFT, RIGHT, OK and BACK straddle the channel (columns 2, 8, 13, 17). UP and DOWN
   sit in the upper and lower halves at column 5. DOWN's wire goes round the board's left end so
   that it does not lie over the buttons.
 * **Cables.** SD and RC522 are marked optional; stage 8 ends with the core device ready. The
-  guide counts its cables from the element list: 31 male-male for the core device, 39 in all,
-  and 13 female-male.
+  guide counts its cables from the element list.
 * **Status.** The guide is UNVERIFIED on hardware.
 
 ## Task hygiene rules for the implementing agent
