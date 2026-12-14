@@ -163,6 +163,17 @@ check "font-reproducible" bash -c '
     done
 '
 
+# --- Kit assembly guide reproducible (STARK-1606) --------------------------
+# scripts/gen_kit_assembly.py checks its GPIOs against board_devkitc1_kit.c and must
+# regenerate the committed docs/bringup/kit/assembly.html byte-for-byte.
+# shellcheck disable=SC2016 # single-quoted on purpose (see gpio-centralized)
+check "kit-assembly-reproducible" bash -c '
+    set -e
+    tmp=$(mktemp -d); trap "rm -rf \"\$tmp\"" EXIT
+    python3 scripts/gen_kit_assembly.py --out "$tmp/assembly.html" >/dev/null
+    cmp -s "$tmp/assembly.html" docs/bringup/kit/assembly.html
+'
+
 # --- Git status after build (no tracked generated files) -----------------
 # This check is also run manually; here we verify .gitignore covers the
 # standard ESP-IDF build outputs.
