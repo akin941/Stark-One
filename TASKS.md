@@ -8669,6 +8669,28 @@ it. The pin map and the firmware are the same as route A.
 * **Status.** UNVERIFIED on hardware, like route A. It also relies on the 0.9 in header
   spacing; if the headers are wider, route B is not possible and route A's fallback applies.
 
+## STARK-1609 — kit guides: the owner's rail order, no rail bridges
+
+**Goal.** Match both assembly guides to the owner's 830-point board, as measured on
+2026-12-15. On the j side the + rail sits inside, next to row j, and the − rail outside, at the
+edge. All rails run end to end, so the stage-1 bridge jumpers are not needed.
+
+**AC.**
+1. In `assembly.pdf` and `assembly-b.pdf` the big board's top rail pair is drawn + inside,
+   − outside. The a-side pair and the small board are unchanged.
+2. Stage 1 of both guides places no bridge jumpers. Route A keeps its one long GND jumper
+   (top − ↔ bottom −); route B's stage 1 has no wiring at all.
+3. Step texts that name a top rail match the new order: wires to the top − rail say they cross
+   the + rail.
+4. Stage 1's troubleshooting still covers a board whose rails are split: bridge 30 ↔ 34.
+
+**Deps.** STARK-1608.
+
+**As built (2026-12-15).** `Board` takes `swap_top`; only the two guides' big boards and the
+breadboard explainer use it. The column numbers moved 2 units down so the inner + rail's line
+no longer runs through them. Wiring, pin map and firmware are unchanged. Hardware
+verification: UNVERIFIED.
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and
