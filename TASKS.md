@@ -8599,6 +8599,35 @@ the RC522 share. The display, SD and RC522 lie on the table on female-male wires
 stages and 68 numbered steps. `scripts/render_kit_pdf.sh` now renders both guides. The guide is
 UNVERIFIED on hardware, like the rest of the kit.
 
+## STARK-1607 — compact kit: the display on the board, the buttons as a D-pad
+
+**Goal.** At the owner's request, the core device (ESP32, display, buttons) becomes compact. The
+display plugs into the 830-point board instead of lying on the table, and the buttons form a
+game-pad: a D-pad on the left, with OK and BACK beside it. SD and RC522 stay off the board and
+become optional stages. The pin map is unchanged.
+
+**AC.**
+1. `assembly.html`/`.pdf` show the display in a56…a62 and the D-pad. The figures and the steps
+   still come from `scripts/gen_kit_assembly.py`, and `kit-assembly-reproducible` stays green.
+2. The display's VCC cannot be taken from the 5V rail beside it: it goes straight to the ESP32's
+   second 3V3 pin (J1-2).
+3. Buttons placed inside one half (UP, DOWN) carry the continuity rule: the pair of legs that
+   beeps unpressed goes in one column.
+
+**Deps.** STARK-1606.
+
+**As built (2026-12-14).**
+* **Display.** The header is in a56…a62, and the module lies face up over the board's front
+  edge on a support. GND runs from d56 to the bottom GND rail at column 52, which the module does
+  not cover. VCC goes to J1-2.
+* **Buttons.** LEFT, RIGHT, OK and BACK straddle the channel (columns 2, 8, 13, 17). UP and DOWN
+  sit in the upper and lower halves at column 5. DOWN's wire goes round the board's left end so
+  that it does not lie over the buttons.
+* **Cables.** SD and RC522 are marked optional; stage 8 ends with the core device ready. The
+  guide counts its cables from the element list: 31 male-male for the core device, 39 in all,
+  and 13 female-male.
+* **Status.** The guide is UNVERIFIED on hardware.
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and
