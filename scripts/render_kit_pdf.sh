@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Renders docs/bringup/kit/wiring.html to docs/bringup/kit/wiring.pdf with headless
-# Google Chrome (STARK-1604, ADR-0045). The HTML is self-contained: no network access.
+# Renders the kit guides in docs/bringup/kit/ to PDF with headless Google Chrome
+# (STARK-1604, STARK-1606, ADR-0045): wiring.html -> wiring.pdf and assembly.html ->
+# assembly.pdf. assembly.html is generated first by scripts/gen_kit_assembly.py. Both HTML
+# files are self-contained: no network access.
 #
 # Usage:  scripts/render_kit_pdf.sh
 #         CHROME=/path/to/chrome scripts/render_kit_pdf.sh
@@ -8,18 +10,21 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
-SRC="${REPO}/docs/bringup/kit/wiring.html"
-OUT="${REPO}/docs/bringup/kit/wiring.pdf"
+DIR="${REPO}/docs/bringup/kit"
 
 if [[ ! -x "${CHROME}" ]]; then
     echo "ERROR: Chrome not found at '${CHROME}'; set CHROME to its executable." >&2
     exit 1
 fi
 
-# NOTE: file:// URLs need spaces percent-encoded; the repo path contains one.
-URL="file://${SRC// /%20}"
+python3 "${REPO}/scripts/gen_kit_assembly.py"
 
-"${CHROME}" --headless=new --disable-gpu --no-pdf-header-footer \
-    --print-to-pdf="${OUT}" "${URL}"
-
-echo "wrote ${OUT}"
+for name in wiring assembly; do
+    src="${DIR}/${name}.html"
+    out="${DIR}/${name}.pdf"
+    # NOTE: file:// URLs need spaces percent-encoded; the repo path contains one.
+    url="file://${src// /%20}"
+    "${CHROME}" --headless=new --disable-gpu --no-pdf-header-footer \
+        --print-to-pdf="${out}" "${url}"
+    echo "wrote ${out}"
+done

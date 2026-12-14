@@ -8571,6 +8571,34 @@ narrow layout, every check and emulator image green, and README/ROADMAP carrying
 
 ---
 
+## STARK-1606 — the kit's stage-by-stage assembly guide
+
+**Goal.** A second owner guide in `docs/bringup/kit/`, for a builder with no breadboard
+experience: which part goes on which of the two breadboards (830 and 400 points), in which hole,
+in which order, with a figure and a check per stage. The pin map is unchanged; `wiring.pdf` stays
+the electrical reference.
+
+**AC.**
+1. `assembly.html` and `assembly.pdf` in `docs/bringup/kit/`, Turkish, A4, no external resources.
+2. Every stage has an overview figure, a zoom, numbered steps that match the numbers in the
+   figure, and a check.
+3. The figures and steps come from one generator whose GPIOs are checked against
+   `components/stark_board/board_devkitc1_kit.c`; `scripts/check.sh` fails if the committed HTML
+   differs from the generator's output.
+
+**Deps.** STARK-1604.
+
+**As built (2026-12-14).** `scripts/gen_kit_assembly.py` draws both boards, the parts and every
+wire from one element list; each element carries its stage and its step text, so the badges in
+the figures and the numbered steps cannot drift apart. The 400-point board holds only the ESP32,
+J1 on the near side, pin N in column N, leaving one free hole beside every pin if the headers are
+0.9 in apart; stage 2 gives the female-male fallback if they are not. The 830-point board carries
+the rails, bridged at the middle and with the two GND rails joined, the six buttons straddling the
+channel, the LED, buzzer and IR circuits, and a three-strip SPI2 junction that the SD module and
+the RC522 share. The display, SD and RC522 lie on the table on female-male wires. There are 12
+stages and 68 numbered steps. `scripts/render_kit_pdf.sh` now renders both guides. The guide is
+UNVERIFIED on hardware, like the rest of the kit.
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and
