@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Renders the kit guides in docs/bringup/kit/ to PDF with headless Google Chrome
-# (STARK-1604, STARK-1606, ADR-0045): wiring.html -> wiring.pdf and assembly.html ->
-# assembly.pdf. assembly.html is generated first by scripts/gen_kit_assembly.py. Both HTML
-# files are self-contained: no network access.
+# (STARK-1604, STARK-1606, STARK-1608, ADR-0045): wiring.html, assembly.html (route A) and
+# assembly-b.html (route B) -> PDFs of the same name. The two assembly guides are generated
+# first by scripts/gen_kit_assembly.py and scripts/gen_kit_assembly_b.py. All HTML files are
+# self-contained: no network access.
 #
 # Usage:  scripts/render_kit_pdf.sh
 #         CHROME=/path/to/chrome scripts/render_kit_pdf.sh
@@ -18,8 +19,9 @@ if [[ ! -x "${CHROME}" ]]; then
 fi
 
 python3 "${REPO}/scripts/gen_kit_assembly.py"
+python3 "${REPO}/scripts/gen_kit_assembly_b.py"
 
-for name in wiring assembly; do
+for name in wiring assembly assembly-b; do
     src="${DIR}/${name}.html"
     out="${DIR}/${name}.pdf"
     # NOTE: file:// URLs need spaces percent-encoded; the repo path contains one.

@@ -220,11 +220,12 @@ def led(anode, cathode, fill, label, up=True):
 BUTTON_ROWS = {"straddle": ("f", "e"), "upper": ("i", "f"), "lower": ("e", "b")}
 
 
-def button(col, label, place="straddle"):
+def button(col, label, place="straddle", board=None):
     """A 6x6 mm button: across the channel, or inside one half (legs three rows apart)."""
+    b = board or BB
     rt, rb = BUTTON_ROWS[place]
-    x1, x2 = BB.cx(col), BB.cx(col + 2)
-    yt, yb = BB.pt(col, rt)[1], BB.pt(col, rb)[1]
+    x1, x2 = b.cx(col), b.cx(col + 2)
+    yt, yb = b.pt(col, rt)[1], b.pt(col, rb)[1]
     cx, cy = (x1 + x2) / 2, (yt + yb) / 2
     s = ('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="#37474f" '
          'stroke="#222" stroke-width="0.8"/>' % (x1 - 3, yt - 4, x2 - x1 + 6, yb - yt + 8))
@@ -235,9 +236,10 @@ def button(col, label, place="straddle"):
     return s, (x1 - 9, yt - 2)
 
 
-def buzzer(col):
-    xt, yt = BB.pt(col, "f")
-    _, yb = BB.pt(col, "e")
+def buzzer(col, board=None):
+    b = board or BB
+    xt, yt = b.pt(col, "f")
+    _, yb = b.pt(col, "e")
     cy = (yt + yb) / 2
     s = ('<circle cx="%.1f" cy="%.1f" r="22" fill="#212121" fill-opacity="0.88" stroke="#000"/>'
          '<circle cx="%.1f" cy="%.1f" r="3" fill="#555"/>' % (xt, cy, xt, cy))
@@ -249,9 +251,10 @@ def buzzer(col):
     return s, (xt - 14, cy - 14)
 
 
-def transistor(cols, row):
-    xs = [BB.cx(c) for c in cols]
-    y = BB.pt(cols[0], row)[1]
+def transistor(cols, row, board=None):
+    b = board or BB
+    xs = [b.cx(c) for c in cols]
+    y = b.pt(cols[0], row)[1]
     x1, x2 = xs[0] - 7, xs[-1] + 7
     s = ('<path d="M%.1f,%.1f L%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f Z" fill="#212121" '
          'stroke="#000"/>' % (x1, y + 3, x2, y + 3, (x2 - x1) / 2, 13, x1, y + 3))
@@ -264,9 +267,10 @@ def transistor(cols, row):
     return s, (x1 - 9, y - 12)
 
 
-def ir_module(cols, row):
-    xs = [BB.cx(c) for c in cols]
-    y = BB.pt(cols[0], row)[1]
+def ir_module(cols, row, board=None):
+    b = board or BB
+    xs = [b.cx(c) for c in cols]
+    y = b.pt(cols[0], row)[1]
     s = ('<rect x="%.1f" y="%.1f" width="%.1f" height="22" rx="2" fill="#1a237e" stroke="#000"/>'
          % (xs[0] - 7, y - 26, xs[-1] - xs[0] + 14))
     s += ('<ellipse cx="%.1f" cy="%.1f" rx="6" ry="5" fill="#111" stroke="#666"/>'
@@ -280,10 +284,11 @@ def ir_module(cols, row):
     return s, (xs[0] - 12, y - 16)
 
 
-def display_on_board(cols, row):
+def display_on_board(cols, row, board=None):
     """GMT130 plugged in by its header; the module lies face up over the front half of the board."""
-    xs = [BB.cx(c) for c in cols]
-    y = BB.pt(cols[0], row)[1]
+    b = board or BB
+    xs = [b.cx(c) for c in cols]
+    y = b.pt(cols[0], row)[1]
     cx = (xs[0] + xs[-1]) / 2
     x0, w, y0, h = cx - 55, 110, y - 6, 156
     s = ('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="4" fill="#263238" '
@@ -1066,7 +1071,8 @@ def build():
     o.append('<p class="meta">Kart: ESP32-S3 N16R8 (DevKitC-1 pin düzeni) · Firmware: '
              '<code>scripts/build.sh --docker --kit</code> · Bu kılavuz <b>nereye ne takılacağını'
              '</b> anlatır; her bağlantının elektriksel açıklaması <code>wiring.pdf</code>\'tedir. '
-             'İkisi aynı pin haritasını kullanır.<br><b>Durum:</b> bu yerleşim henüz gerçek donanımda '
+             'İkisi aynı pin haritasını kullanır. <b>İkinci yol:</b> ana cihazı (ESP32 + ekran + '
+             'butonlar) tek büyük board\'a kuran <code>assembly-b.pdf</code>.<br><b>Durum:</b> bu yerleşim henüz gerçek donanımda '
              'denenmedi; ilk kurulumun aynı zamanda ilk doğrulamadır.</p>')
     o.append('<figure>%s<figcaption>Bitmiş kurulum (Aşama 12 sonu). Küçük board arkada: yalnız '
              'ESP32. Büyük board önde: solda oyun kolu düzeninde butonlar, sağda ekran; raylar, '
