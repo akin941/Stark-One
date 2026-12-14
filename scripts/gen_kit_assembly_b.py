@@ -29,7 +29,7 @@ TEAL, PINK, BRN = "#00897b", "#c2185b", "#6d4c41"
 # Geometry. The big board is in front; the small board stands behind its right half, the two
 # right edges in line, so small-board column s sits behind big-board column s + 33.
 # ---------------------------------------------------------------------------------------------
-BB = g.Board(30, 254, 63, "BÜYÜK BOARD (830) — ana cihaz")
+BB = g.Board(30, 254, 63, "BÜYÜK BOARD (830) — ana cihaz", swap_top=True)
 BB.title_above = False
 SB = g.Board(360, 36, 30, "KÜÇÜK BOARD (400) — isteğe bağlı parçalar")
 CANVAS = (0, 0, 850, 500)
@@ -198,15 +198,7 @@ def short(stage, p1, p2, color, frm, to, text, bulge=(6, 0)):
 
 
 # Stage 1 — big board rails ---------------------------------------------------------------------
-for r, col, nm in (("T+", RED, "Üst kırmızı (+) ray"), ("T-", BLK, "Üst mavi (−) ray"),
-                   ("B-", BLK, "Alt mavi (−) ray")):
-    p1, p2 = BB.pt(30, r), BB.pt(34, r)
-    bul = (0, -7) if r.startswith("T") else (0, 7)
-    add(1, (lambda p1=p1, p2=p2, col=col, bul=bul: g.jumper(p1, p2, col, bul)),
-        "%s: aynı rayın <b>30. ve 34. sütun</b> hizasındaki iki deliğini kısa bir kabloyla "
-        "birleştir (köprü). <span class='sw' style='background:%s'></span> %s, erkek-erkek." % (
-            nm, col, g.COLNAME[col]),
-        frm="%s, 30. sütun" % nm, to="aynı ray, 34. sütun", kind="E-E")
+# NOTE: no wiring here: the kit board's rails run end to end, so no bridges are needed.
 
 # Stage 2 — ESP32 ------------------------------------------------------------------------------
 add(2, esp32, None, layer=2)
@@ -222,8 +214,8 @@ short(4, esp_hole(header="J1", pin=1), BB.pt(esp_col(1), "T+"), RED,
       "<b>kırmızı (+) ray</b>. Bu ray artık 3V3'tür.", bulge=(-7, 0))
 short(4, esp_hole(header="J1", pin=22), BB.pt(esp_col(22), "T-"), BLK,
       "j42 (ESP32 G, J1-22)", "üst − ray (GND)",
-      "Kısa siyah kablo: <b>j42</b> (ESP32'nin <b>G</b> pini, J1-22) → hemen üstündeki "
-      "<b>mavi (−) ray</b>.", bulge=(7, 0))
+      "Kısa siyah kablo: <b>j42</b> (ESP32'nin <b>G</b> pini, J1-22) → üstteki "
+      "<b>mavi (−) ray</b> (kenardaki dış ray; kırmızı rayın üstünden atlar).", bulge=(7, 0))
 short(4, esp_hole(header="J3", pin=1), BB.pt(esp_col(1), "B-"), BLK,
       "a63 (ESP32 G, J3-1)", "alt − ray (GND)",
       "Kısa siyah kablo: <b>a63</b> (ESP32'nin <b>G</b> pini, J3-1) → hemen altındaki "
@@ -275,11 +267,12 @@ add(6, lambda: g.display_on_board([DCOL[n] for n in g.DISPLAY_PINS], "f", BB),
     "yarının üstüne yatar; ön kenardan 1 cm'den az taşar.",
     frm="GMT130 ekran", to="f20 … f26", kind="modül", layer=2)
 short(6, BB.pt(DCOL["GND"], "j"), BB.pt(DCOL["GND"], "T-"), BLK, "j20", "üst − ray (GND)",
-      "Kısa siyah kablo: <b>j20</b> (ekran GND) → hemen üstündeki <b>mavi (−) ray = GND</b>.",
+      "Kısa siyah kablo: <b>j20</b> (ekran GND) → üstteki <b>mavi (−) ray = GND</b> (kenardaki dış "
+      "ray; kırmızı rayın üstünden atlar).",
       bulge=(-6, 0))
 short(6, BB.pt(DCOL["VCC"], "j"), BB.pt(DCOL["VCC"], "T+"), RED, "j21", "üst + ray (3V3)",
-      "Kısa kırmızı kablo: <b>j21</b> (ekran VCC) → üstteki <b>kırmızı (+) ray = 3V3</b> (mavi "
-      "rayın üstünden atlar).")
+      "Kısa kırmızı kablo: <b>j21</b> (ekran VCC) → hemen üstündeki <b>kırmızı (+) ray = "
+      "3V3</b>.")
 for key, pin, color in (("tft_sclk", "SCL", "#1565c0"), ("tft_mosi", "SDA", "#0288d1"),
                         ("tft_rst", "RES", "#455a64"), ("tft_dc", "DC", "#6d4c41")):
     p1, p2 = esp_hole(GPIO[key]), BB.pt(DCOL[pin], "i")
@@ -442,10 +435,11 @@ def steps_of(stage):
 
 STAGES = [
     dict(n=1, title="Büyük board'u yerleştir ve rayları hazırla",
-         need="Büyük (830) breadboard · 3 kısa erkek-erkek kablo · kâğıt bant ve kalem · "
+         need="Büyük (830) breadboard · kâğıt bant ve kalem · "
               "multimetre",
          pre=["Büyük board'u önüne, uzun kenarı sana paralel koy; sütun numaraları (1, 5, 10 … 60) "
               "<b>soldan sağa</b> okunsun. Ana cihazın hepsi bu board'a takılır.",
+              g.RAIL_ORDER + " Bu aşamada hiç kablo takılmaz.",
               "Rayları bantla etiketle: <b>üst kırmızı (+) = 3V3</b>, <b>üst mavi (−) = GND</b>, "
               "<b>alt mavi (−) = GND</b>, <b>alt kırmızı (+) = KULLANMA</b>. Bu yolda büyük "
               "board'da 5V hiç yoktur."],
@@ -454,9 +448,8 @@ STAGES = [
          check="USB hiçbir yere bağlı değil. Multimetre <b>süreklilik (bip)</b>: üst − ray 1. "
                "sütun ↔ 60. sütun <b>bip</b>; üst + ray 1. ↔ 60. sütun <b>bip</b>; alt − ray 1. ↔ "
                "60. sütun <b>bip</b>; + ray ↔ − ray <b>bip YOK</b>.",
-         trouble="+ ile − arasında bip varsa bir köprü yanlış sıraya takılmıştır: köprüleri tek "
-                 "tek çıkararak hangisi olduğunu bul.",
-         zoom=(240, 246, 240, 202)),
+         trouble=g.RAIL_TROUBLE,
+         zoom=(20, 246, 330, 202)),
     dict(n=2, title="ESP32'yi büyük board'un sağına tak",
          need="ESP32-S3 N16R8 kartı (pin başlıkları lehimli)",
          pre=["Kartı tanı: bir ucunda gümüş metal kutu ve anten, öbür ucunda iki USB-C portu var. "

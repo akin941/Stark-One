@@ -10,6 +10,7 @@ an HW-203 SD module, IR receiver and BC337 IR driver, six buttons, buzzer and LE
 * `assembly.html` / `assembly.pdf` (STARK-1606): the physical build, stage by stage, for
   someone who has never used a breadboard. The ESP32 alone sits on the 400-point board (J1-N in
   column N, one free hole beside each pin); the 830-point board carries the rails (top 3V3/GND,
+  + inside next to row j and − at the edge, all rails continuous, so no bridges;
   bottom 5V/GND), the buttons as a D-pad with OK and BACK, the display (header in f57…f63,
   lying face up over the channel and the lower half, under 1 cm past the front edge), LED, buzzer, IR parts and the SPI2 junction (columns
   44/46/48). The optional SD module and RC522 lie on the table on female-male wires. Twelve

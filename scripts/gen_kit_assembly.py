@@ -67,8 +67,13 @@ LOWER = "edcba"
 
 
 class Board:
-    def __init__(self, x, y, ncols, title):
+    def __init__(self, x, y, ncols, title, swap_top=False):
         self.x, self.y, self.n, self.title = x, y, ncols, title
+        # NOTE: swap_top models boards whose j-side rail pair is + inside (next to row j) and
+        # − outside; the default drawing has − inside. The kit's own 830 board is swapped.
+        self.rowy = dict(ROWY)
+        if swap_top:
+            self.rowy["T+"], self.rowy["T-"] = ROWY["T-"], ROWY["T+"]
         self.w = 40 + (ncols - 1) * P
         self.h = 180
         self.title_above = True
@@ -77,7 +82,7 @@ class Board:
         return self.x + 20 + (c - 1) * P
 
     def pt(self, c, r):
-        return (self.cx(c), self.y + ROWY[r])
+        return (self.cx(c), self.y + self.rowy[r])
 
     def svg(self):
         x, y, w, h = self.x, self.y, self.w, self.h
@@ -87,26 +92,29 @@ class Board:
                  % (x + 6, y + 86, w - 12))
         # rail lines
         for r, col in (("T+", "#d32f2f"), ("T-", "#1e5aa8"), ("B-", "#1e5aa8"), ("B+", "#d32f2f")):
-            ly = y + ROWY[r] + (-6 if r in ("T+", "B-") else 6)
+            pair = ("T+", "T-") if r.startswith("T") else ("B+", "B-")
+            outer_first = self.rowy[r] == min(self.rowy[q] for q in pair)
+            inner_top = r.startswith("T") and not outer_first
+            ly = y + self.rowy[r] + (-6 if outer_first else (4 if inner_top else 6))
             o.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1.4"/>'
                      % (x + 12, ly, x + w - 12, ly, col))
             sign = "+" if r.endswith("+") else "−"
             for sx in (x + 7, x + w - 7):
                 o.append('<text x="%d" y="%d" font-size="8" font-weight="bold" fill="%s" '
                          'text-anchor="middle" dominant-baseline="central">%s</text>'
-                         % (sx, y + ROWY[r], col, sign))
+                         % (sx, y + self.rowy[r], col, sign))
         holes = []
         for c in range(1, self.n + 1):
             hx = self.cx(c)
             for r in ROWY:
-                hy = y + ROWY[r]
+                hy = y + self.rowy[r]
                 holes.append('<rect x="%.1f" y="%.1f" width="4" height="4" rx="0.6"/>'
                              % (hx - 2, hy - 2))
         o.append('<g fill="#6b6b6b">%s</g>' % "".join(holes))
         nums = []
         for c in range(1, self.n + 1):
             if c == 1 or c % 5 == 0:
-                for ny in (y + 32, y + 150):
+                for ny in (y + 34, y + 150):
                     nums.append('<text x="%d" y="%d">%d</text>' % (self.cx(c), ny, c))
         o.append('<g font-size="6.5" fill="#555" text-anchor="middle">%s</g>' % "".join(nums))
         let = []
@@ -123,7 +131,8 @@ class Board:
 
 DISPLAY_PINS = ["GND", "VCC", "SCL", "SDA", "RES", "DC", "BLK"]
 SB = Board(30, 36, 30, "KÜÇÜK BOARD (400) — yalnız ESP32")
-BB = Board(30, 254, 63, "BÜYÜK BOARD (830) — güç rayları, butonlar, LED, buzzer, IR")
+BB = Board(30, 254, 63, "BÜYÜK BOARD (830) — güç rayları, butonlar, LED, buzzer, IR",
+           swap_top=True)
 BB.title_above = False
 CANVAS = (0, 0, 745, 500)
 
@@ -475,15 +484,6 @@ def wire_step(frm, to, color, kind):
 
 
 # Stage 1 — rails ------------------------------------------------------------------------------
-for r, col, nm in (("T+", RED, "Üst kırmızı (+) ray"), ("T-", BLK, "Üst mavi (−) ray"),
-                   ("B-", BLK, "Alt mavi (−) ray"), ("B+", ORG, "Alt kırmızı (+) ray")):
-    p1, p2 = BB.pt(30, r), BB.pt(34, r)
-    bul = (0, -7) if r.startswith("T") else (0, 7)
-    add(1, (lambda p1=p1, p2=p2, col=col, bul=bul: jumper(p1, p2, col, bul)),
-        "%s: aynı rayın <b>30. ve 34. sütun</b> hizasındaki iki deliğini kısa bir kabloyla "
-        "birleştir (köprü). <span class='sw' style='background:%s'></span> %s, erkek-erkek." % (
-            nm, col, COLNAME[col]),
-        frm="%s, 30. sütun" % nm, to="aynı ray, 34. sütun", kind="E-E")
 add(1, lambda: jumper(BB.pt(26, "T-"), BB.pt(26, "B-"), BLK, (14, 0)),
     "Üst mavi (−) rayı alt mavi (−) raya bağla: <b>26. sütun</b> hizasında, üstteki − ray "
     "deliğinden alttaki − ray deliğine uzun siyah kablo (iki GND rayı birleşir).",
@@ -616,11 +616,11 @@ add(8, lambda: display_on_board([DCOL[n] for n in DISPLAY_PINS], "f"),
     "oluğun ve alt yarının üstüne yatar; ön kenardan 1 cm'den az taşar.",
     frm="GMT130 ekran", to="f57 … f63", kind="modül", layer=2)
 add(8, lambda: jumper(BB.pt(DCOL["GND"], "j"), BB.pt(DCOL["GND"], "T-"), BLK, (-6, 0)),
-    "Kısa siyah kablo: <b>j57</b> (ekran GND) → hemen üstündeki <b>mavi (−) ray = GND</b>.",
+    "Kısa siyah kablo: <b>j57</b> (ekran GND) → üstteki <b>mavi (−) ray = GND</b> (kenardaki "
+    "dış ray; kırmızı rayın üstünden atlar).",
     frm="j57", to="üst − ray (GND)", kind="E-E")
 add(8, lambda: jumper(BB.pt(DCOL["VCC"], "j"), BB.pt(DCOL["VCC"], "T+"), RED, (6, 0)),
-    "Kısa kırmızı kablo: <b>j58</b> (ekran VCC) → üstteki <b>kırmızı (+) ray = 3V3</b> (mavi rayın "
-    "üstünden atlar).", frm="j58", to="üst + ray (3V3)", kind="E-E")
+    "Kısa kırmızı kablo: <b>j58</b> (ekran VCC) → hemen üstündeki <b>kırmızı (+) ray = 3V3</b>.", frm="j58", to="üst + ray (3V3)", kind="E-E")
 stage_wire(8, GPIO["tft_sclk"], DCOL["SCL"], "i", "#1565c0", label="GPIO10 (ekran SCL)")
 stage_wire(8, GPIO["tft_mosi"], DCOL["SDA"], "i", "#0288d1", label="GPIO3 (ekran SDA)")
 stage_wire(8, GPIO["tft_rst"], DCOL["RES"], "i", "#455a64", label="GPIO14 (ekran RES)")
@@ -728,7 +728,7 @@ def steps_of(stage):
 
 
 def bb_explainer():
-    b = Board(20, 22, 14, "Breadboard'un içi (yukarıdan, şematik)")
+    b = Board(20, 22, 14, "Breadboard'un içi (yukarıdan, şematik)", swap_top=True)
     s = b.svg()
     hl = []
     for col, half, color in ((4, UPPER, "#43a047"), (4, LOWER, "#fb8c00"), (9, UPPER, "#8e24aa")):
@@ -746,7 +746,7 @@ def bb_explainer():
     tx = b.x + b.w + 14
     notes = [
         (36, "#d32f2f", "Raylar: kırmızı (+) ve mavi (−) çizgili sıralar boydan boya bağlıdır."),
-        (52, "#1e5aa8", "Bazı board'larda ray ortada bölünür → köprü atacağız (Aşama 1)."),
+        (52, "#1e5aa8", "j tarafında + ray içte (j'nin yanında), − ray dışta. Raylar bölünmez."),
         (80, "#2e7d32", "Yeşil: aynı numaralı sütunun ÜST yarısındaki 5 delik (j-i-h-g-f) "
          "birbirine bağlı."),
         (98, "#6a1b9a", "Mor: komşu sütun (9) ayrı bir gruptur — bağlı değil."),
@@ -759,14 +759,22 @@ def bb_explainer():
     return svg_doc(s, (0, 0, 740, 212))
 
 
+RAIL_ORDER = ("Rayların sırasına bak: <b>j tarafında (üstte) + ray içte</b>, j sırasının hemen "
+              "yanında; <b>− ray dışta</b>, kenarda. Şekillerdeki sıra da böyledir. Raylar ortada "
+              "bölünmez, uçtan uca iletkendir; köprü kablosu gerekmez.")
+RAIL_TROUBLE = ("1. ↔ 60. sütun arasında bip yoksa rayın ortası bölünmüştür: aynı rayın 30. ve 34. "
+                "sütun deliklerini kısa bir kabloyla birleştir (köprü). + ile − arasında bip varsa "
+                "rayda bir tel ya da parça kalmıştır; board'u boşaltıp tekrar ölç.")
+
 STAGES = [
     dict(n=1, title="Breadboard'ları yerleştir ve rayları hazırla",
-         need="Büyük (830) ve küçük (400) breadboard · 5 erkek-erkek kablo (4 kısa, 1 uzun) · "
+         need="Büyük (830) ve küçük (400) breadboard · 1 uzun erkek-erkek kablo · "
               "kâğıt bant ve kalem · multimetre",
          pre=["Büyük board'u önüne, uzun kenarı sana paralel koy; sütun numaraları (1, 5, 10 … 60) "
               "<b>soldan sağa</b> okunsun.",
               "Küçük board'u büyük board'un <b>arkasına</b> (senden uzak tarafa) koy, sol kenarları "
               "aynı hizada olsun. Arada 1–2 cm boşluk kalabilir. Alttaki yapışkan bantları açma.",
+              RAIL_ORDER,
               "Büyük board'un raylarını bantla etiketle: <b>üst kırmızı (+) = 3V3</b>, <b>üst mavi "
               "(−) = GND</b>, <b>alt kırmızı (+) = 5V</b>, <b>alt mavi (−) = GND</b>. Bu kılavuzun "
               "en önemli etiketi budur: 3V3 ile 5V'u asla karıştırma."],
@@ -775,9 +783,8 @@ STAGES = [
                "üst − ray 1. sütun ↔ alt − ray 60. sütun <b>bip</b>; üst + ray 1. sütun ↔ üst + ray "
                "60. sütun <b>bip</b>; alt + ray 1. ↔ 60. sütun <b>bip</b>; üst + ray ↔ alt + ray "
                "<b>bip YOK</b>; + ray ↔ − ray <b>bip YOK</b>.",
-         trouble="+ ile − arasında bip varsa bir köprü yanlış sıraya takılmıştır: köprüleri tek "
-                 "tek çıkararak hangisi olduğunu bul.",
-         zoom=(240, 246, 240, 202)),
+         trouble=RAIL_TROUBLE,
+         zoom=(20, 246, 330, 202)),
     dict(n=2, title="ESP32'yi küçük board'a tak",
          need="ESP32-S3 N16R8 kartı (pin başlıkları lehimli) · küçük board",
          pre=["Kartı tanı: bir ucunda gümüş metal kutu ve anten, öbür ucunda iki USB-C portu var. "
