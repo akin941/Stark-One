@@ -3842,8 +3842,10 @@ f20…f26. Their buzzer is an active type, and solid wire is now on hand.
    active buzzer, but clicks and alerts are audible. Route A's passive buzzer is unchanged.
 5. **IR LED driven from the pin through 100 Ω** (≈ 20 mA), with no BC337. The logic is the same
    (pin high = LED on), so the firmware does not change. Range is about 1–3 m.
-6. **The layout follows the owner's.** The display is at i19…i25. OK and BACK move to the left
-   corners, so the buttons fill columns 1–10.
+6. **The layout follows the owner's.** The display is at i19…i25. OK and BACK sit one above
+   the other in columns 11–13, so the buttons fill columns 1–13. (STARK-1611 first put them in the
+   left corners, where their own wires and LEFT's landed under button bodies; STARK-1612 moved
+   them.)
 
 **Alternatives rejected**
 
