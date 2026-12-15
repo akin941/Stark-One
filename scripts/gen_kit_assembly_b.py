@@ -235,15 +235,18 @@ short(5, BB.pt(GND_LINK, "T-"), BB.pt(GND_LINK, "B-"), BLK,
       % (GND_LINK, GND_LINK), bulge=(14, 0))
 
 # Stage 6 — buttons ----------------------------------------------------------------------------
-# NOTE: OK and BACK sit one above the other right of the D-pad, inside one half each like UP and
-# DOWN (STARK-1612). Every wire lands in a hole outside the button bodies: a button's body covers
-# the holes between its legs, so the rows between i and f (or e and b) are never used.
-# Columns 14-17 stay free.
+# NOTE: OK and BACK sit in the board's left corners, legs two rows apart (i/g and d/b) as the
+# owner fits them, so row j and row a stay open for their wires and LEFT's (STARK-1612). A
+# button's body covers the holes between its legs; check_covered() keeps wires out of them.
+# Columns 11-17 stay free.
+g.BUTTON_ROWS.setdefault("corner_up", ("i", "g"))
+g.BUTTON_ROWS.setdefault("corner_low", ("d", "b"))
 BUTTON_AT = {"UP": (5, "upper"), "DOWN": (5, "lower"), "LEFT": (2, "straddle"),
-             "RIGHT": (8, "straddle"), "OK": (11, "upper"), "BACK": (11, "lower")}
+             "RIGHT": (8, "straddle"), "OK": (1, "corner_up"), "BACK": (1, "corner_low")}
 # where the GPIO wire lands, and the hole whose GND jumper goes to which rail
 BUTTON_WIRING = {"straddle": ("j", "a", "B-"), "upper": ("j", "j", "T-"),
-                 "lower": ("a", "a", "B-")}
+                 "lower": ("a", "a", "B-"), "corner_up": ("j", "j", "T-"),
+                 "corner_low": ("a", "a", "B-")}
 # the two lower-half wires come round the board's left end on separate tracks
 LEFT_TRACK = {"DOWN": (6, 11), "BACK": (10, 15)}
 for name, gpio in KEYS:
@@ -255,7 +258,8 @@ for name, gpio in KEYS:
                 % (name, legs))
     else:
         half = "üst" if rt in g.UPPER else "alt"
-        where = ""
+        where = {"corner_up": " (board'un sol üst köşesi)",
+                 "corner_low": " (board'un sol alt köşesi)"}.get(place, "")
         text = ("<b>%s</b> butonu <b>%s yarıya</b>%s, oluğa değil: bacakları <b>%s</b>. Takmadan "
                 "önce multimetreyle bak: <b>basmadan bip veren iki bacak aynı sütuna</b> (biri %s, "
                 "biri %s sırası) gelmeli; gelmiyorsa butonu 90° çevir."
@@ -524,9 +528,9 @@ STAGES = [
               "multimetre",
          pre=["USB takılı değil.",
               "Butonlar oyun kolu gibi dizilir: yön tuşları artı şeklinde (UP üstte, DOWN "
-              "altta, LEFT ve RIGHT iki yanda); hemen sağında üst üste "
-              "<b>OK</b> (üst yarı) ve <b>BACK</b> (alt yarı), 11–13. sütunlar. 14–17. sütunlar "
-              "boş kalır.",
+              "altta, LEFT ve RIGHT iki yanda); <b>OK</b> board'un sol üst "
+              "köşesinde (i1, i3, g1, g3), <b>BACK</b> sol alt köşesinde (d1, d3, b1, b3). "
+              "11–17. sütunlar boş kalır.",
               "Kabloları <b>yalnız adımda yazan deliklere</b> tak. Bir butonun gövdesi, bacaklarının "
               "arasındaki delikleri örter; oralara kablo girmez.",
               "<b>LEFT ve RIGHT oluğun üstüne</b> oturur: iki bacak üst yarıda (f), iki "
@@ -722,7 +726,7 @@ def build():
     o.append('<h3>Hangi board\'a ne takılacak</h3><table><thead><tr><th>Yer</th><th>Ne</th>'
              '</tr></thead><tbody>'
              '<tr><td><b>Büyük board (830)</b>, önde</td><td>Ana cihaz: üst raylar 3V3 + GND, '
-             'alt − ray GND (alt + ray boş). Solda oyun kolu düzeninde 6 buton (1–13. sütunlar), '
+             'alt − ray GND (alt + ray boş). Solda oyun kolu düzeninde 6 buton (1–10. sütunlar), '
              'ortada ekran (pinleri i19…i25), sağda ESP32 (42–63. sütunlar, USB solda). '
              'Aradaki 31–38. sütunlar: buzzer (31), durum LED\'i (34–35), SPI kavşağı (36–38, '
              'üst yarı), ESP32\'nin altından çıkan dört hat (35–38, alt yarı), IR LED (31–32).'
