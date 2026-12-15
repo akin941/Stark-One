@@ -8726,7 +8726,7 @@ match that build, bring NFC and IR back by wires laid under the ESP32, and drop 
 1. A new stage before the ESP32 lays four solid wires under it, in rows e, d, c and b. They run
    from GPIO41, 40, 48 and 47 out to columns 38, 37, 36 and 35. No two wires share a row or cross.
 2. The display is drawn at i19…i25 with its wires in j19…j25. OK and BACK sit in the left
-   corners (moved to columns 11–13 by STARK-1612).
+   corners (legs moved to i/g and d/b by STARK-1612).
 3. The LED, the active buzzer (no resistor), the SPI2 junction and a 100 Ω direct-drive IR LED
    fit in columns 31–38 of the 830-point board. SD, RC522 and the IR receiver module are wired
    from the table. No step uses the small board.
@@ -8743,12 +8743,13 @@ LED. Hardware verification: UNVERIFIED.
 ## STARK-1612 — kit route B: no wire under a button body
 
 **Goal.** The owner found that route B's OK button (legs j1/j3/g1/g3) covers j2, where LEFT's
-wire lands. OK's own wires (i1, i3) and BACK's (c1, c3) were under the bodies too. Move OK and
-BACK so every wire lands in an open hole, and check the whole guide for the same fault.
+wire lands. OK's own wires (i1, i3) and BACK's (c1, c3) were under the bodies too. Keep OK and BACK in
+the corners but move their legs one row in, so every wire lands in an open hole. Then check the
+whole guide for the same fault.
 
 **AC.**
-1. OK sits in the upper half (i11, i13, f11, f13) with wires in j11 and j13. BACK sits in the
-   lower half (e11, e13, b11, b13) with wires in a11 and a13.
+1. OK's legs are in i1, i3, g1 and g3, with its wires in j1 and j3. BACK's legs are in d1, d3,
+   b1 and b3, with its wires in a1 and a3. LEFT's wire stays in j2.
 2. A check in the generator fails the build if any wire or part leg lands in a hole that a
    button, the buzzer or the display covers.
 3. Stage 6 tells the builder to use only the holes the steps name.
