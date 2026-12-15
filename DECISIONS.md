@@ -3818,3 +3818,44 @@ B is meant to build the core device on the 830-point board alone.
 another layout, such as two boards with the ESP32 spanning the gap.
 
 **Revisit trigger:** the owner wants NFC or IR on the wide board.
+
+
+## ADR-0047 — Kit route B as the owner built it: wires under the ESP32, active buzzer, direct IR LED
+
+**Status.** Accepted (2026-12-15, STARK-1611). Amends ADR-0046 items 1 and 3.
+
+**Context.** The owner started route B and sent photos. Their ESP32 stands on its header
+spacers, which leaves about 2.5 mm under the board. Their display header is in i19…i25, not
+f20…f26. Their buzzer is an active type, and solid wire is now on hand.
+
+**Decision.**
+1. **J3 by wires under the board.** Before the ESP32 goes in, four flat solid wires are laid
+   under it, one per row (e, d, c, b), from the columns of GPIO41, 40, 48 and 47 out to columns
+   38, 37, 36 and 35. The wires never cross. GPIO21 stays unwired; BLK stays on 3V3.
+2. **NFC and IR come back into route B.** RC522 and the IR receiver module sit on the table.
+3. **Everything else goes on the 830-point board.** The small board is dropped.
+   * The SPI2 junction is in columns 36–38.
+   * The LED is in columns 34–35, with its 330 Ω on the GND side.
+   * The buzzer straddles the channel at column 31.
+   * SD takes 5V straight from the ESP32's 5V hole, so the board has no 5V rail.
+4. **Active buzzer on the pin, no resistor.** The firmware's PWM tones come out rough on an
+   active buzzer, but clicks and alerts are audible. Route A's passive buzzer is unchanged.
+5. **IR LED driven from the pin through 100 Ω** (≈ 20 mA), with no BC337. The logic is the same
+   (pin high = LED on), so the firmware does not change. Range is about 1–3 m.
+6. **The layout follows the owner's.** The display is at i19…i25. OK and BACK move to the left
+   corners, so the buttons fill columns 1–10.
+
+**Alternatives rejected**
+
+| Option | Why rejected |
+| --- | --- |
+| Two boards with the ESP32 across the gap | Needs a full rebuild; the under-board wires reuse the owner's layout |
+| BC337 driver for the IR LED | Its parts do not fit in columns 31–38 next to the buzzer and junction |
+| Firmware mode for the active buzzer | Firmware scope; the tone drive already sounds |
+
+**Consequences.** Every kit peripheral works on the wide board. Fitting or rerouting a front-row
+wire means taking the ESP32 out. wiring.pdf §4.10 shows the two circuit differences.
+
+**Revisit trigger:** the owner reports that a front-row wire does not fit under the board, or that
+the IR range is too short.
+
