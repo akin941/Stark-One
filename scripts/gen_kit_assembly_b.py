@@ -17,6 +17,7 @@ Usage:  scripts/gen_kit_assembly_b.py            (writes the HTML)
         scripts/gen_kit_assembly_b.py --out FILE (writes it elsewhere; scripts/check.sh compares)
 """
 import html
+import re
 import sys
 from pathlib import Path
 
@@ -234,16 +235,17 @@ short(5, BB.pt(GND_LINK, "T-"), BB.pt(GND_LINK, "B-"), BLK,
       % (GND_LINK, GND_LINK), bulge=(14, 0))
 
 # Stage 6 — buttons ----------------------------------------------------------------------------
-# NOTE: OK and BACK sit in the board's left corners, inside one half each, as the owner placed
-# them (photo, STARK-1611); the D-pad is unchanged. Columns 11-17 stay free.
-g.BUTTON_ROWS.setdefault("corner_up", ("j", "g"))
-g.BUTTON_ROWS.setdefault("corner_low", ("d", "a"))
+# NOTE: OK and BACK sit one above the other right of the D-pad, inside one half each like UP and
+# DOWN (STARK-1612). Every wire lands in a hole outside the button bodies: a button's body covers
+# the holes between its legs, so the rows between i and f (or e and b) are never used.
+# Columns 14-17 stay free.
 BUTTON_AT = {"UP": (5, "upper"), "DOWN": (5, "lower"), "LEFT": (2, "straddle"),
-             "RIGHT": (8, "straddle"), "OK": (1, "corner_up"), "BACK": (1, "corner_low")}
+             "RIGHT": (8, "straddle"), "OK": (11, "upper"), "BACK": (11, "lower")}
 # where the GPIO wire lands, and the hole whose GND jumper goes to which rail
 BUTTON_WIRING = {"straddle": ("j", "a", "B-"), "upper": ("j", "j", "T-"),
-                 "lower": ("a", "a", "B-"), "corner_up": ("i", "i", "T-"),
-                 "corner_low": ("c", "c", "B-")}
+                 "lower": ("a", "a", "B-")}
+# the two lower-half wires come round the board's left end on separate tracks
+LEFT_TRACK = {"DOWN": (6, 11), "BACK": (10, 15)}
 for name, gpio in KEYS:
     c, place = BUTTON_AT[name]
     rt, rb = g.BUTTON_ROWS[place]
@@ -253,8 +255,7 @@ for name, gpio in KEYS:
                 % (name, legs))
     else:
         half = "üst" if rt in g.UPPER else "alt"
-        where = {"corner_up": " (board'un sol üst köşesi)",
-                 "corner_low": " (board'un sol alt köşesi)"}.get(place, "")
+        where = ""
         text = ("<b>%s</b> butonu <b>%s yarıya</b>%s, oluğa değil: bacakları <b>%s</b>. Takmadan "
                 "önce multimetreyle bak: <b>basmadan bip veren iki bacak aynı sütuna</b> (biri %s, "
                 "biri %s sırası) gelmeli; gelmiyorsa butonu 90° çevir."
@@ -267,11 +268,11 @@ for name, gpio in KEYS:
     p2 = BB.pt(c, sig_row)
     if sig_row in g.LOWER:
         # NOTE: a wire straight to the lower half would lie over the D-pad; this one goes round
-        # the board's left end and comes in from the left (DOWN along row a, BACK at row c).
-        yl = p2[1] + (6 if sig_row == "a" else 0)
-        xl = BB.cx(1) - (11 if sig_row == "a" else 15)
-        pts = [p1, (p1[0], BB.y - 8), (xl, BB.y - 8), (xl, yl)]
-        pts += [(p2[0], yl), p2] if sig_row == "a" else [p2]
+        # the board's left end and comes in along the front edge, below row a.
+        dy, dx = LEFT_TRACK[name]
+        yl, xl = p2[1] + dy, BB.cx(1) - dx
+        pts = [p1, (p1[0], BB.y - 8 - (dy - 6)), (xl, BB.y - 8 - (dy - 6)), (xl, yl), (p2[0], yl),
+               p2]
         wire(6, (lambda pts=pts: g.ortho(pts, GRN)), frm, bbname(c, sig_row), GRN,
              extra=" Kabloyu butonların üstünden değil, board'un sol ucundan dolaştır.")
     else:
@@ -280,7 +281,7 @@ for name, gpio in KEYS:
     short(6, BB.pt(c + 2, gnd_row), BB.pt(c + 2, rail), BLK,
           "%s%d" % (gnd_row, c + 2), "%s − ray (GND)" % rail_txt.replace("teki", ""),
           "Kısa siyah kablo: <b>%s%d</b> → %s <b>mavi (−) ray</b> (%s butonunun GND'si)."
-          % (gnd_row, c + 2, rail_txt, name), bulge=(-8, 0) if place == "corner_up" else (6, 0))
+          % (gnd_row, c + 2, rail_txt, name))
 
 # Stage 7 — display ----------------------------------------------------------------------------
 # NOTE: drawn where the owner put it (photo, STARK-1611): pins in row i, 19-25, the module lying
@@ -523,8 +524,11 @@ STAGES = [
               "multimetre",
          pre=["USB takılı değil.",
               "Butonlar oyun kolu gibi dizilir: yön tuşları artı şeklinde (UP üstte, DOWN "
-              "altta, LEFT ve RIGHT iki yanda); <b>OK</b> board'un sol üst köşesinde, "
-              "<b>BACK</b> sol alt köşesinde. 11–17. sütunlar boş kalır.",
+              "altta, LEFT ve RIGHT iki yanda); hemen sağında üst üste "
+              "<b>OK</b> (üst yarı) ve <b>BACK</b> (alt yarı), 11–13. sütunlar. 14–17. sütunlar "
+              "boş kalır.",
+              "Kabloları <b>yalnız adımda yazan deliklere</b> tak. Bir butonun gövdesi, bacaklarının "
+              "arasındaki delikleri örter; oralara kablo girmez.",
               "<b>LEFT ve RIGHT oluğun üstüne</b> oturur: iki bacak üst yarıda (f), iki "
               "bacak alt yarıda (e). Buton bir yönde rahat oturur, öbür yönde oturmaz — zorlama, "
               "90° çevir. Bunlarda kural: <b>sol üst bacağın sütunu GPIO'ya, sağ alt bacağın "
@@ -718,7 +722,7 @@ def build():
     o.append('<h3>Hangi board\'a ne takılacak</h3><table><thead><tr><th>Yer</th><th>Ne</th>'
              '</tr></thead><tbody>'
              '<tr><td><b>Büyük board (830)</b>, önde</td><td>Ana cihaz: üst raylar 3V3 + GND, '
-             'alt − ray GND (alt + ray boş). Solda oyun kolu düzeninde 6 buton (1–10. sütunlar), '
+             'alt − ray GND (alt + ray boş). Solda oyun kolu düzeninde 6 buton (1–13. sütunlar), '
              'ortada ekran (pinleri i19…i25), sağda ESP32 (42–63. sütunlar, USB solda). '
              'Aradaki 31–38. sütunlar: buzzer (31), durum LED\'i (34–35), SPI kavşağı (36–38, '
              'üst yarı), ESP32\'nin altından çıkan dört hat (35–38, alt yarı), IR LED (31–32).'
@@ -765,8 +769,51 @@ def build():
     return "".join(o)
 
 
+# ---------------------------------------------------------------------------------------------
+# Covered holes: nothing may be plugged into a hole that a part's body lies over (STARK-1612)
+# ---------------------------------------------------------------------------------------------
+HOLE_RE = re.compile(r"(?<![A-Za-z0-9])([a-j])(\d{1,2})(?![0-9])")
+
+
+def covered_holes():
+    order = "jihgfedcba"
+    cov = {}
+    for name, (c, place) in BUTTON_AT.items():
+        rt, rb = g.BUTTON_ROWS[place]
+        span = order[order.index(rt):order.index(rb) + 1]
+        legs = {(rt, c), (rt, c + 2), (rb, c), (rb, c + 2)}
+        for r in span:
+            if place == "straddle" and r not in (rt, rb):
+                continue
+            for cc in (c, c + 1, c + 2):
+                if (r, cc) not in legs:
+                    cov[(r, cc)] = "%s butonu" % name
+    for r in ("e", "f"):
+        for cc in (BUZ_COL - 1, BUZ_COL + 1):
+            cov[(r, cc)] = "buzzer"
+    for r in "abcdefgh":
+        for cc in range(17, 28):
+            cov[(r, cc)] = "ekran"
+    return cov
+
+
+def check_covered():
+    cov = covered_holes()
+    bad = []
+    for e in ELEMENTS:
+        if not e["step"]:
+            continue
+        for r, c in HOLE_RE.findall(re.sub(r"<[^>]+>", "", e["step"])):
+            who = cov.get((r, int(c)))
+            if who:
+                bad.append("stage %d: %s%s is under the %s" % (e["stage"], r, c, who))
+    if bad:
+        raise SystemExit("covered holes used:\n  " + "\n  ".join(bad))
+
+
 def main():
     g.check_pins()
+    check_covered()
     out = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--out" else OUT
     out.write_text(build(), encoding="utf-8")
     print("wrote %s (%d steps)" % (out, sum(1 for e in ELEMENTS if e["step"])))
