@@ -8716,6 +8716,30 @@ all optional. `esp_hole()` rejects J3. The ESP32 drawing labels its rows "arka s
 sıra". The firmware and pin map are unchanged. GPIO21 still drives BLK in the firmware but
 reaches nothing on this build. Hardware verification: UNVERIFIED.
 
+## STARK-1611 — kit route B as the owner built it: NFC and IR back, one board
+
+**Goal.** The owner's photos show their route B build. The ESP32 stands on its header spacers, the
+display is in i19…i25, the buzzer is an active type, and solid wire is on hand. Redraw route B to
+match that build, bring NFC and IR back by wires laid under the ESP32, and drop the small board.
+
+**AC.**
+1. A new stage before the ESP32 lays four solid wires under it, in rows e, d, c and b. They run
+   from GPIO41, 40, 48 and 47 out to columns 38, 37, 36 and 35. No two wires share a row or cross.
+2. The display is drawn at i19…i25 with its wires in j19…j25. OK and BACK sit in the left
+   corners.
+3. The LED, the active buzzer (no resistor), the SPI2 junction and a 100 Ω direct-drive IR LED
+   fit in columns 31–38 of the 830-point board. SD, RC522 and the IR receiver module are wired
+   from the table. No step uses the small board.
+4. wiring.pdf gains §4.10 with the route B differences: under-board wires, active buzzer, and
+   transistorless IR LED. ADR-0047 records the decision.
+5. The firmware and pin map do not change. `scripts/check.sh` passes.
+
+**Deps.** STARK-1610.
+
+**As built (2026-12-15).** Route B has 13 stages: 1–7 core (stage 2, the under-board wires, is
+optional but must come before the ESP32), then 8–13 LED, buzzer, SD, RC522, IR receiver and IR
+LED. Hardware verification: UNVERIFIED.
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

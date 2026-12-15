@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Generates docs/bringup/kit/assembly-b.html, the second assembly route (STARK-1608).
 
-Route B puts the core device (ESP32, display, six buttons) on the 830-point board alone, so it can
-be built and carried on one board. The optional parts (status LED, buzzer, SPI junction) move to
-the 400-point board behind it; SD stays on the table. The route is drawn for the owner's wide
-ESP32 board (headers 1.0 inch apart, STARK-1610): its front header sits in row a with no free
-hole, so nothing is wired to it, and the RC522 and IR, whose pins are all on that header, are not
-part of this route (ADR-0046). The pin map is the same as route
-A (assembly.html) and as wiring.pdf, so the same firmware runs on both.
+Route B puts everything on the 830-point board: ESP32, display and six buttons, then the
+optional status LED, buzzer, SPI junction and IR LED in columns 31-38; SD, RC522 and the IR
+receiver module sit on the table. The route is drawn for the owner's wide ESP32 board (headers
+1.0 inch apart, STARK-1610) as the owner built it (STARK-1611): the display's pins are in i19-i25,
+and the front header, which has no free hole, is reached by four flat solid wires laid under the
+board before it goes in (ADR-0047). The pin map is the same as route A (assembly.html) and as
+wiring.pdf, so the same firmware runs on both.
 
 The drawing primitives, the pin contract and its check against the board source come from
 gen_kit_assembly.py; this file holds only route B's placement, wires and texts. As there, every
@@ -34,14 +34,14 @@ TEAL, PINK, BRN = "#00897b", "#c2185b", "#6d4c41"
 # ---------------------------------------------------------------------------------------------
 BB = g.Board(30, 254, 63, "BÜYÜK BOARD (830) — ana cihaz", swap_top=True)
 BB.title_above = False
-SB = g.Board(360, 36, 30, "KÜÇÜK BOARD (400) — isteğe bağlı parçalar")
 CANVAS = (0, 0, 720, 500)
 CORE_VIEW = (0, 222, 720, 268)
-CORE_LAST = 6
+CORE_LAST = 7
 
 # The ESP32 lies across the big board's channel turned round: USB ports on the LEFT, antenna on
 # the RIGHT. Pin 1 of each header is at the antenna end, so pin N is in column 64 - N; J1 is in
-# row i (free hole j, at the back) and J3 in row a (no free hole: the board is 1.0 inch wide).
+# row i (free hole j, at the back) and J3 in row a (no free hole: the board is 1.0 inch wide; the
+# four J3 signals in use come out under the board, see LANES).
 def esp_col(pin):
     return 64 - pin
 
@@ -50,7 +50,7 @@ def esp_hole(gpio=None, header=None, pin=None):
     if header is None:
         header, pin = g.header_of(gpio)
     if header != "J1":
-        raise ValueError("J3 has no free hole in route B: %s-%d" % (header, pin))
+        raise ValueError("J3 has no free hole in route B (use LANES): %s-%d" % (header, pin))
     return BB.pt(esp_col(pin), "j")
 
 
@@ -72,14 +72,6 @@ def bbname(col, row):
         return "büyük board, %s, %d. sütun hizası" % (rail, col)
     half = "üst yarı" if row in g.UPPER else "alt yarı"
     return "büyük board, <b>%d. sütun, %s</b> (%s%d)" % (col, half, row, col)
-
-
-def sbname(col, row):
-    if row in ("B+", "B-"):
-        rail = {"B+": "alt <b>kırmızı (+) ray = 5V</b>", "B-": "alt <b>mavi (−) ray = GND</b>"}[row]
-        return "küçük board, %s, %d. sütun hizası" % (rail, col)
-    half = "üst yarı" if row in g.UPPER else "alt yarı"
-    return "küçük board, <b>%d. sütun, %s</b> (%s%d)" % (col, half, row, col)
 
 
 def esp32():
@@ -151,10 +143,6 @@ def arc(p1, p2, color, t=0.3):
     return svg, pt
 
 
-def up_bb_to_sb(p1, p2, color, fem2=False):
-    return g.bez(p1, p2, (p1[0], p1[1] - 40), (p2[0], p2[1] + 40), color, fem2=fem2)
-
-
 def mod_to(pin, p2, color):
     return g.bez(p2, pin, (p2[0], p2[1] + (40 if p2[1] < 230 else -40)), (pin[0], pin[1] + 30),
                  color, fem2=True)
@@ -184,32 +172,78 @@ def short(stage, p1, p2, color, frm, to, text, bulge=(6, 0)):
 # Stage 1 — big board rails ---------------------------------------------------------------------
 # NOTE: no wiring here: the kit board's rails run end to end, so no bridges are needed.
 
-# Stage 2 — ESP32 ------------------------------------------------------------------------------
-add(2, esp32, None, layer=2)
-add(2, free_holes, None, layer=4)
+# Stage 2 — solid wires under the ESP32 --------------------------------------------------------
+# NOTE: the owner's ESP32 stands on its header spacers, so a flat solid wire fits between the
+# board and the breadboard (STARK-1611, ADR-0047). Each front-header signal gets its own row
+# (b, c, d, e) under the board and comes out left of it, in a column of its own (35-38). The wires
+# must go in before the ESP32: the holes are under it.
+LANES = [  # (gpio, label, row under the ESP32, column it comes out in, colour)
+    (GPIO["nfc_spi_rst"], "NFC RST", "e", 38, "#ad1457"),
+    (GPIO["nfc_spi_cs"], "NFC SDA/CS", "d", 37, "#00838f"),
+    (GPIO["ir_rx"], "IR alıcı", "c", 36, "#9e9d24"),
+    (GPIO["ir_tx"], "IR verici", "b", 35, PUR),
+]
+NODE = {gpio: col for gpio, _, _, col, _ in LANES}
 
-# Stage 3 — USB --------------------------------------------------------------------------------
-add(3, usb_cable, None, layer=4)
 
-# Stage 4 — power: two short jumpers at the ESP32, one long GND link between the rails ----------
-short(4, esp_hole(header="J1", pin=1), BB.pt(esp_col(1), "T+"), RED,
+def lane_draw(p1, p2, color):
+    def f():
+        svg, _ = g.ortho([p1, p2], color)
+        return svg, (p2[0] + 9, p2[1])
+    return f
+
+
+for gpio, label, row, col, color in LANES:
+    hdr, pin = g.header_of(gpio)
+    src = esp_col(pin)
+    p1, p2 = BB.pt(src, row), BB.pt(col, row)
+    cm = ((src - col) * 2.54 + 14) / 10
+    add(2, lane_draw(p1, p2, color),
+        "<span class='sw' style='background:%s'></span> Tek telli kablo, <b>≈ %.1f cm</b> (iki "
+        "ucundan 6–7 mm soyulmuş): bir ucu <b>%s%d</b>. Bu delik, ESP32 takılınca ön sıradaki "
+        "<b>%s</b> yazan pinle aynı sütundadır (%s). Teli deliğin hemen üstünden 90° bük, "
+        "board'a yapıştır gibi yatır, <b>%s sırası boyunca sola</b> uzat, öbür ucunu <b>%s%d</b>'ye "
+        "tak. Bu sütun (%d) artık <b>GPIO%d</b> demektir."
+        % (color, cm, row, src, J3[pin - 1], label, row, row, col, col, gpio),
+        layer=1, frm="tek telli: %s%d (ESP32 %s)" % (row, src, J3[pin - 1]),
+        to="%s%d (%s)" % (row, col, label), kind="tek telli")
+
+# Stage 3 — ESP32 ------------------------------------------------------------------------------
+add(3, esp32, None, layer=2)
+add(3, free_holes, None, layer=4)
+
+# Stage 4 — USB --------------------------------------------------------------------------------
+add(4, usb_cable, None, layer=4)
+
+# Stage 5 — power: two short jumpers at the ESP32, one long GND link between the rails ----------
+GND_LINK = 28
+short(5, esp_hole(header="J1", pin=1), BB.pt(esp_col(1), "T+"), RED,
       "j63 (ESP32 3V3)", "üst + ray (3V3)",
       "Kısa kırmızı kablo: <b>j63</b> (ESP32'nin anten ucundaki ilk pini, yanında <b>3V3</b> "
       "yazar) → hemen üstündeki "
       "<b>kırmızı (+) ray</b>. Bu ray artık 3V3'tür.", bulge=(-7, 0))
-short(4, esp_hole(header="J1", pin=22), BB.pt(esp_col(22), "T-"), BLK,
+short(5, esp_hole(header="J1", pin=22), BB.pt(esp_col(22), "T-"), BLK,
       "j42 (ESP32 G)", "üst − ray (GND)",
       "Kısa siyah kablo: <b>j42</b> (arka sıranın USB ucundaki son pini, yanında <b>G</b> "
       "yazar) → üstteki "
       "<b>mavi (−) ray</b> (kenardaki dış ray; kırmızı rayın üstünden atlar).", bulge=(7, 0))
-short(4, BB.pt(30, "T-"), BB.pt(30, "B-"), BLK, "üst − ray, 30. sütun", "alt − ray, 30. sütun",
-      "Uzun siyah kablo: üstteki <b>mavi (−) ray</b>, 30. sütun hizası → alttaki <b>mavi (−) "
-      "ray</b>, 30. sütun hizası. Alt − ray artık GND'dir; alttaki buton GND'leri buradan "
-      "beslenir.", bulge=(14, 0))
+short(5, BB.pt(GND_LINK, "T-"), BB.pt(GND_LINK, "B-"), BLK,
+      "üst − ray, %d. sütun" % GND_LINK, "alt − ray, %d. sütun" % GND_LINK,
+      "Uzun siyah kablo: üstteki <b>mavi (−) ray</b>, %d. sütun hizası → alttaki <b>mavi (−) "
+      "ray</b>, %d. sütun hizası (ekranın hemen sağından geçer). Alt − ray artık GND'dir."
+      % (GND_LINK, GND_LINK), bulge=(14, 0))
 
-# Stage 5 — buttons ----------------------------------------------------------------------------
+# Stage 6 — buttons ----------------------------------------------------------------------------
+# NOTE: OK and BACK sit in the board's left corners, inside one half each, as the owner placed
+# them (photo, STARK-1611); the D-pad is unchanged. Columns 11-17 stay free.
+g.BUTTON_ROWS.setdefault("corner_up", ("j", "g"))
+g.BUTTON_ROWS.setdefault("corner_low", ("d", "a"))
 BUTTON_AT = {"UP": (5, "upper"), "DOWN": (5, "lower"), "LEFT": (2, "straddle"),
-             "RIGHT": (8, "straddle"), "OK": (11, "straddle"), "BACK": (14, "straddle")}
+             "RIGHT": (8, "straddle"), "OK": (1, "corner_up"), "BACK": (1, "corner_low")}
+# where the GPIO wire lands, and the hole whose GND jumper goes to which rail
+BUTTON_WIRING = {"straddle": ("j", "a", "B-"), "upper": ("j", "j", "T-"),
+                 "lower": ("a", "a", "B-"), "corner_up": ("i", "i", "T-"),
+                 "corner_low": ("c", "c", "B-")}
 for name, gpio in KEYS:
     c, place = BUTTON_AT[name]
     rt, rb = g.BUTTON_ROWS[place]
@@ -218,121 +252,148 @@ for name, gpio in KEYS:
         text = ("<b>%s</b> butonu oluğun üstüne: bacakları <b>%s</b> (ikisi üst, ikisi alt yarıda)."
                 % (name, legs))
     else:
-        half = "üst" if place == "upper" else "alt"
-        text = ("<b>%s</b> butonu <b>%s yarıya</b> (oluğa değil): bacakları <b>%s</b>. Takmadan "
+        half = "üst" if rt in g.UPPER else "alt"
+        where = {"corner_up": " (board'un sol üst köşesi)",
+                 "corner_low": " (board'un sol alt köşesi)"}.get(place, "")
+        text = ("<b>%s</b> butonu <b>%s yarıya</b>%s, oluğa değil: bacakları <b>%s</b>. Takmadan "
                 "önce multimetreyle bak: <b>basmadan bip veren iki bacak aynı sütuna</b> (biri %s, "
-                "biri %s sırası) gelmeli; gelmiyorsa butonu 90° çevir." % (name, half, legs, rt, rb))
-    add(5, (lambda c=c, name=name, place=place: g.button(c, name, place, BB)), text,
+                "biri %s sırası) gelmeli; gelmiyorsa butonu 90° çevir."
+                % (name, half, where, legs, rt, rb))
+    add(6, (lambda c=c, name=name, place=place: g.button(c, name, place, BB)), text,
         frm="%s butonu" % name, to=legs, kind="buton", layer=2)
     p1 = esp_hole(gpio)
     frm = espname(gpio, label="GPIO%d (%s)" % (gpio, name))
-    if place == "lower":
-        # NOTE: a wire straight to a5 would lie over UP and DOWN; this one goes round the board's
-        # left end and comes in along row a.
-        p2 = BB.pt(c, "a")
-        yl, xl = BB.pt(1, "a")[1] + 6, BB.cx(1) - 11
-        wire(5, (lambda p1=p1, p2=p2, yl=yl, xl=xl: g.ortho(
-                [p1, (p1[0], BB.y - 8), (xl, BB.y - 8), (xl, yl), (p2[0], yl), p2], GRN)),
-             frm, bbname(c, "a"), GRN,
+    sig_row, gnd_row, rail = BUTTON_WIRING[place]
+    p2 = BB.pt(c, sig_row)
+    if sig_row in g.LOWER:
+        # NOTE: a wire straight to the lower half would lie over the D-pad; this one goes round
+        # the board's left end and comes in from the left (DOWN along row a, BACK at row c).
+        yl = p2[1] + (6 if sig_row == "a" else 0)
+        xl = BB.cx(1) - (11 if sig_row == "a" else 15)
+        pts = [p1, (p1[0], BB.y - 8), (xl, BB.y - 8), (xl, yl)]
+        pts += [(p2[0], yl), p2] if sig_row == "a" else [p2]
+        wire(6, (lambda pts=pts: g.ortho(pts, GRN)), frm, bbname(c, sig_row), GRN,
              extra=" Kabloyu butonların üstünden değil, board'un sol ucundan dolaştır.")
     else:
-        p2 = BB.pt(c, "j")
-        wire(5, (lambda p1=p1, p2=p2: arc(p1, p2, GRN, t=0.8)), frm, bbname(c, "j"), GRN)
-    gnd_row, rail = {"straddle": ("a", "B-"), "upper": ("j", "T-"), "lower": ("a", "B-")}[place]
+        wire(6, (lambda p1=p1, p2=p2: arc(p1, p2, GRN, t=0.8)), frm, bbname(c, sig_row), GRN)
     rail_txt = "üstteki" if rail == "T-" else "alttaki"
-    short(5, BB.pt(c + 2, gnd_row), BB.pt(c + 2, rail), BLK,
+    short(6, BB.pt(c + 2, gnd_row), BB.pt(c + 2, rail), BLK,
           "%s%d" % (gnd_row, c + 2), "%s − ray (GND)" % rail_txt.replace("teki", ""),
           "Kısa siyah kablo: <b>%s%d</b> → %s <b>mavi (−) ray</b> (%s butonunun GND'si)."
-          % (gnd_row, c + 2, rail_txt, name))
+          % (gnd_row, c + 2, rail_txt, name), bulge=(-8, 0) if place == "corner_up" else (6, 0))
 
-# Stage 6 — display ----------------------------------------------------------------------------
-DCOL = {name: 20 + i for i, name in enumerate(g.DISPLAY_PINS)}
-add(6, lambda: g.display_on_board([DCOL[n] for n in g.DISPLAY_PINS], "f", BB),
-    "Ekranı tak: pinleri <b>üst yarının en alt sırasına, f20 … f26</b> (oluğun hemen arkası; "
-    "soldan GND, VCC, SCL, SDA, RES, DC, BLK). Ekranın yüzü yukarı bakar, gövdesi oluğun ve alt "
-    "yarının üstüne yatar; ön kenardan 1 cm'den az taşar.",
-    frm="GMT130 ekran", to="f20 … f26", kind="modül", layer=2)
-short(6, BB.pt(DCOL["GND"], "j"), BB.pt(DCOL["GND"], "T-"), BLK, "j20", "üst − ray (GND)",
-      "Kısa siyah kablo: <b>j20</b> (ekran GND) → üstteki <b>mavi (−) ray = GND</b> (kenardaki dış "
-      "ray; kırmızı rayın üstünden atlar).",
-      bulge=(-6, 0))
-short(6, BB.pt(DCOL["VCC"], "j"), BB.pt(DCOL["VCC"], "T+"), RED, "j21", "üst + ray (3V3)",
-      "Kısa kırmızı kablo: <b>j21</b> (ekran VCC) → hemen üstündeki <b>kırmızı (+) ray = "
+# Stage 7 — display ----------------------------------------------------------------------------
+# NOTE: drawn where the owner put it (photo, STARK-1611): pins in row i, 19-25, the module lying
+# forward over the board. Only row j stays free behind each pin.
+DCOL = {name: 19 + i for i, name in enumerate(g.DISPLAY_PINS)}
+add(7, lambda: g.display_on_board([DCOL[n] for n in g.DISPLAY_PINS], "i", BB),
+    "Ekranı tak: pinleri <b>i19 … i25</b> (arka kenardan bir önceki sıra; soldan GND, VCC, SCL, "
+    "SDA, RES, DC, BLK). Ekranın yüzü yukarı bakar, gövdesi öne doğru board'un üstüne yatar ve "
+    "ön kenardan taşar. Her pinin arkasında tek boş delik kalır: <b>j19 … j25</b>.",
+    frm="GMT130 ekran", to="i19 … i25", kind="modül", layer=2)
+short(7, BB.pt(DCOL["GND"], "j"), BB.pt(DCOL["GND"], "T-"), BLK, "j19", "üst − ray (GND)",
+      "Kısa siyah kablo: <b>j19</b> (ekran GND) → üstteki <b>mavi (−) ray = GND</b> (kenardaki dış "
+      "ray; kırmızı rayın üstünden atlar).", bulge=(-6, 0))
+short(7, BB.pt(DCOL["VCC"], "j"), BB.pt(DCOL["VCC"], "T+"), RED, "j20", "üst + ray (3V3)",
+      "Kısa kırmızı kablo: <b>j20</b> (ekran VCC) → hemen üstündeki <b>kırmızı (+) ray = "
       "3V3</b>.")
 for key, pin, color in (("tft_sclk", "SCL", "#1565c0"), ("tft_mosi", "SDA", "#0288d1"),
                         ("tft_rst", "RES", "#455a64"), ("tft_dc", "DC", "#6d4c41")):
-    p1, p2 = esp_hole(GPIO[key]), BB.pt(DCOL[pin], "i")
-    wire(6, (lambda p1=p1, p2=p2, color=color: arc(p1, p2, color)),
-         espname(GPIO[key], label="GPIO%d (ekran %s)" % (GPIO[key], pin)), bbname(DCOL[pin], "i"),
+    p1, p2 = esp_hole(GPIO[key]), BB.pt(DCOL[pin], "j")
+    wire(7, (lambda p1=p1, p2=p2, color=color: arc(p1, p2, color)),
+         espname(GPIO[key], label="GPIO%d (ekran %s)" % (GPIO[key], pin)), bbname(DCOL[pin], "j"),
          color)
-# NOTE: GPIO21 (tft_bl) is on J3, which has no free hole here: BLK goes to 3V3, the backlight is
-# always on, and the firmware's drive of GPIO21 reaches nothing.
-short(6, BB.pt(DCOL["BLK"], "j"), BB.pt(DCOL["BLK"], "T+"), RED, "j26 (ekran BLK)",
+# NOTE: GPIO21 (tft_bl) is on the front header; the four lanes under the ESP32 are used by NFC
+# and IR, so BLK stays on 3V3 (ADR-0046) and the firmware's drive of GPIO21 reaches nothing.
+short(7, BB.pt(DCOL["BLK"], "j"), BB.pt(DCOL["BLK"], "T+"), RED, "j25 (ekran BLK)",
       "üst + ray (3V3)",
-      "Kısa kırmızı kablo: <b>j26</b> (ekran BLK, arka ışık) → hemen üstündeki <b>kırmızı (+) "
-      "ray = 3V3</b>. Arka ışık hep açık kalır: ESP32'deki BLK pini (21) ön sıradadır ve ona "
-      "kablo takılamaz.", bulge=(6, 0))
+      "Kısa kırmızı kablo: <b>j25</b> (ekran BLK, arka ışık) → hemen üstündeki <b>kırmızı (+) "
+      "ray = 3V3</b>. Arka ışık hep açık kalır.", bulge=(6, 0))
 
-# Stage 7 — small board: rails and the status LED ----------------------------------------------
-short(7, BB.pt(44, "T-"), SB.pt(11, "B-"), BLK, "büyük board üst − ray, 44. sütun",
-      "küçük board alt − ray, 11. sütun",
-      "Siyah kablo: büyük board'un <b>üst mavi (−) rayı, 44. sütun hizası</b> → küçük board'un "
-      "<b>alt mavi (−) rayı, 11. sütun hizası</b>. Küçük board'un GND'si budur.", bulge=(8, 0))
-wire(7, lambda: up_bb_to_sb(esp_hole(header="J1", pin=21), SB.pt(10, "B+"), ORG),
-     espname(header="J1", pin=21, label="5V"), sbname(10, "B+"), ORG,
-     extra=" Bu ray artık <b>5V</b>'tur: ona yalnız SD modülü bağlanır.")
-wire(7, lambda: up_bb_to_sb(esp_hole(GPIO["led_status"]), SB.pt(20, "a"), YEL),
-     espname(GPIO["led_status"]), sbname(20, "a"), YEL)
-add(7, lambda: g.resistor(SB.pt(20, "c"), SB.pt(23, "c"), "330 Ω"),
-    "<b>330 Ω</b> direnç (turuncu-turuncu-kahverengi): <b>c20 ↔ c23</b> (küçük board). Direncin "
-    "yönü yoktur.", frm="330 Ω", to="c20 ↔ c23 (küçük)", kind="direnç")
-add(7, lambda: g.led(SB.pt(23, "e"), SB.pt(24, "e"), "#ffeb3b", "LED"),
-    "LED: <b>uzun bacak (+) e23</b>, <b>kısa bacak (−) e24</b> (küçük board). Düz kenar kısa "
-    "bacak tarafıdır.", frm="LED", to="anot e23, katot e24 (küçük)", kind="LED")
-short(7, SB.pt(24, "a"), SB.pt(24, "B-"), BLK, "a24 (küçük)", "küçük alt − ray",
-      "Kısa siyah kablo: <b>a24</b> → hemen altındaki <b>mavi (−) ray</b> (küçük board).")
+# Stage 8 — status LED -------------------------------------------------------------------------
+LED_COL = 34
+wire(8, lambda: arc(esp_hole(GPIO["led_status"]), BB.pt(LED_COL, "j"), YEL),
+     espname(GPIO["led_status"]), bbname(LED_COL, "j"), YEL)
+add(8, lambda: g.led(BB.pt(LED_COL, "h"), BB.pt(LED_COL + 1, "h"), "#ffeb3b", "LED", up=False),
+    "LED: <b>uzun bacak (+) h%d</b>, <b>kısa bacak (−) h%d</b>. Düz kenar kısa bacak tarafıdır."
+    % (LED_COL, LED_COL + 1), frm="LED", to="anot h%d, katot h%d" % (LED_COL, LED_COL + 1),
+    kind="LED")
+add(8, lambda: g.resistor(BB.pt(LED_COL + 1, "j"), BB.pt(LED_COL + 1, "T-"), "330 Ω", label_dy=4),
+    "<b>330 Ω</b> direnç (turuncu-turuncu-kahverengi): bir bacağı <b>j%d</b>, öbürü üstteki "
+    "<b>mavi (−) ray</b> (kırmızı rayın üstünden atlar). Direncin yönü yoktur." % (LED_COL + 1),
+    frm="330 Ω", to="j%d ↔ üst − ray" % (LED_COL + 1), kind="direnç")
 
-# Stage 8 — buzzer -----------------------------------------------------------------------------
-wire(8, lambda: up_bb_to_sb(esp_hole(GPIO["buzzer"]), SB.pt(26, "j"), PUR),
-     espname(GPIO["buzzer"]), sbname(26, "j"), PUR)
-add(8, lambda: g.resistor(SB.pt(26, "i"), SB.pt(29, "i"), "100 Ω"),
-    "<b>100 Ω</b> direnç (kahverengi-siyah-kahverengi): <b>i26 ↔ i29</b> (küçük board).",
-    frm="100 Ω", to="i26 ↔ i29 (küçük)", kind="direnç")
-add(8, lambda: g.buzzer(29, SB),
-    "Pasif buzzer: <b>+ bacağı f29</b>, <b>öbür bacağı e29</b> — oluğun tam üstüne oturur "
-    "(küçük board).", frm="buzzer", to="+ f29, − e29 (küçük)", kind="buzzer", layer=2)
-short(8, SB.pt(29, "a"), SB.pt(29, "B-"), BLK, "a29 (küçük)", "küçük alt − ray",
-      "Kısa siyah kablo: <b>a29</b> → alttaki <b>mavi (−) ray</b> (küçük board).")
+# Stage 9 — active buzzer, straight on the pin --------------------------------------------------
+BUZ_COL = 31
+wire(9, lambda: arc(esp_hole(GPIO["buzzer"]), BB.pt(BUZ_COL, "j"), PUR),
+     espname(GPIO["buzzer"]), bbname(BUZ_COL, "j"), PUR)
+add(9, lambda: g.buzzer(BUZ_COL, BB),
+    "Aktif buzzer oluğun üstüne: <b>+ bacağı (uzun, + işaretli) f%d</b>, <b>öbür bacağı e%d</b>. "
+    "Direnç yok." % (BUZ_COL, BUZ_COL), frm="aktif buzzer",
+    to="+ f%d, − e%d" % (BUZ_COL, BUZ_COL), kind="buzzer", layer=2)
+short(9, BB.pt(BUZ_COL, "a"), BB.pt(BUZ_COL, "B-"), BLK, "a%d" % BUZ_COL, "alt − ray (GND)",
+      "Kısa siyah kablo: <b>a%d</b> → hemen altındaki <b>mavi (−) ray</b>. 31. sütunun alt yarısı "
+      "artık GND'dir (IR verici de kullanır)." % BUZ_COL)
 
-# Stage 9 — SD and the SPI junction on the small board ------------------------------------------
-JCOL = {"SCK": 15, "MOSI": 17, "MISO": 19}
-for key, nm, color in (("sclk", "SCK", TEAL), ("mosi", "MOSI", PINK), ("miso", "MISO", BRN)):
-    wire(9, (lambda key=key, nm=nm, color=color: up_bb_to_sb(esp_hole(GPIO[key]),
-                                                             SB.pt(JCOL[nm], "a"), color)),
-         espname(GPIO[key], label="GPIO%d (%s)" % (GPIO[key], nm)), sbname(JCOL[nm], "a"), color)
-SDMOD = g.Module(40, 122, "HW-203 SD modülü",
+# Stage 10 — SD and the SPI junction ----------------------------------------------------------
+JCOL = {"MISO": 36, "SCK": 37, "MOSI": 38}
+for key, nm, color in (("miso", "MISO", BRN), ("sclk", "SCK", TEAL), ("mosi", "MOSI", PINK)):
+    wire(10, (lambda key=key, nm=nm, color=color: arc(esp_hole(GPIO[key]), BB.pt(JCOL[nm], "j"),
+                                                        color, t=0.5)),
+         espname(GPIO[key], label="GPIO%d (%s)" % (GPIO[key], nm)), bbname(JCOL[nm], "j"), color)
+SDMOD = g.Module(470, 100, "HW-203 SD modülü",
                  ["GND", "3V3", "5V", "CS", "MOSI", "SCK", "MISO", "GND2"], "#0d47a1")
+RC522 = g.Module(300, 110, "RC522", ["SDA", "SCK", "MOSI", "MISO", "IRQ", "GND", "RST", "3.3V"],
+                 "#1b5e20")
+IRRX = g.Module(170, 60, "IR alıcı", ["S", "+", "−"], "#1a237e")
 
 
 def module_svg(mod):
     return lambda: (mod.svg(), (mod.x + mod.w / 2, 84))
 
 
-def mod_wire(stage, mod, pin, color, dest, dest_name, draw=None):
+def mod_wire(stage, mod, pin, color, dest, dest_name):
     pp = mod.pin(pin)
     mname = "%s <b>%s</b> pini" % (mod.title, html.escape(pin))
-    wire(stage, draw or (lambda: mod_to(pp, dest, color)), mname, dest_name, color, kind="D-E")
+    wire(stage, lambda: mod_to(pp, dest, color), mname, dest_name, color, kind="D-E")
 
 
-add(9, module_svg(SDMOD), None, layer=2)
-mod_wire(9, SDMOD, "GND", BLK, SB.pt(2, "B-"), sbname(2, "B-"))
-mod_wire(9, SDMOD, "5V", ORG, SB.pt(1, "B+"), sbname(1, "B+"))
-_cs = esp_hole(GPIO["sd_cs"])
-mod_wire(9, SDMOD, "CS", "#3949ab", _cs, espname(GPIO["sd_cs"]),
-         draw=lambda: g.bez(_cs, SDMOD.pin("CS"), (_cs[0], _cs[1] - 60),
-                            (SDMOD.pin("CS")[0], SDMOD.pin("CS")[1] + 40), "#3949ab", fem2=True))
+add(10, module_svg(SDMOD), None, layer=2)
+mod_wire(10, SDMOD, "GND", BLK, BB.pt(41, "T-"), bbname(41, "T-"))
+mod_wire(10, SDMOD, "5V", ORG, esp_hole(header="J1", pin=21), espname(header="J1", pin=21,
+                                                                       label="5V"))
+mod_wire(10, SDMOD, "CS", "#3949ab", esp_hole(GPIO["sd_cs"]), espname(GPIO["sd_cs"]))
 for nm, color in (("MOSI", PINK), ("SCK", TEAL), ("MISO", BRN)):
-    mod_wire(9, SDMOD, nm, color, SB.pt(JCOL[nm], "c"), sbname(JCOL[nm], "c"))
+    mod_wire(10, SDMOD, nm, color, BB.pt(JCOL[nm], "h"), bbname(JCOL[nm], "h"))
+
+# Stage 11 — RC522 -----------------------------------------------------------------------------
+add(11, module_svg(RC522), None, layer=2)
+mod_wire(11, RC522, "SDA", "#00838f", BB.pt(NODE[GPIO["nfc_spi_cs"]], "a"),
+         bbname(NODE[GPIO["nfc_spi_cs"]], "a") + " (Aşama 2'deki GPIO40 teli)")
+for nm, color in (("SCK", TEAL), ("MOSI", PINK), ("MISO", BRN)):
+    mod_wire(11, RC522, nm, color, BB.pt(JCOL[nm], "g"), bbname(JCOL[nm], "g"))
+mod_wire(11, RC522, "GND", BLK, BB.pt(33, "T-"), bbname(33, "T-"))
+mod_wire(11, RC522, "RST", "#ad1457", BB.pt(NODE[GPIO["nfc_spi_rst"]], "a"),
+         bbname(NODE[GPIO["nfc_spi_rst"]], "a") + " (Aşama 2'deki GPIO41 teli)")
+mod_wire(11, RC522, "3.3V", RED, BB.pt(32, "T+"), bbname(32, "T+"))
+
+# Stage 12 — IR receiver module ----------------------------------------------------------------
+add(12, module_svg(IRRX), None, layer=2)
+mod_wire(12, IRRX, "S", "#9e9d24", BB.pt(NODE[GPIO["ir_rx"]], "a"),
+         bbname(NODE[GPIO["ir_rx"]], "a") + " (Aşama 2'deki GPIO48 teli)")
+mod_wire(12, IRRX, "+", RED, BB.pt(27, "T+"), bbname(27, "T+"))
+mod_wire(12, IRRX, "−", BLK, BB.pt(29, "T-"), bbname(29, "T-"))
+
+# Stage 13 — IR transmitter, straight on the pin ------------------------------------------------
+_tx = NODE[GPIO["ir_tx"]]
+add(13, lambda: g.resistor(BB.pt(_tx, "d"), BB.pt(32, "d"), "100 Ω", label_dy=-6),
+    "<b>100 Ω</b> direnç (kahverengi-siyah-kahverengi): <b>d%d ↔ d32</b>. %d. sütun Aşama 2'deki "
+    "GPIO47 telidir." % (_tx, _tx), frm="100 Ω", to="d%d ↔ d32" % _tx, kind="direnç")
+add(13, lambda: g.led(BB.pt(32, "c"), BB.pt(31, "c"), "#b3e5fc", "IR LED", up=False),
+    "<b>IR LED</b> (şeffaf/mavimsi): <b>uzun bacak (+) c32</b>, <b>kısa bacak (−) c31</b> (31. "
+    "sütun GND'dir: Aşama 9'daki a31 kablosu). LED'in başını öne, board'un ön kenarına doğru bük.",
+    frm="IR LED", to="anot c32, katot c31", kind="LED")
+
 
 # ---------------------------------------------------------------------------------------------
 # Rendering
@@ -355,7 +416,7 @@ def scene(stage, fade=True):
                           'font-weight="bold" text-anchor="middle" fill="#c62828" '
                           'dominant-baseline="central">%d</text></g>'
                           % (bxy[0], bxy[1], bxy[0], bxy[1], n))
-    body = (SB.svg() if stage > CORE_LAST or not fade else "") + BB.svg()
+    body = BB.svg()
     for k in range(5):
         body += "".join(layers[k])
     return body + "".join(badges)
@@ -370,19 +431,40 @@ STAGES = [
          need="Büyük (830) breadboard · kâğıt bant ve kalem · "
               "multimetre",
          pre=["Büyük board'u önüne, uzun kenarı sana paralel koy; sütun numaraları (1, 5, 10 … 60) "
-              "<b>soldan sağa</b> okunsun. Ana cihazın hepsi bu board'a takılır.",
+              "<b>soldan sağa</b> okunsun. Her şey bu tek board'a takılır; küçük board "
+              "kullanılmaz.",
               g.RAIL_ORDER + " Bu aşamada hiç kablo takılmaz.",
               "Rayları bantla etiketle: <b>üst kırmızı (+) = 3V3</b>, <b>üst mavi (−) = GND</b>, "
-              "<b>alt mavi (−) = GND</b>, <b>alt kırmızı (+) = KULLANMA</b>. Bu yolda büyük "
-              "board'da 5V hiç yoktur."],
-         post=["Küçük board'u şimdilik kenara koy; ona yalnız isteğe bağlı aşamalarda (7–9) "
-               "gerek var."],
+              "<b>alt mavi (−) = GND</b>, <b>alt kırmızı (+) = KULLANMA</b>. Büyük board'da 5V "
+              "rayı yoktur; 5V yalnız ESP32'nin 5V pininden doğrudan SD modülüne gider."],
+         post=[],
          check="USB hiçbir yere bağlı değil. Multimetre <b>süreklilik (bip)</b>: üst − ray 1. "
                "sütun ↔ 60. sütun <b>bip</b>; üst + ray 1. ↔ 60. sütun <b>bip</b>; alt − ray 1. ↔ "
                "60. sütun <b>bip</b>; + ray ↔ − ray <b>bip YOK</b>.",
          trouble=g.RAIL_TROUBLE,
          zoom=(20, 246, 330, 202)),
-    dict(n=2, title="ESP32'yi büyük board'un sağına tak",
+    dict(n=2, title="ESP32'nin altına dört tek telli kablo (NFC ve IR için)",
+         need="Tek telli kablo (ör. tesisat ethernet kablosunun içinden, ~25 cm) · yan keski · "
+              "kablo soyucu veya maket bıçağı",
+         pre=["Bu dört kablo ESP32'nin <b>ön sırasındaki</b> 41, 40, 48, 47 pinlerini kartın "
+              "altından dışarı çıkarır. Ön sıranın önünde boş delik yok, ama kart pinlerindeki "
+              "siyah plastik tamponun üstünde durduğu için altında ~2,5 mm boşluk var; yatırılmış "
+              "tek telli kablo oradan geçer.",
+              "<b>ESP32 takılıysa önce çıkar</b>: iki ucundan sırayla, azar azar kaldır. Bu "
+              "delikler kartın altında kalır; kart takılıyken kablo takılamaz.",
+              "NFC ve IR istemiyorsan bu aşamayı atla; sonra eklemek istersen ESP32'yi tekrar "
+              "çıkarman gerekir.",
+              "Her kablo kendi sırasında (b, c, d, e) gider; kablolar birbirinin üstünden "
+              "geçmez. Çok telli kablo kullanma: tek bir açık tel yandaki deliğe değer."],
+         post=["Dört kablonun da ucu <b>35, 36, 37, 38. sütunlarda</b>, ESP32'nin USB ucunun "
+               "solunda dışarıda kalır. Kablolar board'a düz yatmalı; kartı takınca ezilmemeli."],
+         check="Multimetre süreklilik: her kablonun iki ucu arasında <b>bip</b>; yan yana iki "
+               "kablo arasında <b>bip yok</b> (ör. b35 ↔ c36). Kablolar düz ve sırasında.",
+         trouble="Kart takılınca yükseliyor veya pinler deliğe tam girmiyorsa bir kablo pinin "
+                 "altına girmiştir: kartı çıkar, kabloyu sırasına yatır. ESP32'nin USB ucu 38. "
+                 "sütunu örtüyorsa dört ucu birer sütun sola kaydır (34–37) ve bana yaz.",
+         zoom=(330, 240, 380, 214)),
+    dict(n=3, title="ESP32'yi büyük board'un sağına tak",
          need="ESP32-S3 N16R8 kartı (pin başlıkları lehimli)",
          pre=["Kartı tanı: bir ucunda gümüş metal kutu ve anten, öbür ucunda iki USB-C portu var. "
               "İki uzun kenarda 22'şer pin var; her pinin yanında adı yazar.",
@@ -396,22 +478,19 @@ STAGES = [
               "Kartı büyük board'un <b>sağ ucuna</b>, oluğun üstüne getir: <b>arka sıranın pinleri "
               "i42 … i63</b> deliklerine, <b>ön sıranın pinleri a42 … a63</b> deliklerine; anten "
               "ucundaki ilk pinler <b>63. sütuna</b>, USB ucundaki son pinler <b>42. sütuna</b> "
-              "gelsin.",
-              "Kart geniştir: ön sıra board'un en ön sırasına (a) oturur ve önünde boş delik "
-              "kalmaz. Bu normal; bu yolda ön sıraya hiç kablo takılmaz.",
+              "gelsin. Aşama 2'nin kabloları kartın altında kalır.",
               "Tüm pinler deliklerin tam üstündeyken iki başparmağınla kartın iki ucuna eşit ve "
               "yavaşça bastır. Kartı sallama; pin bükülürse çıkar, düzelt, tekrar dene."],
          post=["Sarı halkalı delikler (<b>j42 … j63</b>) arka sıradaki pinlerin <b>tek boş "
-               "delikleridir</b>. ESP32'ye giden her kablo bu deliklerden birine takılır. Pinin "
-               "adını her adımda ayrıca yazdım: <i>kartta yanında … yazar</i>."],
+               "delikleridir</b>. Arka sıradaki pinlere giden her kablo bu deliklerden birine "
+               "takılır. Pinin adını her adımda ayrıca yazdım: <i>kartta yanında … yazar</i>."],
          check="Arka kenarda her pinin dışında 1 boş delik (j42 … j63) görünüyor; ön sıranın "
                "pinleri a42 … a63'te. 63. sütunda arka tarafta <b>3V3</b>, ön tarafta <b>G</b> "
-               "yazan pinler var.",
+               "yazan pinler var. Aşama 2'nin dört kablo ucu 35–38. sütunlarda açıkta.",
          trouble="Arka kenarda boş delik kalmıyorsa kart bir sıra arkadadır: çıkar, ön sıra a'ya "
-                 "gelecek şekilde tekrar tak. Kartın daha darsa (ön sıra b'ye oturup a boş "
-                 "kalıyorsa) da sorun yok: kılavuz aynen geçerli.",
-         zoom=(380, 240, 350, 214)),
-    dict(n=3, title="Firmware'i yükle (henüz hiçbir şey bağlı değil)",
+                 "gelecek şekilde tekrar tak.",
+         zoom=(330, 240, 400, 214)),
+    dict(n=4, title="Firmware'i yükle (henüz hiçbir şey bağlı değil)",
          need="USB-C <b>veri</b> kablosu (yalnız şarj kablosu olmasın) · bilgisayar",
          pre=["Kabloyu kartın <b>UART</b> yazan USB-C portuna tak (bazı kopya kartlarda <b>COM</b> "
               "yazar). Kablo sola çıkar; hemen yukarı, board'un arkasına doğru kıvır.",
@@ -424,30 +503,33 @@ STAGES = [
                "<code>boot: ui_ready in … ms</code>; reset döngüsü yok. <code>storage: no card</code> "
                "ve NFC'nin bulunamadığını söyleyen satır normaldir.",
          trouble="<i>Failed to connect</i>: BOOT düğmesini basılı tut, RST'ye bir kez bas, BOOT'u "
-                 "bırak, yükleme komutunu tekrar çalıştır. Port görünmüyorsa başka kablo dene.",
+                 "bırak, yükleme komutunu tekrar çalıştır. Port görünmüyorsa başka kablo dene. "
+                 "Reset döngüsü varsa Aşama 2'nin bir kablosu yandaki sütuna değiyor olabilir.",
          zoom=(300, 222, 430, 232)),
-    dict(n=4, title="Güç kabloları: 3V3 ve GND",
-         need="2 kısa erkek-erkek kablo (1 kırmızı, 1 siyah) · 1 uzun siyah erkek-erkek kablo · "
-              "multimetre",
-         pre=["USB takılı değil."],
+    dict(n=5, title="Güç kabloları: 3V3 ve GND",
+         need="2 kısa kablo (1 kırmızı, 1 siyah) · 1 uzun siyah kablo · multimetre",
+         pre=["USB takılı değil.",
+              "Bu kılavuzdaki erkek-erkek kabloların hepsi yerine tek telli kablo da kullanabilirsin: "
+              "boyunu ölç, kes, iki ucundan 6–7 mm soy. Kabloyu sarıp dolama, board'a yakın yatır."],
          post=[],
          check="USB'yi tak. Multimetre <b>DC V (20 V)</b>: siyah prob − raya, kırmızı prob üst + "
                "raya → <b>3,20–3,40 V</b> (1. ve 60. sütun hizasında ayrı ayrı ölç). Alt + ray "
                "<b>0 V</b> olmalı. Kart ısınmıyor. Sonra USB'yi çıkar.",
          trouble="0 V ise kablo pinin yanındaki boş deliğe takılı değildir. Kart ısınıyor veya güç "
                  "LED'i sönüyorsa hemen USB'yi çek: kırmızı kablo bir − raya gitmiş olabilir.",
-         zoom=(300, 240, 430, 214)),
-    dict(n=5, title="Altı buton (oyun kolu düzeni)",
-         need="6 adet 6×6 mm 4 bacaklı buton · 12 erkek-erkek kablo (6 yeşil, 6 kısa siyah) · "
+         zoom=(240, 240, 490, 214)),
+    dict(n=6, title="Altı buton (oyun kolu düzeni)",
+         need="6 adet 6×6 mm 4 bacaklı buton · 12 kablo (6 yeşil, 6 kısa siyah) · "
               "multimetre",
          pre=["USB takılı değil.",
-              "Butonlar oyun kolu gibi dizilir: solda yön tuşları artı şeklinde (UP üstte, DOWN "
-              "altta, LEFT ve RIGHT iki yanda), hemen sağında <b>OK</b> ve <b>BACK</b>.",
-              "<b>LEFT, RIGHT, OK, BACK oluğun üstüne</b> oturur: iki bacak üst yarıda (f), iki "
+              "Butonlar oyun kolu gibi dizilir: yön tuşları artı şeklinde (UP üstte, DOWN "
+              "altta, LEFT ve RIGHT iki yanda); <b>OK</b> board'un sol üst köşesinde, "
+              "<b>BACK</b> sol alt köşesinde. 11–17. sütunlar boş kalır.",
+              "<b>LEFT ve RIGHT oluğun üstüne</b> oturur: iki bacak üst yarıda (f), iki "
               "bacak alt yarıda (e). Buton bir yönde rahat oturur, öbür yönde oturmaz — zorlama, "
               "90° çevir. Bunlarda kural: <b>sol üst bacağın sütunu GPIO'ya, sağ alt bacağın "
               "sütunu GND'ye</b>.",
-              "<b>UP ve DOWN oluğa oturmaz</b>, tek bir yarının içine takılır. Burada yön "
+              "<b>UP, DOWN, OK ve BACK oluğa oturmaz</b>, tek bir yarının içine takılır. Burada yön "
               "önemlidir: multimetreyi süreklilik (bip) konumuna al, basmadan bip veren iki "
               "bacağı bul; o iki bacak <b>aynı sütuna</b> girmeli. Ters takılırsa buton hep basılı "
               "görünür (bozulmaz, 90° çevirmen yeter).",
@@ -455,76 +537,109 @@ STAGES = [
               "yaparak butonlara gider."],
          post=[],
          check="USB'yi tak, konsolu aç. Her basışta <code>menu: sel=&lt;n&gt; \"…\"</code> satırı. "
-               "DOWN/UP seçimi değiştirir, OK girer, BACK çıkar. (Bu yolda buzzer isteğe bağlıdır; "
-               "takılı değilse tık sesi yoktur.)",
+               "DOWN/UP seçimi değiştirir, OK girer, BACK çıkar.",
          trouble="Basmadan sürekli satır akıyorsa: UP veya DOWN ters takılı (90° çevir) ya da bir "
                  "kablo GND yerine + raya gitmiş. Hiç tepki yoksa o butonun GND kablosu eksik.",
          zoom=(10, 222, 700, 236)),
-    dict(n=6, title="Ekran (GMT130, 1,3\" ST7789) — butonların sağına",
-         need="GMT130 ekran · 7 erkek-erkek kablo (3'ü kısa)",
+    dict(n=7, title="Ekran (GMT130, 1,3\" ST7789) — butonların sağına",
+         need="GMT130 ekran · 7 kablo (3'ü kısa)",
          pre=["USB takılı değil.",
-              "Ekran (yaklaşık 27,5 × 39 mm) pinleriyle takılır ve board'un üstüne yatar. Pinler "
-              "oluğun hemen arkasındaki sıraya (f) girer, gövde öne doğru yatar; böylece her "
-              "pinin arkasında kablo için 4 boş delik (g, h, i, j) kalır.",
-              "Ekranın pin başlığı arka yüzünden çıkıyorsa takınca yüzü yukarı bakar (istenen). "
-              "Pinler ön yüzden çıkıyorsa ekran ters durur; o zaman bana yaz.",
+              "Ekranın pinleri <b>i sırasına</b> (arka kenardan bir önceki sıra) girer, gövdesi öne "
+              "doğru board'un üstüne yatar. Her pinin arkasında tek boş delik (j) kalır; kablolar "
+              "oraya takılır.",
               "Ekrandaki <b>SCL</b> ve <b>SDA</b> I²C değildir; adımlardaki pinlere bağla. Ekranda "
               "CS pini yok — bu normal.",
-              "VCC, GND ve BLK hemen yanındaki <b>üst raylara</b> (3V3 ve GND) gider. Bu board'da "
-              "5V yoktur; ekrana 5 V gitme ihtimali yoktur."],
-         post=["Ekran kablolarını kısa tut (15 cm'den kısa); ekran 20 MHz ile sürülür."],
+              "VCC, GND ve BLK hemen yanındaki <b>üst raylara</b> (3V3 ve GND) gider."],
+         post=["Ekran kablolarını kısa tut (15 cm'den kısa); ekran 20 MHz ile sürülür. Fazlasını "
+               "sarma, kes."],
          check="USB'yi tak: konsolda <code>display: init 240x240 …</code>, ekranda menü. Menüden "
                "<b>Display Test</b>: yazı düz ve soldan sağa mı, kırmızı kırmızı mı, kenarda boşluk "
                "veya çöp var mı? Not al. <b>Burada ana cihaz hazır</b>: ESP32 + ekran + butonlar, "
                "tek board'da. Sonraki aşamaların hepsi isteğe bağlıdır.",
-         trouble="Ekran karanlık: BLK kablosu (j26 → + ray) ve VCC (j21 → + ray). Arka ışık var ama "
+         trouble="Ekran karanlık: BLK kablosu (j25 → + ray) ve VCC (j20 → + ray). Arka ışık var ama "
                  "beyaz/gri: SCL/SDA/DC/RES yerlerini kontrol et. Renkler ters, görüntü aynalı veya "
                  "baş aşağı: kablolar doğru; ayar <code>menuconfig → STARK → Display</code> altında "
                  "(INVERT, BGR, MIRROR, SWAP). Ne gördüğünü yaz, birlikte ayarlarız.",
          zoom=(150, 222, 560, 268)),
-    dict(n=7, title="Küçük board ve durum LED'i — isteğe bağlı",
-         need="Küçük (400) breadboard · 5 mm LED · 330 Ω direnç · 4 erkek-erkek kablo",
+    dict(n=8, title="Durum LED'i — isteğe bağlı",
+         need="5 mm LED · 330 Ω direnç · 1 kablo",
          pre=["USB takılı değil.",
-              "Küçük board'u büyük board'un <b>arkasına</b> koy: <b>sağ kenarları aynı hizada</b>, "
-              "arada 1–2 cm boşluk. Böylece küçük board'un 1. sütunu büyük board'un 34. sütununun "
-              "arkasına gelir.",
-              "Küçük board'un raylarını etiketle: <b>alt (büyük board'a yakın) kırmızı (+) = 5V</b>, "
-              "<b>alt mavi (−) = GND</b>. Üst rayları kullanmıyoruz."],
+              "LED'in direnci GND tarafındadır (LED ile − ray arasında); akım yine aynı."],
          post=[],
-         check="USB'yi tak: LED saniyede bir yanıp söner (kalp atışı). Multimetre DC V: küçük "
-               "board'un alt + rayı <b>4,6–5,2 V</b>.",
-         trouble="LED hiç yanmıyorsa ters takılıdır (uzun bacak 23. sütunda olmalı) — çevir yeter.",
-         zoom=(360, 14, 340, 300)),
-    dict(n=8, title="Buzzer (pasif) — isteğe bağlı",
-         need="Pasif buzzer · 100 Ω direnç · 2 erkek-erkek kablo · multimetre",
-         pre=["Önce buzzer'ı tanı: altında yeşil devre kartı görünüyorsa <b>pasif</b>tir (doğru). "
-              "Altı tamamen siyah dolgulu ve üstünde etiket varsa <b>aktif</b>tir — bu kitte "
-              "çalışmaz.",
-              "Multimetre Ω: iki bacak arası 8–50 Ω ise manyetik tiptir, 100 Ω seri direnç "
-              "<b>şart</b>; açık devre (OL) ise piezo tiptir, direnç yine de kalsın."],
+         check="USB'yi tak: LED saniyede bir yanıp söner (kalp atışı).",
+         trouble="LED hiç yanmıyorsa ters takılıdır (uzun bacak h34'te olmalı) — çevir yeter.",
+         zoom=(300, 222, 300, 120)),
+    dict(n=9, title="Buzzer (aktif) — isteğe bağlı",
+         need="Aktif buzzer (altı siyah dolgulu, etiketli) · 2 kablo",
+         pre=["USB takılı değil.",
+              "Aktif buzzer'a direnç takılmaz; doğrudan pine bağlanır. Yazılım pasif buzzer için "
+              "ton üretir; aktif buzzer'da ses <b>cızırtılı/tek perdeli</b> çıkar. Bu normal: tık "
+              "ve uyarı sesleri duyulur, melodiler düzgün çalmaz.",
+              "Buzzer'ın gövdesi oluğun iki yanındaki birkaç deliği örter; altına kablo "
+              "gelmez."],
          post=[],
-         check="USB'yi tak: her buton basışında tık sesi. Menüde <b>Buzzer Test</b>: "
+         check="USB'yi tak: her buton basışında kısa bir ses. Menüde <b>Buzzer Test</b>: "
                "<code>buzzertest: tone … Hz</code> ve ses.",
-         trouble="Ses yoksa buzzer aktif tiptir veya 100 Ω ile buzzer aynı sütunda (29) değildir.",
-         zoom=(480, 14, 260, 300)),
-    dict(n=9, title="SD kart modülü (HW-203) — isteğe bağlı",
-         need="HW-203 SD modülü · FAT32 biçimli SD kart · 3 erkek-erkek + 6 dişi-erkek kablo",
+         trouble="Ses yoksa buzzer ters takılıdır (uzun/+ bacak f31'de olmalı) — çevir. Hiç "
+                 "değişmeyen sürekli ses varsa bacaklardan biri yanlış sütundadır.",
+         zoom=(250, 222, 360, 236)),
+    dict(n=10, title="SD kart modülü (HW-203) — isteğe bağlı",
+         need="HW-203 SD modülü · FAT32 biçimli SD kart · 3 kablo + 6 dişi-erkek kablo",
          pre=["USB takılı değil.",
-              "Modülü küçük board'un <b>soluna</b>, masaya koy.",
+              "Modülü board'un <b>arkasına</b>, masaya koy.",
+              "Önce ESP32'den üç SPI kablosu: bunlar <b>36, 37, 38. sütunların üst yarısında</b> "
+              "bir kavşak oluşturur; SD ve RC522 bu hatları buradan alır.",
               "Modülü tanı: üzerinde <b>AMS1117</b> yazan 3 bacaklı küçük regülatör varsa "
               "aşağıdaki gibi <b>5V</b> pinini kullan, 3V3 pinini boş bırak. Regülatör yoksa "
-              "VCC'yi büyük board'un <b>üst + rayına (3V3)</b> bağla.",
+              "VCC'yi <b>üst + raya (3V3)</b> bağla.",
               "Şekildeki pin sırası örnektir. Kendi modülündeki yazıya bak: kabloyu <b>yazısı "
-              "aynı olan pine</b> tak, hedef delik değişmez.",
-              "Önce ESP32'den küçük board'a üç SPI kablosu: bunlar küçük board'un <b>15, 17, 19. "
-              "sütunlarında</b> bir kavşak oluşturur; SD bu hatları buradan alır."],
+              "aynı olan pine</b> tak, hedef delik değişmez."],
          post=["İkinci GND pini (varsa) boş kalabilir. SD kartı modüle tak."],
          check="USB'yi tak: <code>storage: mounted sdspi total=… free=…</code>. Kartsız açılışta "
                "<code>storage: no card</code>. Menüden Storage → Write test: "
                "<code>storageapp: wtest ok bytes=…</code>.",
-         trouble="Kart takılıyken <code>no card</code>: VCC doğru raya mı (AMS1117 notu), CS kablosu "
+         trouble="Kart takılıyken <code>no card</code>: VCC doğru yerde mi (AMS1117 notu), CS kablosu "
                  "j52'de mi, kart FAT32 mi?",
-         zoom=(20, 14, 690, 330)),
+         zoom=(300, 40, 420, 330)),
+    dict(n=11, title="NFC — RC522 — isteğe bağlı",
+         need="RC522 modülü (pin başlığı lehimli) · 7 dişi-erkek kablo · Aşama 2'nin kabloları",
+         pre=["USB takılı değil.",
+              "RC522'nin pin başlığı genelde ayrı gelir: 8 pinlik düz başlığı modüle lehimle.",
+              "<b>RC522 yalnız 3,3 V ile çalışır.</b> 3.3V pinini 5V'a bağlama.",
+              "Buradaki <b>SDA</b> da I²C değildir: SPI seçme hattıdır. <b>IRQ</b> boş kalır.",
+              "SDA ve RST kabloları board'un <b>ön kenarındaki</b> a37 ve a38'e iner: oradaki "
+              "sütunlar Aşama 2'de ESP32'nin altından çıkardığın 40 ve 41 pinleridir."],
+         post=[],
+         check="USB'yi tak: konsolda <code>nfc: rc522 version=0x..</code> — 0x91/0x92 (orijinal) "
+               "veya 0x88/0x12/0xB2 (klon) iyidir. Sonra kendi NTAG/Ultralight etiketini NFC "
+               "uygulamasında okut.",
+         trouble="<code>version=0x00</code> veya <code>0xFF</code>: SDA (a37), RST (a38), MISO ve "
+                 "3.3V'u kontrol et; Aşama 2'nin d ve e sırasındaki kablolarını süreklilikle ölç.",
+         zoom=(150, 40, 560, 440)),
+    dict(n=12, title="IR alıcı — isteğe bağlı",
+         need="38 kHz IR alıcı modülü (3 pinli küçük kart) · 3 dişi-erkek kablo",
+         pre=["USB takılı değil.",
+              "Modülün + pinini <b>3V3</b>'e bağla (5V'a değil): çıkışı doğrudan ESP32'ye gider.",
+              "Çıplak 3 bacaklı alıcın (VS1838B) varsa filtre parçaları gerekir: bağlantısı "
+              "<code>wiring.pdf</code> Şekil 12'de."],
+         post=[],
+         check="USB'yi tak, IR uygulamasını aç, kendi kumandanın bir tuşuna bas: ekranda bir kod "
+               "görünür.",
+         trouble="Kod gelmiyorsa S/+/− sırasını modülün yazısıyla karşılaştır; S kablosu a36'da "
+                 "mı? Aşama 2'nin c sırasındaki kablosunu süreklilikle ölç.",
+         zoom=(130, 40, 360, 440)),
+    dict(n=13, title="IR verici (doğrudan pinden) — isteğe bağlı",
+         need="IR LED · 100 Ω direnç",
+         pre=["USB takılı değil.",
+              "Bu yolda IR LED transistörsüz, doğrudan pinden ~20 mA ile sürülür (ADR-0047). "
+              "Menzil 1–3 m olur; masadaki kendi cihazın için yeter.",
+              "100 Ω'dan küçük direnç kullanma: pin zorlanır."],
+         post=[],
+         check="USB'yi tak, IR uygulamasından bir kod gönder, telefon kamerasıyla (çoğunlukla ön "
+               "kamera) IR LED'e bak: gönderirken mor/beyaz yanıp söner.",
+         trouble="LED hiç yanmıyorsa IR LED ters (uzun bacak c32'de olmalı) ya da 31. sütunun GND "
+                 "kablosu (a31 → alt − ray) yok. Aşama 2'nin b sırasındaki kablosunu ölç.",
+         zoom=(300, 300, 160, 140)),
 ]
 
 
@@ -568,26 +683,29 @@ def build():
     o.append('<h1>STARK ONE — Yol B: ana cihaz tek board\'da</h1>')
     o.append('<p class="meta">Kart: ESP32-S3 N16R8 (DevKitC-1 pin düzeni) · Firmware: '
              '<code>scripts/build.sh --docker --kit</code> (yol A ile aynı) · Bu kılavuz kurulumun '
-             '<b>ikinci yolu</b>dur: ESP32, ekran ve altı buton <b>tek büyük board\'da</b>; LED, '
-             'buzzer ve SPI kavşağı arkadaki küçük board\'da, SD masada. Yol A '
-             '(<code>assembly.pdf</code>) ESP32\'yi küçük board\'a koyar. Pin haritası ve '
-             'elektriksel açıklama (<code>wiring.pdf</code>) iki yolda aynıdır.<br><b>Geniş '
-             'kart:</b> bu yol, iki pin sırası arası 25,4 mm olan geniş ESP32 kartına göre '
-             'çizildi. Kartın ön sırasına kablo takılmaz; bu yüzden ekranın arka ışığı hep açıktır '
-             've <b>RC522 (NFC) ile IR bu yolda yoktur</b> (pinleri ön sıradadır).<br><b>Durum:</b> '
-             'bu yerleşim henüz gerçek donanımda denenmedi; ilk kurulumun aynı zamanda ilk '
-             'doğrulamadır.</p>')
-    o.append('<figure>%s<figcaption>Bitmiş kurulum (Aşama 9 sonu). Önde büyük board: solda oyun '
-             'kolu düzeninde butonlar, ortada ekran, sağda ESP32 (USB solda). Arkada küçük board: '
-             'SPI kavşağı, LED, buzzer. Solda SD masada.</figcaption></figure>'
+             '<b>ikinci yolu</b>dur: her şey <b>tek büyük board\'da</b>; SD, RC522 ve IR alıcı '
+             'modülü arkada masada. Yol A (<code>assembly.pdf</code>) ESP32\'yi küçük board\'a '
+             'koyar. Pin haritası iki yolda aynıdır; bu yolun iki devre farkı (aktif buzzer, '
+             'transistörsüz IR verici) <code>wiring.pdf</code> Bölüm 4.10\'dadır.<br><b>Geniş '
+             'kart:</b> bu yol, iki pin sırası arası 25,4 mm olan geniş ESP32 kartına ve senin '
+             'yerleşimine (ekran pinleri i19…i25) göre çizildi. Kartın ön sırasının önünde boş '
+             'delik yoktur; NFC ve IR\'ın dört pini, kart takılmadan önce altına yatırılan tek '
+             'telli kablolarla dışarı alınır (Aşama 2). Ekranın arka ışığı hep açıktır.<br>'
+             '<b>Durum:</b> bu yerleşim henüz gerçek donanımda denenmedi; ilk kurulumun aynı '
+             'zamanda ilk doğrulamadır.</p>')
+    o.append('<figure>%s<figcaption>Bitmiş kurulum (Aşama 13 sonu). Büyük board: solda oyun '
+             'kolu düzeninde butonlar, ortada ekran, 31–38. sütunlarda buzzer, LED, SPI kavşağı '
+             've IR LED, sağda ESP32 (USB solda). Arkada masada IR alıcı, RC522 ve SD.'
+             '</figcaption></figure>'
              % g.svg_doc(scene(99, fade=False), CANVAS))
     o.append('<div class="warn"><b>Dört altın kural.</b> (1) Kablo takarken veya çıkarırken USB '
-             '<b>takılı olmasın</b>. (2) <b>Hiçbir GPIO\'ya 5 V bağlama</b>; 5 V yalnız küçük '
-             'board\'un alt + rayındadır ve yalnız SD modülüne gider. (3) Ekran '
+             '<b>takılı olmasın</b>. (2) <b>Hiçbir GPIO\'ya 5 V bağlama</b>; 5 V yalnız '
+             'ESP32\'nin 5V pininden (j43) SD modülüne gider. (3) Ekran, RC522 ve IR alıcı '
              '<b>yalnız 3V3</b>. (4) Her aşamadan sonra test et; çalışmayan aşamayı '
              'geçme.</div>')
     o.append('<h3>Aşamalar</h3><ol>%s</ol>' % "".join("<li>%s</li>" % s["title"] for s in STAGES))
-    o.append('<p>Aşama 1–6 ana cihazdır; 6. aşamanın sonunda cihaz tek board\'da çalışır. Ek: tüm '
+    o.append('<p>Aşama 1–7 ana cihazdır; 7. aşamanın sonunda cihaz çalışır. Aşama 2 isteğe '
+             'bağlıdır ama NFC veya IR isteyeceksen ESP32\'den önce yapılmalıdır. Ek: tüm '
              'bağlantıların tek tablosu en sonda.</p>')
     o.append('<section class="page"><h2>Başlamadan önce</h2>')
     o.append('<h3>Breadboard nasıl çalışır?</h3>')
@@ -596,40 +714,44 @@ def build():
              % g.bb_explainer())
     o.append('<p>Bu kılavuzda bir delik <b>sütun numarası + yarı</b> ile söylenir (ör. '
              '<i>20. sütun, alt yarı</i>). Parantez içindeki harf+sayı (<code>c20</code>) tam '
-             'deliği verir. Küçük board\'daki delikler için adımlarda ayrıca <i>küçük board</i> '
-             'yazar.</p>')
+             'deliği verir.</p>')
     o.append('<h3>Hangi board\'a ne takılacak</h3><table><thead><tr><th>Yer</th><th>Ne</th>'
              '</tr></thead><tbody>'
              '<tr><td><b>Büyük board (830)</b>, önde</td><td>Ana cihaz: üst raylar 3V3 + GND, '
-             'alt − ray GND (alt + ray boş). Solda oyun kolu düzeninde 6 buton (1–16. sütunlar), '
-             'ortada ekran (pinleri f20…f26), sağda ESP32 (42–63. sütunlar, USB solda).</td></tr>'
-             '<tr><td><b>Küçük board (400)</b>, arkada, sağ kenarlar aynı hizada (isteğe bağlı)'
-             '</td><td>Alt raylar 5V + GND. SPI kavşağı (15-17-19), durum LED\'i (20–24), buzzer (26–29).</td></tr>'
-             '<tr><td><b>Masada</b> (isteğe bağlı)</td><td>SD modülü (solda): dişi-erkek '
-             'kabloyla bağlanır.</td></tr>'
-             '<tr><td>Bu yolda yok</td><td>RC522 (NFC) ve IR alıcı/verici: pinleri '
-             '(GPIO40, 41, 47, 48) kartın ön sırasında, ona kablo takılamaz.</td></tr>'
-             '<tr><td>Kullanılmıyor</td><td>Super Mini\'ler, WROOM-32U, HW-131 ve LM2596 güç '
-             'modülleri, Flying Fish sensörleri. Her şey ESP32\'nin USB\'sinden beslenir.</td></tr>'
+             'alt − ray GND (alt + ray boş). Solda oyun kolu düzeninde 6 buton (1–10. sütunlar), '
+             'ortada ekran (pinleri i19…i25), sağda ESP32 (42–63. sütunlar, USB solda). '
+             'Aradaki 31–38. sütunlar: buzzer (31), durum LED\'i (34–35), SPI kavşağı (36–38, '
+             'üst yarı), ESP32\'nin altından çıkan dört hat (35–38, alt yarı), IR LED (31–32).'
+             '</td></tr>'
+             '<tr><td><b>Masada</b>, board\'un arkasında (isteğe bağlı)</td><td>IR alıcı modülü, '
+             'RC522, SD modülü: dişi-erkek kabloyla bağlanır.</td></tr>'
+             '<tr><td>Kullanılmıyor</td><td>Küçük (400) board, BC337 transistör, Super Mini\'ler, '
+             'WROOM-32U, HW-131 ve LM2596 güç modülleri, Flying Fish sensörleri. Her şey '
+             'ESP32\'nin USB\'sinden beslenir.</td></tr>'
              '</tbody></table>')
     n_mm = sum(1 for e in ELEMENTS if e["kind"] == "E-E")
     n_core = sum(1 for e in ELEMENTS if e["kind"] == "E-E" and e["stage"] <= CORE_LAST)
     n_fm = sum(1 for e in ELEMENTS if e["kind"] == "D-E")
-    o.append('<h3>Kablolar</h3><ul><li><b>Erkek-erkek</b>: toplam %d adet; ana cihaz için '
-             '(Aşama 1–6) yalnız %d adet.</li><li><b>Dişi-erkek</b>: yalnız SD için, %d '
-             'adet. Dişi ucu modülün pinine geçer.</li><li>Renkler öneridir; ama şunu mutlaka uygula: '
-             '<b>kırmızı = 3V3, turuncu = 5V, siyah = GND</b>.</li></ul>' % (n_mm, n_core, n_fm))
+    n_solid = sum(1 for e in ELEMENTS if e["kind"] == "tek telli")
+    o.append('<h3>Kablolar</h3><ul><li><b>Erkek-erkek</b> (ya da boyuna kesilmiş tek telli '
+             'kablo): toplam %d adet; ana cihaz için (Aşama 1–7) yalnız %d adet.</li>'
+             '<li><b>Tek telli kablo</b>: ESP32\'nin altına %d adet (Aşama 2). Çok telli kablo '
+             'board\'a girmez; açık bir tel yandaki deliğe değer.</li>'
+             '<li><b>Dişi-erkek</b>: masadaki modüller için %d adet. Dişi ucu modülün pinine '
+             'geçer.</li><li>Kabloları sarıp dolama: fazlasını kes, board\'a yakın yatır. Renkler '
+             'öneridir; ama şunu mutlaka uygula: <b>kırmızı = 3V3, turuncu = 5V, siyah = '
+             'GND</b>.</li></ul>' % (n_mm, n_core, n_solid, n_fm))
     o.append('<h3>Dirençleri tanı</h3><p>Renk halkalarını okumak zorsa multimetreyi Ω konumuna '
              'al ve ölç. 4 halkalı dirençlerde renkler:</p><table><thead><tr><th>Değer</th>'
              '<th>Halkalar</th><th>Yazıyla</th><th>Nerede</th></tr></thead><tbody>')
-    for v, where, words in (("100 Ω", "Buzzer (Aşama 8)", "kahverengi, siyah, kahverengi, altın"),
-                            ("330 Ω", "Durum LED'i (Aşama 7)", "turuncu, turuncu, kahverengi, altın")):
+    for v, where, words in (("100 Ω", "IR verici (Aşama 13)", "kahverengi, siyah, kahverengi, altın"),
+                            ("330 Ω", "Durum LED'i (Aşama 8)", "turuncu, turuncu, kahverengi, altın")):
         o.append("<tr><td><b>%s</b></td><td>%s</td><td>%s</td><td>%s</td></tr>"
                  % (v, g.band_cells(v), words, where))
     o.append('</tbody></table>')
     o.append('<h3>LED ve parça yönleri</h3><ul><li><b>LED</b>: uzun bacak +, kısa bacak −; '
              'gövdenin düz kenarı − tarafı.</li><li><b>Buzzer</b>: üstte + işareti veya uzun '
-             'bacak +.</li>'
+             'bacak +.</li><li><b>IR LED</b>: uzun bacak +.</li>'
              '<li>Dirençlerin yönü yoktur.</li></ul></section>')
     for st in STAGES:
         o.append(stage_html(st))
