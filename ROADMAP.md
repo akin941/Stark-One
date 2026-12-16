@@ -869,6 +869,58 @@ to wired `idf.py flash`.
 
 ---
 
+## Cyberdeck — presentation and own-device active tools (ADR-0048)
+
+A track that turns the V1 kit from a listener into a cyberdeck the owner actually uses,
+**without weakening SECURITY_SCOPE §3**. Four phases; Faz 0 is active, Faz 1–3 are planned and
+each is gated on its own ADR. The §3 non-features (deauth, jamming, injection, evil-portal, cloning
+or emulating identifiers we do not own) stay out of every phase.
+
+### Faz 0 — launcher & identity *(active)*
+
+**Goal:** the device reads as a tool, not a toy — real tools on top, a cyberdeck identity, the
+test/example apps out of the way.
+
+**Entry:** V1 kit built (ADR-0045). Tasks: STARK-1700 … STARK-1703 in [TASKS.md](TASKS.md).
+
+**Scope**
+
+* Category taxonomy and order: Radio, Lab and the Device/USB tools sort first; About, Hello and the
+  display/input/buzzer/app test apps collect under one `Developer` category that sorts last. Done
+  through each app's `.category` and the registry order (ADR-0009/0107), at most an explicit
+  category-order list — no launcher-engine rewrite.
+* A home/identity surface: the status bar gains the power source, SD and clock and an honest radio
+  indicator (survey state — no IP until Faz 1), plus a boot identity splash.
+* A cyberdeck theme through the existing `STARK_THEME_*` tokens; the width-driven layout rule
+  (STARK-0103, STARK-1602) holds.
+
+**Out of scope:** any transmit, connect, associate or inject path (that is Faz 1+); a launcher-engine
+rewrite; new literal screen sizes in apps; any change to SECURITY_SCOPE.
+
+**Verification.** Presentation only, so the radio receive-only gate (`check_radio_rx.py`,
+STARK-1009) stays green. Host render tests at 240×240 and 320 px cover the launcher order, the status
+bar fields and the splash (STARK-1602 rule).
+
+### Faz 1 — active Wi-Fi on our own network *(planned — needs its own ADR)*
+
+Station-mode connect to a network the user configures, LAN host/port/service discovery, and pcap
+export of the existing receive-only capture. The ADR amends ADR-0025's gate to allow a station
+connect while `check_radio_rx.py` keeps failing on any inject, deauth, advertise or AP/softAP-mode
+call. No code before that ADR.
+
+### Faz 2 — BLE GATT on our own devices *(planned — needs its own ADR)*
+
+Connect to our own BLE device and enumerate and read its services and characteristics. Advertise and
+inject stay refused.
+
+### Faz 3 — companion-board architecture *(planned — needs its own ADR)*
+
+A link transport (ESP-NOW or UART) to a second board — the external-antenna DevKitC-1 ("ESP32-U") or
+the S3 Super Mini — as a remote radio or sensor, fitting the existing `stark_*_transport` seam. The
+link carries data, never an out-of-scope command.
+
+---
+
 ## Sequencing notes (deviations and rationale)
 
 1. **Storage (V0.2) before the radios.** Every radio milestone wants to save captures
