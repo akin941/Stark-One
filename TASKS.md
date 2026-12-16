@@ -8757,6 +8757,65 @@ whole guide for the same fault.
 
 **Deps.** STARK-1611.
 
+## STARK-1700 — open the cyberdeck milestone (ADR-0048)
+
+**Goal.** Record the direction, the scope guardrail and the Faz 0 task breakdown before any code.
+
+**AC.**
+1. ADR-0048 names the four-phase track, marks Faz 0 as presentation-only (no transmit/connect path),
+   and defers Faz 1–3 each to its own ADR, keeping SECURITY_SCOPE §3 non-features out of all of them.
+2. ROADMAP carries the cyberdeck milestone with Faz 0 active and Faz 1–3 planned; TASKS lists
+   STARK-1701 … STARK-1703.
+3. Documentation only — no component changes. `scripts/check.sh` passes.
+
+## STARK-1701 — launcher taxonomy: tools first, a Developer group
+
+**Goal.** The launcher opens on the real tools, with the test and example apps collected under one
+`Developer` category that sorts last.
+
+**AC.**
+1. Radio, Lab and the Device/USB tool apps sort to the top of the launcher; About, Hello and the
+   display/input/buzzer/app test apps carry `.category = "Developer"` and sort last. Achieved
+   through each app's `.category` and the registry order, with at most an explicit category-order
+   list — no change to the launcher engine's grouping contract (stark_app.h).
+2. Every app still appears exactly once; no app is dropped or duplicated; capability gating
+   (STARK-0502) is unchanged.
+3. A host test asserts the category order the launcher builds (`Developer` last) and that the count
+   of listed apps is unchanged.
+4. `idf.py build` clean, zero warnings; `scripts/check.sh` passes.
+
+**Deps.** STARK-1700.
+
+## STARK-1702 — home identity: status bar fields and a boot splash
+
+**Goal.** A cyberdeck identity surface: the status bar shows the device's live state and boot shows
+an identity splash — honest about Faz 0 (no network IP yet).
+
+**AC.**
+1. The status bar (`ui_statusbar.c`) shows, besides the title and the existing storage icon, the
+   power source, an SD indicator and a clock, plus a radio indicator that reads survey/off state —
+   never an IP or a link that Faz 0 cannot provide.
+2. A boot identity splash shows the product name and firmware version (`stark_version`), then the
+   launcher.
+3. Host render tests at 240×240 and 320 px: every field fits the 16 px bar, nothing drawn outside
+   the surface, no value cut (STARK-1602 rule).
+4. `idf.py build` clean, zero warnings; `scripts/check.sh` passes.
+
+**Deps.** STARK-1701.
+
+## STARK-1703 — cyberdeck theme
+
+**Goal.** A deliberate cyberdeck look through the existing theme tokens, not hard-coded colours.
+
+**AC.**
+1. The palette, the title style and the monospace choice come from `STARK_THEME_*` tokens; no app or
+   screen hard-codes a colour or a literal 240/320 (STARK-0103 holds).
+2. The theme applies to the launcher, the status bar, the splash and the dialog; a host render test
+   captures them at 240×240 and 320 px.
+3. `idf.py build` clean, zero warnings; `scripts/check.sh` passes.
+
+**Deps.** STARK-1702.
+
 ## Task hygiene rules for the implementing agent
 
 1. **One task per branch, one branch per PR.** The PR description names the task ID and

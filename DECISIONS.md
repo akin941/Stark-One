@@ -3861,3 +3861,66 @@ wire means taking the ESP32 out. wiring.pdf §4.10 shows the two circuit differe
 **Revisit trigger:** the owner reports that a front-row wire does not fit under the board, or that
 the IR range is too short.
 
+
+## ADR-0048 — The cyberdeck direction: active-on-our-own-devices, and Faz 0 (launcher & identity)
+
+**Status:** accepted (2026-12-16), STARK-1700. It extends ADR-0025 (receive-first radios),
+ADR-0009/ADR-0016 (the static registry and the launcher) and ADR-0021 (capability gating), and
+reverses none of them. Faz 0 changes presentation only. The three capability phases (1–3) each need
+their own ADR before any code lands; this ADR records the direction and the guardrail, not their
+design.
+
+**Context.**
+* The owner built the V1 breadboard kit (ADR-0045) and runs the firmware. Their report: it reads as
+  a toy. The launcher opens on test and example apps (categories `Tests`, `Examples`), the real
+  tools are buried below them, and the onboard radio is receive-only (ADR-0025), so nothing feels
+  active.
+* The launcher already groups by `stark_app_t.category` and orders the categories by the first
+  appearance of an app in the registry (stark_app.h, STARK-0107). Categories in use today: `Device`,
+  `Examples`, `Lab`, `System`, `Tests`, `USB`. The registry lists the test and example apps first,
+  so their categories sort to the top.
+* The status bar (`ui_statusbar.c`, STARK-0017) is a 16 px row: a title and a storage icon.
+* SECURITY_SCOPE is binding and unchanged. Own devices, our own test hardware, the lab, and systems
+  we are authorised to test (§1). Deauthentication, jamming, flooding, frame injection,
+  evil-portal/credential capture, and cloning or emulating identifiers we do not own are
+  non-features (§3): a PR implementing one is rejected regardless of quality.
+* The owner chose the scope **active test on our own / authorised devices** and wants a real
+  cyberdeck, and may add spare boards: an ESP32-S3-DevKitC-1 with an external antenna ("ESP32-U")
+  and an ESP32-S3 Super Mini.
+
+**Decision.**
+1. **A four-phase cyberdeck track**, recorded in ROADMAP. Faz 0 is active now; Faz 1–3 are planned
+   and each is gated on its own ADR. No phase weakens SECURITY_SCOPE §3.
+2. **Faz 0 — launcher & identity — is presentation only.** It adds no transmit, connect, associate
+   or inject path, so the receive-only CI gate (`scripts/check_radio_rx.py`, STARK-1009) stays green.
+   a. **Category taxonomy and order: tools first.** Radio, Lab and the Device/USB tools sort to the
+      top; About, Hello and the display/input/buzzer/app test apps collect under a single
+      `Developer` category that sorts last. Done by editing each app's `.category` and the registry
+      order, with at most an explicit category-order list in the launcher — no launcher-engine
+      rewrite.
+   b. **A home/identity surface.** The status bar carries the power source, SD and clock, plus an
+      honest radio indicator (survey state in Faz 0 — there is no IP until Faz 1), and a boot
+      identity splash.
+   c. **A cyberdeck theme** through the existing `STARK_THEME_*` tokens. The width-driven layout
+      rule (STARK-0103, STARK-1602) holds: no literal 240/320 in apps.
+3. **Faz 1 — active Wi-Fi on our own network — is DEFERRED to its own ADR.** Planned: station-mode
+   connect to a network the user configures, LAN host/port/service discovery, and pcap export of the
+   existing receive-only capture. That ADR will amend ADR-0025's gate to allow a station connect
+   while `check_radio_rx.py` keeps failing on any inject, deauth, advertise or AP/softAP-mode call.
+   No code before it.
+4. **Faz 2 — BLE GATT client on our own devices — is DEFERRED to its own ADR.** Planned: connect to
+   our own device and enumerate and read its services and characteristics; advertise and inject stay
+   refused.
+5. **Faz 3 — companion-board architecture — is DEFERRED to its own ADR.** Planned: a link transport
+   (ESP-NOW or UART) to a second board (the external-antenna DevKitC-1, the S3 Super Mini) as a
+   remote radio or sensor, fitting the existing `stark_*_transport` seam. The link carries data,
+   never an out-of-scope command.
+
+**Consequences.**
+* Faz 0 ships visible value — a real launcher and identity — without touching the scope or the
+  radios, and the receive-only gate stays green.
+* The scope line is explicit and unchanged. The three capability phases cannot land silently: each
+  is blocked on an ADR a reviewer sees, and each keeps the §3 non-features out.
+
+**Revisit trigger:** a Faz 1–3 ADR is written and accepted (it supersedes the matching deferral
+here), or the owner changes the chosen scope.
